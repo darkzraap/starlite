@@ -42,7 +42,7 @@
 
     function izinStatusBadge(status, extraCls = '') {
         const m = IZIN_STATUS_META[status] || IZIN_STATUS_META.Pending;
-        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold border ${m.cls} ${extraCls}"><i class="fa-solid ${m.icon} text-[9px]"></i>${m.label}</span>`;
+        return `<span class="ui-tag border ${m.cls} ${extraCls}"><i class="fa-solid ${m.icon} text-[9px]"></i>${m.label}</span>`;
     }
 
     function formatShortDateId(iso) {
@@ -55,7 +55,7 @@
 
     function izinDateChips(dates, max = 6) {
         const list = dates || [];
-        const shown = list.slice(0, max).map(d => `<span class="px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700 border border-violet-200 font-mono-code text-[10.5px] font-bold whitespace-nowrap">${formatShortDateId(d)}</span>`).join(' ');
+        const shown = list.slice(0, max).map(d => `<span class="ui-tag bg-violet-50 text-violet-700 border border-violet-200 font-mono-code">${formatShortDateId(d)}</span>`).join(' ');
         const more = list.length > max ? ` <span class="text-[10.5px] text-slate-400 font-semibold">+${list.length - max} lagi</span>` : '';
         return shown + more;
     }
@@ -196,12 +196,12 @@
                     const durLabel = calcDurationLabel(l.jamIn, l.jamOut);
 
                     const statusInBadge = isLate
-                        ? `<span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Terlambat Masuk</span>`
-                        : `<span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Tepat Waktu</span>`;
+                        ? `<span class="ui-tag bg-amber-50 text-amber-700 border border-amber-200">Terlambat Masuk</span>`
+                        : `<span class="ui-tag bg-emerald-50 text-emerald-700 border border-emerald-200">Tepat Waktu</span>`;
 
                     const statusOutBadge = l.jamOut
-                        ? `<span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Selesai Clock-Out</span>`
-                        : `<span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-rose-50 text-rose-600 border border-rose-200">Belum Clock-Out</span>`;
+                        ? `<span class="ui-tag bg-emerald-50 text-emerald-700 border border-emerald-200">Selesai Clock-Out</span>`
+                        : `<span class="ui-tag bg-rose-50 text-rose-600 border border-rose-200">Belum Clock-Out</span>`;
 
                     const picCell = `
                         <div class="flex items-center gap-1.5">
@@ -211,11 +211,11 @@
                     `;
 
                     const trackingStatusBadge = l.trackingStatus === 'CONNECTED'
-                        ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> GPS Aktif (${l.totalJarakKm || 0} km)</span>`
+                        ? `<span class="ui-tag bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> GPS Aktif (${l.totalJarakKm || 0} km)</span>`
                         : l.trackingStatus === 'DISCONNECTED'
-                        ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200"><i class="fa-solid fa-triangle-exclamation text-[9px]"></i> GPS Terputus</span>`
+                        ? `<span class="ui-tag bg-rose-50 text-rose-700 border border-rose-200"><i class="fa-solid fa-triangle-exclamation text-[9px]"></i> GPS Terputus</span>`
                         : l.trackingStatus === 'COMPLETED'
-                        ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200"><i class="fa-solid fa-flag-checkered text-[9px]"></i> Selesai (${l.totalJarakKm || 0} km)</span>`
+                        ? `<span class="ui-tag bg-slate-100 text-slate-700 border border-slate-200"><i class="fa-solid fa-flag-checkered text-[9px]"></i> Selesai (${l.totalJarakKm || 0} km)</span>`
                         : '';
 
                     const routeMapBtn = `
@@ -225,12 +225,23 @@
                         </button>
                     `;
 
+                    const isManIn = /^MANUAL/i.test(l.koordinatIn || '');
+                    const isManOut = /^MANUAL/i.test(l.koordinatOut || '');
+                    const manualBadge = (isManIn || isManOut)
+                        ? `<span class="ui-badge ui-badge-sky" title="${escHtml([isManIn ? 'IN: ' + l.koordinatIn : '', isManOut ? 'OUT: ' + l.koordinatOut : ''].filter(Boolean).join(' | '))}"><i class="fa-solid fa-user-pen text-[9px]"></i>Manual ${isManIn && isManOut ? 'In & Out' : isManIn ? 'In' : 'Out'}</span>`
+                        : '';
+                    const isAdminViewer = String(currentUser && currentUser.role || '').toLowerCase() === 'admin';
+                    const manualOutBtn = (isAdminViewer && !l.jamOut)
+                        ? `<button onclick="openManualForm('OUT', '${escHtml(l.username).replace(/&#39;/g, "\\'")}', '${escHtml(l.nama).replace(/&#39;/g, "\\'")}')" class="ui-btn mt-1" title="Input Clock-Out manual (sales terkendala HP)"><i class="fa-solid fa-user-pen text-[9px]"></i>Clock-Out Manual</button>`
+                        : '';
                     const locCell = `
-                        <div class="flex flex-col gap-1">
+                        <div class="flex flex-col gap-1 items-start">
+                          ${manualBadge}
                           ${trackingStatusBadge ? `<div>${trackingStatusBadge}</div>` : ''}
                           ${l.mapsIn ? `<a href="${l.mapsIn}" target="_blank" class="text-sky-700 hover:underline font-semibold text-[11px]"><i class="fa-solid fa-location-dot mr-1 text-sky-600"></i>Peta Masuk: ${l.koordinatIn}</a>` : '-'}
                           ${l.mapsOut ? `<a href="${l.mapsOut}" target="_blank" class="text-indigo-700 hover:underline font-semibold text-[11px]"><i class="fa-solid fa-location-dot mr-1 text-indigo-600"></i>Peta Pulang: ${l.koordinatOut}</a>` : ''}
                           ${routeMapBtn}
+                          ${manualOutBtn}
                         </div>
                     `;
 
@@ -266,9 +277,9 @@
                             <div class="font-bold text-slate-900 leading-tight">${l.nama}</div>
                             <div class="text-[10.5px] text-slate-400 font-mono-code">${l.username}</div>
                           </td>
-                          ${!isAll ? `<td class="tiimi-td whitespace-nowrap"><span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-slate-100 text-slate-700">${l.pic || '-'}</span></td>` : ''}
+                          ${!isAll ? `<td class="tiimi-td whitespace-nowrap"><span class="ui-tag bg-slate-100 text-slate-700">${l.pic || '-'}</span></td>` : ''}
                           <td class="tiimi-td">
-                            <span class="px-2 py-0.5 rounded-lg text-[10.5px] font-semibold ${l.statusSales === 'Inhouse' ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-purple-50 text-purple-700 border border-purple-200'}">${l.statusSales}</span>
+                            <span class="ui-tag ${l.statusSales === 'Inhouse' ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-purple-50 text-purple-700 border border-purple-200'}">${l.statusSales}</span>
                           </td>
                           <td class="tiimi-td text-slate-600 font-medium">${l.provinsi}</td>
                           <td class="tiimi-td">${stationCell}</td>
@@ -302,21 +313,24 @@
                 tbody.innerHTML = meta.sliced.map(u => `
                     <tr class="tiimi-row">
                       <td class="tiimi-td font-bold text-slate-900">${u.nama}</td>
-                      <td class="tiimi-td whitespace-nowrap"><span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-slate-100 text-slate-700">${u.pic || '-'}</span></td>
+                      <td class="tiimi-td whitespace-nowrap"><span class="ui-tag bg-slate-100 text-slate-700">${u.pic || '-'}</span></td>
                       <td class="tiimi-td font-mono-code text-xs text-slate-500">${u.username}</td>
-                      <td class="tiimi-td"><span class="px-2 py-0.5 rounded-lg text-[10.5px] font-semibold bg-slate-100 text-slate-700">${u.status}</span></td>
+                      <td class="tiimi-td"><span class="ui-tag bg-slate-100 text-slate-700">${u.status}</span></td>
                       <td class="tiimi-td text-slate-600 font-medium">${u.provinsi}</td>
                       <td class="tiimi-td font-semibold text-slate-800">${u.stasiun}</td>
                       <td class="tiimi-td">
                         <div class="flex flex-wrap items-center gap-1">
-                          <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200">Belum Clock-In</span>
-                          ${u.izinPending ? `<span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-amber-50 text-amber-700 border border-amber-200" title="Ada pengajuan izin untuk tanggal ini yang belum diproses PIC"><i class="fa-solid fa-hourglass-half mr-0.5"></i>Izin Menunggu PIC</span>` : ''}
+                          <span class="ui-tag bg-rose-50 text-rose-600 border border-rose-200">Belum Clock-In</span>
+                          ${u.izinPending ? `<span class="ui-tag bg-amber-50 text-amber-700 border border-amber-200" title="Ada pengajuan izin untuk tanggal ini yang belum diproses PIC"><i class="fa-solid fa-hourglass-half mr-0.5"></i>Izin Menunggu PIC</span>` : ''}
                         </div>
                       </td>
-                      <td class="tiimi-td text-center">
-                        <button onclick="openUserDetailModal('${u.username}', '${u.nama}')" class="px-3 py-1.5 bg-slate-100 hover:bg-[#0284c7] text-slate-700 hover:text-white rounded-lg text-xs font-semibold border border-slate-200 transition">
-                          <i class="fa-solid fa-eye mr-1"></i> Detail
+                      <td class="tiimi-td text-center whitespace-nowrap">
+                        <button onclick="openUserDetailModal('${u.username}', '${u.nama}')" class="ui-btn">
+                          <i class="fa-solid fa-eye text-[10px]"></i>Detail
                         </button>
+                        ${String(currentUser && currentUser.role || '').toLowerCase() === 'admin'
+                          ? `<button onclick="openManualForm('IN', '${escHtml(u.username).replace(/&#39;/g, "\\'")}', '${escHtml(u.nama).replace(/&#39;/g, "\\'")}')" class="ui-btn" title="Input Clock-In manual (sales terkendala HP)"><i class="fa-solid fa-user-pen text-[10px]"></i>Clock-In Manual</button>`
+                          : ''}
                       </td>
                     </tr>
                 `).join('');
@@ -337,26 +351,26 @@
                         <div class="font-bold text-slate-900">${s.nama}</div>
                         <div class="text-[10.5px] text-slate-400 font-mono-code">${s.username}</div>
                       </td>
-                      <td class="tiimi-td"><span class="px-2 py-0.5 rounded-lg text-[10.5px] font-semibold bg-slate-100 text-slate-700">${s.status}</span></td>
+                      <td class="tiimi-td"><span class="ui-tag bg-slate-100 text-slate-700">${s.status}</span></td>
                       <td class="tiimi-td text-slate-600 font-medium">${s.provinsi}</td>
                       <td class="tiimi-td font-semibold text-slate-700">${s.stasiun}</td>
                       <td class="tiimi-td text-center">
-                        <span class="px-2.5 py-0.5 rounded-lg font-bold text-xs ${s.totalBelumIn > 0 ? 'bg-rose-50 text-rose-600 border border-rose-200' : 'text-slate-400'}">${s.totalBelumIn}</span>
+                        <span class="ui-tag ${s.totalBelumIn > 0 ? 'bg-rose-50 text-rose-600 border border-rose-200' : 'text-slate-400'}">${s.totalBelumIn}</span>
                       </td>
                       <td class="tiimi-td text-center">
-                        <span class="px-2.5 py-0.5 rounded-lg font-bold text-xs ${s.totalIzin > 0 ? 'bg-violet-50 text-violet-700 border border-violet-200' : 'text-slate-400'}">${s.totalIzin || 0} Hari</span>
+                        <span class="ui-tag ${s.totalIzin > 0 ? 'bg-violet-50 text-violet-700 border border-violet-200' : 'text-slate-400'}">${s.totalIzin || 0} Hari</span>
                         ${s.totalIzinPending > 0 ? `<span class="block text-[10px] text-amber-600 font-semibold mt-0.5">${s.totalIzinPending} hari menunggu</span>` : ''}
                       </td>
                       <td class="tiimi-td text-center font-bold text-slate-900 text-xs">${s.totalHadir}</td>
                       <td class="tiimi-td text-center font-bold text-emerald-600 text-xs">${s.totalOnTime}</td>
                       <td class="tiimi-td text-center">
-                        <span class="px-2.5 py-0.5 rounded-lg font-bold text-xs ${s.totalLate > 0 ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'text-slate-400'}">${s.totalLate} Hari</span>
+                        <span class="ui-tag ${s.totalLate > 0 ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'text-slate-400'}">${s.totalLate} Hari</span>
                       </td>
                       <td class="tiimi-td text-center">
-                        <span class="px-2.5 py-0.5 rounded-lg font-bold text-xs ${s.totalBelumOut > 0 ? 'bg-indigo-50 text-indigo-600 border border-indigo-200' : 'text-slate-400'}">${s.totalBelumOut}</span>
+                        <span class="ui-tag ${s.totalBelumOut > 0 ? 'bg-indigo-50 text-indigo-600 border border-indigo-200' : 'text-slate-400'}">${s.totalBelumOut}</span>
                       </td>
                       <td class="tiimi-td text-center">
-                        <span class="px-2.5 py-0.5 rounded-lg font-bold text-xs ${s.totalLengkap > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-400'}">${s.totalLengkap}</span>
+                        <span class="ui-tag ${s.totalLengkap > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-400'}">${s.totalLengkap}</span>
                       </td>
                       <td class="tiimi-td text-center whitespace-nowrap">
                         <div class="font-mono-code font-bold text-orange-600 text-xs">${(s.totalKm || 0).toFixed(2)} km</div>
@@ -396,18 +410,13 @@
                 tbody.innerHTML = meta.sliced.map(u => `
                     <tr class="tiimi-row">
                       <td class="tiimi-td font-bold text-slate-900">${u.nama}</td>
-                      <td class="tiimi-td whitespace-nowrap"><span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-slate-100 text-slate-700">${u.pic || '-'}</span></td>
+                      <td class="tiimi-td whitespace-nowrap"><span class="ui-tag bg-slate-100 text-slate-700">${u.pic || '-'}</span></td>
                       <td class="tiimi-td font-mono-code text-[11px]">
                         <span class="text-teal-700 font-semibold">${u.username}</span>
                         <span class="text-slate-400 ml-1">(${u.password})</span>
                       </td>
                       <td class="tiimi-td">
-                        <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${
-                            u.role === 'Admin' ? 'bg-rose-50 text-rose-700 border-rose-200' :
-                            u.role === 'Site Manager' ? 'bg-blue-50 text-blue-700 border-blue-200' :
-                            String(u.role).toLowerCase() === 'pic' ? 'bg-violet-50 text-violet-700 border-violet-200' :
-                            'bg-teal-50 text-teal-700 border-teal-200'
-                        }">${u.role}</span>
+                        <span class="ui-tag border ${ u.role === 'Admin' ? 'bg-rose-50 text-rose-700 border-rose-200' : u.role === 'Site Manager' ? 'bg-blue-50 text-blue-700 border-blue-200' : String(u.role).toLowerCase() === 'pic' ? 'bg-violet-50 text-violet-700 border-violet-200' : 'bg-teal-50 text-teal-700 border-teal-200' }">${u.role}</span>
                       </td>
                       <td class="tiimi-td text-slate-700">${u.status}</td>
                       <td class="tiimi-td text-slate-600">${u.provinsi}</td>
@@ -443,11 +452,11 @@
                 tbody.innerHTML = meta.sliced.map(h => {
                     const isLate = h.statusIn === 'Late';
                     const statusInBadge = isLate
-                        ? `<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">Terlambat Masuk</span>`
-                        : `<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Tepat Waktu</span>`;
+                        ? `<span class="ui-tag bg-amber-50 text-amber-700 border border-amber-200">Terlambat Masuk</span>`
+                        : `<span class="ui-tag bg-emerald-50 text-emerald-700 border border-emerald-200">Tepat Waktu</span>`;
                     const statusOutBadge = h.jamOut
-                        ? `<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Selesai Clock-Out</span>`
-                        : `<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200">Belum Clock-Out</span>`;
+                        ? `<span class="ui-tag bg-emerald-50 text-emerald-700 border border-emerald-200">Selesai Clock-Out</span>`
+                        : `<span class="ui-tag bg-rose-50 text-rose-600 border border-rose-200">Belum Clock-Out</span>`;
 
                     const targetActualLabel = (h.targetVisit !== '' || h.aktualWo !== '') 
                         ? `<div class="text-xs text-slate-700 leading-snug space-y-0.5">
@@ -485,11 +494,11 @@
                     mobileList.innerHTML = meta.sliced.map(h => {
                         const isLate = h.statusIn === 'Late';
                         const statusInBadge = isLate
-                            ? `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">Terlambat Masuk</span>`
-                            : `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Tepat Waktu</span>`;
+                            ? `<span class="ui-tag bg-amber-50 text-amber-700 border border-amber-200">Terlambat Masuk</span>`
+                            : `<span class="ui-tag bg-emerald-50 text-emerald-700 border border-emerald-200">Tepat Waktu</span>`;
                         const statusOutBadge = h.jamOut
-                            ? `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Selesai Clock-Out</span>`
-                            : `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200">Belum Clock-Out</span>`;
+                            ? `<span class="ui-tag bg-emerald-50 text-emerald-700 border border-emerald-200">Selesai Clock-Out</span>`
+                            : `<span class="ui-tag bg-rose-50 text-rose-600 border border-rose-200">Belum Clock-Out</span>`;
 
                         return `
                         <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs space-y-3">
@@ -552,7 +561,7 @@
                           <td class="tiimi-td font-mono-code font-bold text-slate-800 whitespace-nowrap">${r.tanggal}</td>
                           <td class="tiimi-td" colspan="6">
                             <div class="flex flex-wrap items-center gap-2 text-xs">
-                              <span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-violet-100 text-violet-800 border border-violet-200"><i class="fa-solid fa-envelope-open-text mr-1"></i>TIDAK HADIR — IZIN</span>
+                              <span class="ui-tag bg-violet-100 text-violet-800 border border-violet-200"><i class="fa-solid fa-envelope-open-text mr-1"></i>TIDAK HADIR — IZIN</span>
                               ${izinStatusBadge(z.status)}
                               <span class="text-[10.5px] font-bold text-slate-700 bg-white border border-slate-200 px-1.5 py-0.5 rounded">${escHtml(z.jenis)}</span>
                               <span class="text-slate-600">${escHtml(z.keterangan)}</span>
@@ -563,14 +572,14 @@
                     }
                     const isLate = r.statusIn === 'Late';
                     const statusInBadge = isLate
-                        ? `<span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Terlambat Masuk</span>`
-                        : `<span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Tepat Waktu</span>`;
+                        ? `<span class="ui-tag bg-amber-50 text-amber-700 border border-amber-200">Terlambat Masuk</span>`
+                        : `<span class="ui-tag bg-emerald-50 text-emerald-700 border border-emerald-200">Tepat Waktu</span>`;
                     const statusOutBadge = r.jamOut
-                        ? `<span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Selesai Clock-Out</span>`
-                        : `<span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-rose-50 text-rose-600 border border-rose-200">Belum Clock-Out</span>`;
+                        ? `<span class="ui-tag bg-emerald-50 text-emerald-700 border border-emerald-200">Selesai Clock-Out</span>`
+                        : `<span class="ui-tag bg-rose-50 text-rose-600 border border-rose-200">Belum Clock-Out</span>`;
 
                     const cidBadges = r.cidList
-                        ? r.cidList.split(',').map(c => `<span class="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 font-mono-code text-[10.5px] font-bold">${c.trim()}</span>`).join(' ')
+                        ? r.cidList.split(',').map(c => `<span class="ui-tag bg-sky-50 text-sky-800 border border-sky-200 font-mono-code">${c.trim()}</span>`).join(' ')
                         : `<span class="text-slate-400 italic text-[11px]">-</span>`;
 
                     return `
@@ -669,7 +678,7 @@
                         <div class="text-[10.5px] text-slate-400 font-mono-code">${escHtml(z.username)} • ${escHtml(z.stasiun || '-')}</div>
                       </td>
                       <td class="tiimi-td whitespace-nowrap">
-                        <span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-slate-100 text-slate-700">${escHtml(z.currentPic || z.pic || '-')}</span>
+                        <span class="ui-tag bg-slate-100 text-slate-700">${escHtml(z.currentPic || z.pic || '-')}</span>
                         ${picChanged ? `<span class="block text-[10px] text-slate-400 mt-0.5" title="PIC saat pengajuan">awal: ${escHtml(z.pic)}</span>` : ''}
                       </td>
                       <td class="tiimi-td">

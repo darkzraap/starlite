@@ -1135,6 +1135,99 @@ function submitAttendance(payload) {
   }
 }
 
+// ================= ABSEN MANUAL OLEH ADMIN (SALES TERKENDALA HP) =================
+// Tidak menambah kolom: penanda manual + alasan disimpan di kolom Koordinat_In / Koordinat_Out
+// dengan awalan "MANUAL", foto & link maps dikosongkan.
+const MANUAL_PREFIX = 'MANUAL';
+
+function adminManualAttendance(payload, username, userId) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    setupCheck_();
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const me = getUserRecord_(ss, username, userId);
+    if (!me || me.roleLower !== 'admin') {
+      return { success: false, message: 'Akses Ditolak: Hanya Admin yang dapat menginput absen manual.' };
+    }
+    const p = payload || {};
+    const type = p.type === 'OUT' ? 'OUT' : 'IN';
+    const dateStr = String(p.tanggal || '').trim();
+    const timeRaw = String(p.jam || '').trim();
+    const alasan = String(p.alasan || '').trim().slice(0, 200);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return { success: false, message: 'Tanggal wajib diisi.' };
+    if (!/^\d{2}:\d{2}(:\d{2})?$/.test(timeRaw)) return { success: false, message: 'Jam wajib diisi (format HH:MM).' };
+    if (alasan.length < 3) return { success: false, message: 'Alasan input manual wajib diisi.' };
+    const timeStr = timeRaw.length === 5 ? timeRaw + ':00' : timeRaw;
+
+    const sales = getUserRecord_(ss, p.username, p.userId);
+    if (!sales || sales.roleLower !== 'sales') return { success: false, message: 'Akun sales tidak ditemukan.' };
+
+    const todayStr = Utilities.formatDate(new Date(), getTimezoneByProvinsi_(sales.provinsi).tz, 'yyyy-MM-dd');
+    if (dateStr > todayStr) return { success: false, message: 'Tidak bisa input absen untuk tanggal yang belum terjadi.' };
+
+    const sheet = ss.getSheetByName('ABSENSI');
+    const data = sheet.getDataRange().getValues();
+    const un = sales.username.toLowerCase();
+    const nm = sales.nama.toLowerCase();
+    let rowIdx = -1;
+    for (let i = data.length - 1; i >= 1; i--) {
+      if (formatRowDate_(data[i][1]) === dateStr &&
+          String(data[i][2]).trim().toLowerCase() === un &&
+          String(data[i][3]).trim().toLowerCase() === nm) { rowIdx = i + 1; break; }
+    }
+    const mark = `${MANUAL_PREFIX} oleh Admin ${me.nama} (${nowJakarta_()}): ${alasan}`;
+    const num = v => (v !== undefined && v !== null && String(v).trim() !== '' && !isNaN(Number(v))) ? Number(v) : '';
+    const settings = getWorkTimeSettings();
+
+    if (type === 'IN') {
+      if (rowIdx !== -1) return { success: false, message: `${sales.nama} sudah memiliki data Clock-In pada ${dateStr}.` };
+      const [h, m] = timeStr.split(':').map(Number);
+      const [mh, mm] = settings.maxClockIn.split(':').map(Number);
+      const statusIn = (h * 60 + m) > (mh * 60 + (mm || 0)) ? 'Late' : 'On Time';
+      const stasiunIn = String(p.stasiun || sales.stasiun || '').trim();
+      const idAbsen = 'ABS-' + dateStr.replace(/-/g, '') + timeStr.replace(/:/g, '') + 'M';
+      sheet.appendRow([
+        idAbsen, "'" + dateStr, sales.username, sales.nama, sales.status, sales.provinsi, sales.stasiun,
+        "'" + timeStr, statusIn, mark, '', '',
+        '', '', '', '', '',
+        stasiunIn, num(p.targetVisit), String(p.visitKemana || '').trim(), num(p.targetClosingHc),
+        '', '', '', '', '', ''
+      ]);
+      return { success: true, message: `Clock-In manual ${sales.nama} tersimpan: ${dateStr} ${timeStr.slice(0, 5)} (${statusIn === 'Late' ? 'Terlambat' : 'Tepat Waktu'}).` };
+    }
+
+    // CLOCK-OUT
+    if (rowIdx === -1) return { success: false, message: `${sales.nama} belum Clock-In pada ${dateStr}. Input Clock-In manual terlebih dahulu.` };
+    const existingOut = formatRowTime_(data[rowIdx - 1][12]);
+    if (existingOut) return { success: false, message: `${sales.nama} sudah Clock-Out pada ${dateStr} pukul ${existingOut}.` };
+    const jamIn = formatRowTime_(data[rowIdx - 1][7]);
+    if (jamIn && timeStr <= jamIn) return { success: false, message: `Jam Clock-Out harus setelah jam Clock-In (${jamIn}).` };
+    const cids = String(p.cidList || '').split(/[,\n]/).map(c => c.trim()).filter(Boolean).join(', ');
+    sheet.getRange(rowIdx, 13, 1, 5).setValues([["'" + timeStr, 'Completed', mark, '', '']]);
+    sheet.getRange(rowIdx, 22, 1, 6).setValues([[
+      String(p.stasiun || data[rowIdx - 1][17] || '').trim(),
+      String(p.visitKemana || '').trim(),
+      num(p.aktualWo), num(p.aktualHc), num(p.pendingWo), cids
+    ]]);
+    try {
+      const idAbsen = String(data[rowIdx - 1][0]);
+      const trackSheet = ss.getSheetByName('GPS_TRACKS');
+      if (trackSheet) {
+        const tData = trackSheet.getDataRange().getValues();
+        for (let t = 1; t < tData.length; t++) {
+          if (String(tData[t][0]) === idAbsen) { trackSheet.getRange(t + 1, 5).setValue('COMPLETED'); break; }
+        }
+      }
+    } catch (e) {}
+    return { success: true, message: `Clock-Out manual ${sales.nama} tersimpan: ${dateStr} ${timeStr.slice(0, 5)} • HC ${num(p.aktualHc) === '' ? 0 : num(p.aktualHc)}.` };
+  } catch (err) {
+    return { success: false, message: 'Kesalahan sistem: ' + err.toString() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function savePhotoToDrive_(base64Data, salesName, dateStr, type, timeStr) {
   let mainFolder;
   try {

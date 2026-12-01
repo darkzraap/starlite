@@ -52,7 +52,7 @@
 
     function switchAdminTab(tabId) {
         const roleLower = String(currentUser && currentUser.role || '').toLowerCase();
-        if ((tabId === 'tabUsers' || tabId === 'tabStations' || tabId === 'tabSettings' || tabId === 'tabGaji') && roleLower !== 'admin') {
+        if (['tabUsers', 'tabStations', 'tabSettings', 'tabGaji', 'tabManual'].includes(tabId) && roleLower !== 'admin') {
             Swal.fire({
                 icon: 'warning',
                 title: 'Akses Dibatasi',
@@ -62,10 +62,12 @@
             return;
         }
 
-        const allTabs = ['tabMonitoring', 'tabBelumAbsen', 'tabSummary', 'tabAllLogs', 'tabAllMaps', 'tabIzin', 'tabGaji', 'tabUsers', 'tabStations', 'tabSettings'];
+        const allTabs = ['tabMonitoring', 'tabBelumAbsen', 'tabPicStats', 'tabSummary', 'tabAllLogs', 'tabAllMaps', 'tabIzin', 'tabGaji', 'tabManual', 'tabUsers', 'tabStations', 'tabSettings'];
         const titles = {
             tabMonitoring: 'Attendance Harian',
             tabBelumAbsen: 'Daftar Belum Clock-In',
+            tabPicStats: 'Statistik Kehadiran Per PIC',
+            tabManual: 'Absen Manual Sales (Input oleh Admin)',
             tabSummary: 'Database Akumulasi Kehadiran Per Tanggal',
             tabAllLogs: 'Semua Database Absensi',
             tabAllMaps: 'Peta Monitoring & Pelacakan Semua Sales',
@@ -87,14 +89,17 @@
             if (sideBtn) {
                 sideBtn.className = 'vantus-nav-item';
             }
-            const mobBtn = document.getElementById(`mobileTabBtn_${id}`);
-            if (mobBtn) {
-                mobBtn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200/90 text-slate-700 shrink-0 shadow-2xs';
-            }
+            const bnBtn = document.getElementById(`bnBtn_${id}`);
+            if (bnBtn) bnBtn.classList.toggle('active', id === tabId);
         });
+        toggleMobileSidebar(false);
 
         const activeEl = document.getElementById(tabId);
         if (activeEl) activeEl.classList.remove('hidden');
+
+        // Ringkasan KPI hanya di halaman kehadiran harian
+        const kpiStrip = document.getElementById('sectionKpiStrip');
+        if (kpiStrip) kpiStrip.classList.toggle('hidden', !['tabMonitoring', 'tabBelumAbsen', 'tabPicStats'].includes(tabId));
 
         const titleText = titles[tabId] || 'Attendance';
         const pageTitleEl = document.getElementById('adminPageTitle');
@@ -104,6 +109,16 @@
         const breadcrumbEl = document.getElementById('adminBreadcrumbChild');
         if (breadcrumbEl) breadcrumbEl.textContent = titleText;
 
+        // Mobile: nama halaman singkat di bawah logo STARLITE
+        const shortTitles = {
+            tabMonitoring: 'Attendance Harian', tabBelumAbsen: 'Belum Clock-In', tabPicStats: 'Statistik PIC',
+            tabSummary: 'Rekap Akumulasi', tabAllLogs: 'Semua Database', tabAllMaps: 'Peta Monitoring',
+            tabIzin: roleLower === 'pic' ? 'Persetujuan Izin' : 'Izin Sales', tabGaji: 'Hitung Gaji',
+            tabManual: 'Absen Manual', tabUsers: 'Kelola Akun', tabStations: 'Database Stasiun', tabSettings: 'Jam Kerja'
+        };
+        const brandSub = document.getElementById('headerBrandSub');
+        if (brandSub) brandSub.textContent = shortTitles[tabId] || titleText;
+
         const activeTop = document.getElementById(`navBtn_${tabId}`);
         if (activeTop) {
             activeTop.className = 'px-2.5 py-1 rounded text-[11px] font-semibold bg-[#2c374b] text-white transition flex items-center gap-1';
@@ -111,10 +126,6 @@
         const activeSide = document.getElementById(`sideBtn_${tabId}`);
         if (activeSide) {
             activeSide.className = 'vantus-nav-item active';
-        }
-        const activeMob = document.getElementById(`mobileTabBtn_${tabId}`);
-        if (activeMob) {
-            activeMob.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#0284c7] border border-sky-600 text-white shrink-0 shadow-sm shadow-sky-600/30';
         }
 
         if (tabId === 'tabAllMaps') {
@@ -140,6 +151,10 @@
         if (tabId === 'tabGaji') {
             renderGajiTab();
         }
+
+        if (tabId === 'tabManual') {
+            renderManualTab();
+        }
     }
 
     function toggleMobileSidebar(forceState) {
@@ -147,16 +162,32 @@
         const backdrop = document.getElementById('mobileSidebarBackdrop');
         if (!sidebar || !backdrop) return;
 
-        const isCurrentlyOpen = !sidebar.classList.contains('-translate-x-full');
-        const shouldOpen = forceState !== undefined ? forceState : !isCurrentlyOpen;
+        // Hanya berlaku di mobile (bottom sheet). Di desktop sidebar selalu tampil kecuali disembunyikan.
+        const isMobile = window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
+        const isCurrentlyOpen = sidebar.classList.contains('sheet-open');
+        const shouldOpen = isMobile && (forceState !== undefined ? forceState : !isCurrentlyOpen);
 
-        if (shouldOpen) {
-            sidebar.classList.remove('-translate-x-full');
-            backdrop.classList.remove('hidden');
-        } else {
-            sidebar.classList.add('-translate-x-full');
-            backdrop.classList.add('hidden');
-        }
+        sidebar.classList.toggle('sheet-open', shouldOpen);
+        backdrop.classList.toggle('hidden', !shouldOpen);
+        const menuBtn = document.getElementById('bnMenuBtn');
+        if (menuBtn) menuBtn.classList.toggle('open', shouldOpen);
+        const menuIcon = document.getElementById('bnMenuIcon');
+        if (menuIcon) menuIcon.className = shouldOpen ? 'fa-solid fa-xmark' : 'fa-solid fa-bars';
+    }
+
+    // Sembunyikan / tampilkan sidebar di desktop (diingat per perangkat)
+    function setSidebarCollapsed(collapsed) {
+        document.body.classList.toggle('sidebar-collapsed', !!collapsed);
+        try { localStorage.setItem('STARLITE_SIDEBAR_COLLAPSED', collapsed ? '1' : '0'); } catch (e) {}
+        setTimeout(() => {
+            if (typeof allSalesMapInstance !== 'undefined' && allSalesMapInstance) allSalesMapInstance.invalidateSize();
+        }, 60);
+    }
+
+    function restoreSidebarCollapsed() {
+        let v = '0';
+        try { v = localStorage.getItem('STARLITE_SIDEBAR_COLLAPSED') || '0'; } catch (e) {}
+        document.body.classList.toggle('sidebar-collapsed', v === '1');
     }
 
     function loadAdminData() {
@@ -246,9 +277,9 @@
             document.getElementById('kpiAttendanceRate').textContent = rate + '%';
 
             const kpiAvgKm = document.getElementById('kpiAvgKm');
-            if (kpiAvgKm) kpiAvgKm.innerHTML = `${avgKmToday} <span class="text-xs font-bold text-slate-400">km</span>`;
+            if (kpiAvgKm) kpiAvgKm.innerHTML = `${avgKmToday}<span class="text-[10px] font-medium text-slate-400 ml-0.5">km</span>`;
             const kpiTotalKm = document.getElementById('kpiTotalKm');
-            if (kpiTotalKm) kpiTotalKm.innerHTML = `${totalKmToday.toFixed(2)} <span class="text-xs font-bold text-slate-400">km</span>`;
+            if (kpiTotalKm) kpiTotalKm.innerHTML = `${totalKmToday.toFixed(2)}<span class="text-[10px] font-medium text-slate-400 ml-0.5">km</span>`;
 
             const kpiIzin = document.getElementById('kpiIzin');
             if (kpiIzin) kpiIzin.textContent = izinCount;
@@ -269,6 +300,8 @@
                 bSideIzin.textContent = pendingIzinTotal;
                 bSideIzin.classList.toggle('hidden', pendingIzinTotal === 0);
             }
+            const bnIzin = document.getElementById('bnBadgeIzin');
+            if (bnIzin) { bnIzin.textContent = pendingIzinTotal; bnIzin.classList.toggle('hidden', pendingIzinTotal === 0); }
 
             const bNavBelum = document.getElementById('badgeNavBelum');
             if (bNavBelum) bNavBelum.textContent = belumCount;
@@ -277,6 +310,8 @@
 
             const bSideBelum = document.getElementById('badgeSideBelum');
             if (bSideBelum) bSideBelum.textContent = belumCount;
+            const bnBelum = document.getElementById('bnBadgeBelum');
+            if (bnBelum) { bnBelum.textContent = belumCount > 99 ? '99+' : belumCount; bnBelum.classList.toggle('hidden', belumCount === 0); }
             const bSideLate = document.getElementById('badgeSideLate');
             if (bSideLate) bSideLate.textContent = lateCount;
 
@@ -298,6 +333,8 @@
             renderPicAccountsPanel();
             const gajiTabEl = document.getElementById('tabGaji');
             if (gajiTabEl && !gajiTabEl.classList.contains('hidden')) renderGajiTab();
+            const manualTabEl = document.getElementById('tabManual');
+            if (manualTabEl && !manualTabEl.classList.contains('hidden')) renderManualTab();
         }).withFailureHandler(err => {
             hideLoading();
             Swal.fire({ icon: 'error', title: 'Gagal Muat Data Admin', text: err.toString(), confirmButtonColor: '#0f766e' });
@@ -386,6 +423,28 @@
             if (picMap[pKey]) picMap[pKey].izin += 1;
         });
 
+        // ===== HC & GAJI PER SALES (bulan dari tanggal terpilih) =====
+        const showGaji = String(currentUser && currentUser.role || '').toLowerCase() === 'admin';
+        const y = parseInt(String(selectedDate).slice(0, 4), 10);
+        const mo = parseInt(String(selectedDate).slice(5, 7), 10);
+        const firstMap = (typeof getFirstClockInMap_ === 'function') ? getFirstClockInMap_() : {};
+        const hcTodayByKey = {};
+        (uniqueSalesLogs || []).forEach(l => { hcTodayByKey[izinSalesKey(l)] = Number(l.aktualHc) || 0; });
+        Object.values(picMap).forEach(it => { it.hcToday = 0; it.hcMonth = 0; it.gaji = 0; it.members = []; });
+        (allSales || []).forEach(s => {
+            const it = picMap[normalizePic(s.pic)];
+            if (!it || typeof hitungGajiSales !== 'function') return;
+            const r = hitungGajiSales(s, y, mo, firstMap);
+            const hcToday = hcTodayByKey[izinSalesKey(s)] || 0;
+            it.hcToday += hcToday;
+            it.hcMonth += r.totalHc;
+            it.gaji += r.total;
+            it.members.push({ nama: s.nama, hcToday, hcMonth: r.totalHc, target: r.target, capai: r.capai, tier: r.tier, total: r.total, belumBergabung: r.belumBergabung });
+        });
+        const bulanLbl = (typeof GAJI_MONTHS !== 'undefined' && GAJI_MONTHS[mo - 1]) ? `${GAJI_MONTHS[mo - 1]} ${y}` : `${y}-${String(mo).padStart(2, '0')}`;
+        const subEl = document.getElementById('picStatsMonthLabel');
+        if (subEl) subEl.textContent = bulanLbl;
+
         const picList = Object.values(picMap);
         picList.forEach(item => {
             item.belumIn = Math.max(0, item.totalSales - item.hadir - item.izin);
@@ -406,48 +465,64 @@
         }
 
         container.innerHTML = picList.map(item => {
-            const rateColor = item.rate >= 80 ? 'text-emerald-600' : item.rate >= 50 ? 'text-sky-600' : 'text-rose-600';
+            const rateColor = item.rate >= 80 ? 'text-emerald-700' : item.rate >= 50 ? 'text-sky-700' : 'text-rose-600';
             const barColor = item.rate >= 80 ? 'bg-emerald-500' : item.rate >= 50 ? 'bg-sky-500' : 'bg-rose-500';
-
+            const cell = (label, val, cls) => `<div class="px-1.5"><span class="block text-[9.5px] font-semibold text-slate-500 uppercase">${label}</span><span class="text-sm font-bold tabular-nums ${cls}">${val}</span></div>`;
             return `
-                <div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-slate-300 transition shadow-2xs space-y-2">
+                <div class="border border-slate-200 rounded-lg p-2.5 space-y-2">
                     <div class="flex items-center justify-between gap-1">
-                        <div class="flex items-center gap-1.5 min-w-0">
-                            <span class="w-2 h-2 rounded-full ${item.pic === 'Tanpa PIC' ? 'bg-slate-400' : 'bg-teal-500'}"></span>
-                            <span class="font-bold text-xs text-slate-900 truncate" title="PIC: ${item.pic}">Pic ${item.pic}</span>
-                        </div>
-                        <span class="font-bold text-xs ${rateColor}">${item.rate}%</span>
+                        <span class="font-semibold text-xs text-slate-900 truncate" title="PIC: ${escHtml(item.pic)}">${item.pic === 'Tanpa PIC' ? 'Tanpa PIC' : 'Pic ' + escHtml(item.pic)}</span>
+                        <span class="text-xs font-bold tabular-nums ${rateColor}">${item.rate}%</span>
                     </div>
-
-                    <div class="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
-                        <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${item.rate}%;"></div>
+                    <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full ${barColor}" style="width: ${item.rate}%;"></div>
                     </div>
-
-                    <div class="grid grid-cols-4 divide-x divide-slate-200/60 pt-1 text-center">
-                        <div>
-                            <span class="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider block">Total</span>
-                            <span class="text-xs font-extrabold text-slate-800">${item.totalSales}</span>
-                        </div>
-                        <div>
-                            <span class="text-[9.5px] font-bold text-emerald-600 uppercase tracking-wider block">Hadir</span>
-                            <span class="text-xs font-extrabold text-emerald-600">${item.hadir}</span>
-                        </div>
-                        <div>
-                            <span class="text-[9.5px] font-bold text-violet-600 uppercase tracking-wider block">Izin</span>
-                            <span class="text-xs font-extrabold text-violet-600">${item.izin}</span>
-                        </div>
-                        <div>
-                            <span class="text-[9.5px] font-bold text-rose-600 uppercase tracking-wider block">Belum</span>
-                            <span class="text-xs font-extrabold text-rose-600">${item.belumIn}</span>
-                        </div>
+                    <div class="grid grid-cols-4 divide-x divide-slate-100 text-center">
+                        ${cell('Total', item.totalSales, 'text-slate-900')}
+                        ${cell('Hadir', item.hadir, 'text-emerald-700')}
+                        ${cell('Izin', item.izin, 'text-violet-700')}
+                        ${cell('Belum', item.belumIn, 'text-rose-600')}
                     </div>
-
-                    <div class="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-200/60">
-                        <span>On Time: <b class="text-slate-600">${item.onTime}</b> | Late: <b class="text-amber-600">${item.late}</b></span>
-                        <span>Pulang: <b class="text-slate-600">${item.clockedOut}</b></span>
+                    <div class="flex items-center justify-between text-[10.5px] text-slate-500 pt-1.5 border-t border-slate-100 tabular-nums">
+                        <span>Tepat <b class="text-slate-700">${item.onTime}</b> · Telat <b class="text-amber-600">${item.late}</b></span>
+                        <span>Pulang <b class="text-slate-700">${item.clockedOut}</b></span>
                     </div>
-                </div>
-            `;
+                    <div class="grid ${showGaji ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 text-center">
+                        <div class="rounded-md bg-slate-50 border border-slate-100 py-1">
+                            <span class="block text-[9.5px] font-semibold text-slate-500 uppercase">HC Hari Ini</span>
+                            <span class="text-sm font-bold tabular-nums text-indigo-700">${item.hcToday}</span>
+                        </div>
+                        <div class="rounded-md bg-slate-50 border border-slate-100 py-1">
+                            <span class="block text-[9.5px] font-semibold text-slate-500 uppercase">HC ${escHtml(bulanLbl.split(' ')[0])}</span>
+                            <span class="text-sm font-bold tabular-nums text-indigo-700">${item.hcMonth}</span>
+                        </div>
+                        ${showGaji ? `<div class="rounded-md bg-emerald-50 border border-emerald-100 py-1">
+                            <span class="block text-[9.5px] font-semibold text-emerald-700 uppercase">Total Gaji</span>
+                            <span class="text-[12px] font-bold tabular-nums text-emerald-700">${rp(item.gaji)}</span>
+                        </div>` : ''}
+                    </div>
+                    <div class="border border-slate-100 rounded-md max-h-48 overflow-y-auto">
+                        <table class="w-full text-[11px] tabular-nums">
+                            <thead class="sticky top-0 bg-slate-50 text-[9.5px] uppercase text-slate-500">
+                                <tr>
+                                    <th class="text-left font-semibold px-2 py-1">Sales</th>
+                                    <th class="text-right font-semibold px-1 py-1" title="HC hari ini">Hari ini</th>
+                                    <th class="text-right font-semibold px-1 py-1" title="HC bulan ini / target">Bulan / Target</th>
+                                    ${showGaji ? '<th class="text-right font-semibold px-2 py-1">Gaji</th>' : ''}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${item.members.sort((a, b) => b.hcMonth - a.hcMonth || a.nama.localeCompare(b.nama)).map(mb => `
+                                <tr class="border-t border-slate-100">
+                                    <td class="px-2 py-1 text-slate-800 truncate max-w-[120px]" title="${escHtml(mb.nama)}">${escHtml(mb.nama)}</td>
+                                    <td class="px-1 py-1 text-right ${mb.hcToday ? 'text-slate-800 font-semibold' : 'text-slate-300'}">${mb.hcToday}</td>
+                                    <td class="px-1 py-1 text-right whitespace-nowrap">${mb.belumBergabung ? '<span class="text-slate-400">-</span>' : `<span class="font-semibold ${mb.capai ? 'text-emerald-700' : 'text-slate-800'}">${mb.hcMonth}</span><span class="text-slate-400">/${mb.target}</span>${mb.tier ? ` <span class="ui-tag bg-violet-50 text-violet-700 border border-violet-200">T${mb.tier}</span>` : ''}`}</td>
+                                    ${showGaji ? `<td class="px-2 py-1 text-right whitespace-nowrap font-semibold text-slate-800">${mb.belumBergabung ? '-' : rp(mb.total)}</td>` : ''}
+                                </tr>`).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>`;
         }).join('');
     }
 
@@ -1801,10 +1876,10 @@
             const isDisconnected = t.statusKoneksi === 'DISCONNECTED';
 
             const statusBadge = isCompleted
-                ? `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Selesai</span>`
+                ? `<span class="ui-tag bg-slate-100 text-slate-600 border border-slate-200">Selesai</span>`
                 : isDisconnected
-                    ? `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-rose-50 text-rose-600 border border-rose-200 animate-pulse">Terputus</span>`
-                    : `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block mr-0.5"></span> Aktif</span>`;
+                    ? `<span class="ui-tag bg-rose-50 text-rose-600 border border-rose-200 animate-pulse">Terputus</span>`
+                    : `<span class="ui-tag bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block mr-0.5"></span> Aktif</span>`;
 
             return `
                 <div onclick="focusSalesRouteOnMap('${t.username}', '${t.nama}')"
@@ -2194,5 +2269,212 @@
         } else {
             copyToClipboardFallback_(text, 'Akun PIC');
         }
+    }
+    // ================= ABSEN MANUAL SALES (ADMIN) =================
+    function getLogsOnDate_(dateStr) {
+        return (tableState.allLogs.data || []).filter(l => l.tanggal === dateStr);
+    }
+
+    function isManualMark_(v) {
+        return /^MANUAL/i.test(String(v || ''));
+    }
+
+    function renderManualTab() {
+        if (String(currentUser && currentUser.role || '').toLowerCase() !== 'admin') return;
+        const inDate = document.getElementById('manInDate');
+        const outDate = document.getElementById('manOutDate');
+        if (inDate && !inDate.value) inDate.value = selectedDate;
+        if (outDate && !outDate.value) outDate.value = selectedDate;
+        const inTime = document.getElementById('manInTime');
+        if (inTime && !inTime.value) inTime.value = workSettings.maxClockIn || '08:00';
+        const outTime = document.getElementById('manOutTime');
+        if (outTime && !outTime.value) outTime.value = workSettings.minClockOut || '17:00';
+        populateManualInSales();
+        populateManualOutSales();
+        renderManualLog();
+    }
+
+    function populateManualInSales(preselectId) {
+        const sel = document.getElementById('manInSales');
+        if (!sel) return;
+        const dateStr = document.getElementById('manInDate').value;
+        const attended = new Set(getLogsOnDate_(dateStr).map(l => izinSalesKey(l)));
+        const cur = preselectId || sel.value;
+        const list = (masterSalesOnly || []).slice().sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
+        const notIn = list.filter(s => !attended.has(izinSalesKey(s)));
+        const done = list.filter(s => attended.has(izinSalesKey(s)));
+        sel.innerHTML = `<option value="">— Pilih sales (${notIn.length} belum Clock-In) —</option>`
+            + notIn.map(s => `<option value="${escHtml(s.id)}">${escHtml(s.nama)} · Pic ${escHtml(s.pic || '-')}</option>`).join('')
+            + (done.length ? `<optgroup label="Sudah Clock-In">${done.map(s => `<option value="${escHtml(s.id)}" disabled>${escHtml(s.nama)} (sudah Clock-In)</option>`).join('')}</optgroup>` : '');
+        if (cur && notIn.some(s => s.id === cur)) sel.value = cur;
+        onManualSalesChange('IN', true);
+    }
+
+    function populateManualOutSales(preselectId) {
+        const sel = document.getElementById('manOutSales');
+        if (!sel) return;
+        const dateStr = document.getElementById('manOutDate').value;
+        const open = getLogsOnDate_(dateStr).filter(l => !l.jamOut);
+        const byKey = {};
+        (masterSalesOnly || []).forEach(s => { byKey[izinSalesKey(s)] = s; });
+        const cur = preselectId || sel.value;
+        const opts = open
+            .map(l => ({ log: l, s: byKey[izinSalesKey(l)] }))
+            .filter(x => x.s)
+            .sort((a, b) => String(a.s.nama).localeCompare(String(b.s.nama)));
+        sel.innerHTML = opts.length
+            ? `<option value="">— Pilih sales (${opts.length} belum Clock-Out) —</option>` + opts.map(x => `<option value="${escHtml(x.s.id)}">${escHtml(x.s.nama)} · In ${escHtml(x.log.jamIn || '--:--')}</option>`).join('')
+            : `<option value="">Tidak ada sales yang belum Clock-Out pada tanggal ini</option>`;
+        if (cur && opts.some(x => x.s.id === cur)) sel.value = cur;
+        onManualSalesChange('OUT', true);
+    }
+
+    function onManualSalesChange(type, silent) {
+        if (type === 'IN') {
+            if (!silent) { populateManualInSales(); return; }
+            const id = document.getElementById('manInSales').value;
+            const s = (masterSalesOnly || []).find(x => x.id === id);
+            const info = document.getElementById('manInSalesInfo');
+            const stasiun = document.getElementById('manInStasiun');
+            if (s) {
+                if (stasiun && !stasiun.dataset.touched) stasiun.value = s.stasiun || '';
+                const dateStr = document.getElementById('manInDate').value;
+                const z = (izinAllData || []).find(z => izinSalesKey(z) === izinSalesKey(s) && z.status === 'Approved' && (z.dates || []).includes(dateStr));
+                info.innerHTML = `${escHtml(s.username)} · ${escHtml(s.stasiun || '-')} · ${escHtml(s.provinsi || '-')}${z ? ` · <span class="text-violet-700 font-semibold">sedang izin ${escHtml(z.jenis)} di tanggal ini</span>` : ''}`;
+            } else if (info) {
+                info.textContent = '';
+            }
+            updateManualInStatusPreview();
+        } else {
+            const id = document.getElementById('manOutSales').value;
+            const s = (masterSalesOnly || []).find(x => x.id === id);
+            const info = document.getElementById('manOutSalesInfo');
+            if (!s) { if (info) info.textContent = ''; return; }
+            const dateStr = document.getElementById('manOutDate').value;
+            const log = getLogsOnDate_(dateStr).find(l => izinSalesKey(l) === izinSalesKey(s));
+            if (log) {
+                info.innerHTML = `Clock-In <b>${escHtml(log.jamIn || '--:--')}</b>${isManualMark_(log.koordinatIn) ? ' (manual)' : ''} · Target WO <b>${log.targetVisit !== '' ? log.targetVisit : '-'}</b> · Target HC <b>${log.targetClosingHc !== '' ? log.targetClosingHc : '-'}</b>`;
+                const st = document.getElementById('manOutStasiun');
+                if (st && !st.value) st.value = log.stasiunIn || log.stasiun || '';
+                const vk = document.getElementById('manOutVisit');
+                if (vk && !vk.value) vk.value = log.visitKemanaIn || '';
+            }
+        }
+    }
+
+    function updateManualInStatusPreview() {
+        const el = document.getElementById('manInStatusPreview');
+        const t = document.getElementById('manInTime').value;
+        if (!el) return;
+        if (!t) { el.textContent = '-'; el.className = 'ui-badge'; return; }
+        const late = t > (workSettings.maxClockIn || '09:00');
+        el.textContent = late ? 'Terlambat' : 'Tepat Waktu';
+        el.className = `ui-badge ${late ? 'ui-badge-amber' : 'ui-badge-emerald'}`;
+    }
+
+    function setManualReason(inputId, text) {
+        const el = document.getElementById(inputId);
+        if (el) { el.value = text; el.focus(); }
+    }
+
+    function submitManualAttendance(e, type) {
+        e.preventDefault();
+        if (String(currentUser && currentUser.role || '').toLowerCase() !== 'admin') return;
+        const isIn = type === 'IN';
+        const salesId = document.getElementById(isIn ? 'manInSales' : 'manOutSales').value;
+        const s = (masterSalesOnly || []).find(x => x.id === salesId);
+        if (!s) {
+            Swal.fire({ icon: 'warning', title: 'Pilih Sales', text: 'Pilih sales terlebih dahulu.', confirmButtonColor: '#0284c7' });
+            return;
+        }
+        const val = id => (document.getElementById(id).value || '').trim();
+        const payload = isIn ? {
+            type: 'IN', username: s.username, userId: s.id,
+            tanggal: val('manInDate'), jam: val('manInTime'),
+            stasiun: val('manInStasiun'), targetVisit: val('manInTargetVisit'),
+            targetClosingHc: val('manInTargetHc'), visitKemana: val('manInVisit'), alasan: val('manInAlasan')
+        } : {
+            type: 'OUT', username: s.username, userId: s.id,
+            tanggal: val('manOutDate'), jam: val('manOutTime'),
+            stasiun: val('manOutStasiun'), visitKemana: val('manOutVisit'),
+            aktualWo: val('manOutWo'), aktualHc: val('manOutHc'), pendingWo: val('manOutPending'),
+            cidList: val('manOutCid'), alasan: val('manOutAlasan')
+        };
+
+        Swal.fire({
+            title: `Simpan Clock-${isIn ? 'In' : 'Out'} Manual?`,
+            html: `<div class="text-left text-xs space-y-1">
+                    <p><b>${escHtml(s.nama)}</b> (${escHtml(s.username)})</p>
+                    <p>Tanggal <b>${formatShortDateId(payload.tanggal)}</b>, jam <b>${escHtml(payload.jam)}</b></p>
+                    ${isIn ? '' : `<p>Realisasi HC <b>${escHtml(payload.aktualHc || '0')}</b> · WO <b>${escHtml(payload.aktualWo || '0')}</b></p>`}
+                    <p class="text-slate-500">Alasan: ${escHtml(payload.alasan)}</p>
+                   </div>`,
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Simpan',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#0284c7'
+        }).then(r => {
+            if (!r.isConfirmed) return;
+            showLoading('Menyimpan absen manual...');
+            google.script.run.withSuccessHandler(res => {
+                hideLoading();
+                if (res && res.success) {
+                    Swal.fire({ icon: 'success', title: 'Tersimpan', text: res.message, timer: 2200, showConfirmButton: false });
+                    const form = document.getElementById(isIn ? 'formManualIn' : 'formManualOut');
+                    const keepDate = payload.tanggal;
+                    if (form) form.reset();
+                    document.getElementById(isIn ? 'manInDate' : 'manOutDate').value = keepDate;
+                    const st = document.getElementById('manInStasiun');
+                    if (st) delete st.dataset.touched;
+                    loadAdminData();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Gagal', text: (res && res.message) || 'Terjadi kesalahan.', confirmButtonColor: '#0284c7' });
+                }
+            }).withFailureHandler(err => {
+                hideLoading();
+                Swal.fire({ icon: 'error', title: 'Kesalahan Sistem', text: err.toString(), confirmButtonColor: '#0284c7' });
+            }).adminManualAttendance(payload, currentUser.username, currentUser.id);
+        });
+    }
+
+    /** Shortcut dari tabel Belum Clock-In / Attendance Harian. */
+    function openManualForm(type, username, nama) {
+        switchAdminTab('tabManual');
+        const s = (masterSalesOnly || []).find(x => izinSalesKey(x) === izinSalesKey({ username, nama }));
+        if (!s) return;
+        if (type === 'IN') {
+            document.getElementById('manInDate').value = selectedDate;
+            populateManualInSales(s.id);
+            document.getElementById('formManualIn').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            document.getElementById('manInAlasan').focus();
+        } else {
+            document.getElementById('manOutDate').value = selectedDate;
+            populateManualOutSales(s.id);
+            document.getElementById('formManualOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            document.getElementById('manOutHc').focus();
+        }
+    }
+
+    function renderManualLog() {
+        const tbody = document.getElementById('tbody_manualLog');
+        if (!tbody) return;
+        const rows = [];
+        (tableState.allLogs.data || []).forEach(l => {
+            if (isManualMark_(l.koordinatIn)) rows.push({ l, jenis: 'IN', jam: l.jamIn, note: l.koordinatIn });
+            if (isManualMark_(l.koordinatOut)) rows.push({ l, jenis: 'OUT', jam: l.jamOut, note: l.koordinatOut });
+        });
+        rows.sort((a, b) => String(b.l.tanggal).localeCompare(String(a.l.tanggal)) || String(b.jam).localeCompare(String(a.jam)));
+        if (!rows.length) {
+            tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400 text-xs">Belum ada absen manual.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = rows.slice(0, 50).map(x => `
+            <tr class="tiimi-row">
+              <td class="tiimi-td font-mono-code whitespace-nowrap">${escHtml(x.l.tanggal)}</td>
+              <td class="tiimi-td"><span class="font-semibold text-slate-900">${escHtml(x.l.nama)}</span> <span class="text-slate-400">· Pic ${escHtml(x.l.pic || '-')}</span></td>
+              <td class="tiimi-td">${x.jenis === 'IN' ? '<span class="ui-badge ui-badge-emerald">Clock-In</span>' : '<span class="ui-badge">Clock-Out</span>'}</td>
+              <td class="tiimi-td font-mono-code">${escHtml(x.jam || '-')}</td>
+              <td class="tiimi-td text-slate-600">${escHtml(String(x.note).replace(/^MANUAL\s*/i, ''))}</td>
+            </tr>`).join('');
     }
 </script>

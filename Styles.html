@@ -230,4 +230,148 @@
     .leaflet-popup-tip {
         background: #ffffff !important;
     }
+
+    /* =====================================================================
+       UI COMPACT & KONSISTEN
+       Prinsip: flat (border, bukan bayangan), radius seragam, angka tabular,
+       teks kecil tapi tetap terbaca, satu warna aksen (sky) + warna status.
+       ===================================================================== */
+    body { font-size: 12.5px; }
+    .tabular-nums, .font-mono-code { font-variant-numeric: tabular-nums; }
+
+    /* Komponen dasar */
+    .ui-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .ui-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-bottom: 1px solid #f1f5f9; }
+    .ui-card-title { font-size: 12.5px; font-weight: 700; color: #0f172a; display: flex; align-items: center; }
+    .ui-card-sub { font-size: 11px; color: #64748b; margin-top: 1px; }
+
+    .ui-btn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; font-size: 11.5px; font-weight: 600; color: #334155; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; white-space: nowrap; transition: background-color .12s, border-color .12s; }
+    .ui-btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .ui-btn-primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    .ui-btn-primary:hover { background: #0369a1; border-color: #0369a1; }
+    .ui-btn-dark { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .ui-btn-dark:hover { background: #1e293b; border-color: #1e293b; }
+    .ui-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .ui-pill { flex-shrink: 0; padding: 4px 10px; font-size: 11.5px; font-weight: 600; color: #475569; background: #fff; border: 1px solid #e2e8f0; border-radius: 999px; white-space: nowrap; }
+    .ui-pill-active { background: #0f172a; border-color: #0f172a; color: #fff; }
+
+    .ui-stat { display: flex; flex-direction: column; padding: 7px 12px; min-width: 0; }
+    .ui-stat-label { font-size: 10px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+    .ui-stat-value { font-size: 18px; font-weight: 700; color: #0f172a; line-height: 1.3; font-variant-numeric: tabular-nums; }
+    .ui-stat-sub { font-size: 10px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .ui-badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; font-size: 10.5px; font-weight: 600; line-height: 16px; color: #475569; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; white-space: nowrap; }
+    .ui-badge-sky { color: #0369a1; background: #f0f9ff; border-color: #bae6fd; }
+    .ui-badge-emerald { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }
+    .ui-badge-amber { color: #b45309; background: #fffbeb; border-color: #fde68a; }
+    .ui-badge-rose { color: #be123c; background: #fff1f2; border-color: #fecdd3; }
+    .ui-badge-violet { color: #6d28d9; background: #f5f3ff; border-color: #ddd6fe; }
+
+    .ui-label { display: block; font-size: 11px; font-weight: 600; color: #334155; margin-bottom: 3px; }
+    .ui-input { width: 100%; height: 30px; padding: 0 9px; font-size: 12px; color: #0f172a; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; outline: none; }
+    textarea.ui-input { height: auto; padding: 6px 9px; }
+    .ui-input:focus { border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2, 132, 199, .12); }
+    .ui-help { font-size: 10.5px; color: #64748b; margin-top: 3px; min-height: 14px; }
+    .ui-chip { font-size: 10.5px; padding: 2px 8px; color: #475569; background: #fff; border: 1px solid #e2e8f0; border-radius: 999px; }
+    .ui-chip:hover { border-color: #0284c7; color: #0369a1; }
+    .ui-note { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; font-size: 11.5px; color: #334155; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; }
+
+    /* Tabel lebih rapat */
+    .tiimi-th { height: 32px; padding: 0 12px; font-size: 10px; letter-spacing: .05em; box-sizing: border-box; }
+    .tiimi-filter-cell { top: 32px; padding: 5px 8px; }
+    .tiimi-filter-input { padding: 4px 8px; font-size: 11px; border-radius: 6px; }
+    .tiimi-td { padding: 8px 12px; font-size: 11.5px; }
+    .table-sticky-container { max-height: calc(100vh - 230px); min-height: 300px; }
+
+    /* Navigasi sidebar: tanpa glow, indikator kiri */
+    .vantus-nav-item { gap: 10px; padding: 7px 10px; border-radius: 7px; font-size: 12px; }
+    .vantus-nav-item.active { color: #0369a1 !important; background-color: #f0f9ff !important; box-shadow: inset 2px 0 0 #0284c7; }
+    .vantus-nav-item.active i { color: #0284c7 !important; }
+    .vantus-nav-item.active span[id^="badgeSide"] { background-color: #fff !important; color: #0369a1 !important; border-color: #bae6fd !important; }
+
+    /* Penyeragaman utilitas Tailwind lama di dalam aplikasi (lebih kecil, flat, konsisten) */
+    #appShell .shadow-2xs, #appShell .shadow-sm, #appShell .shadow-md, #appShell [class*="shadow-sky"], #appShell [class*="shadow-violet"], #appShell [class*="shadow-teal"] { box-shadow: none !important; }
+    #appShell .rounded-2xl { border-radius: 10px; }
+    #appShell .rounded-xl { border-radius: 7px; }
+    #appShell .font-extrabold { font-weight: 700; }
+    #appShell header.h-16 { height: 3.25rem; }
+    #adminView .text-2xl { font-size: 1.2rem; line-height: 1.6rem; }
+    #adminView .text-xl { font-size: 1.05rem; line-height: 1.45rem; }
+    #adminView .text-base { font-size: .875rem; line-height: 1.25rem; }
+    #adminView .text-sm { font-size: .8rem; line-height: 1.15rem; }
+    #adminView .p-4 { padding: .75rem; }
+    #adminView .p-5, #adminView .p-6 { padding: .875rem; }
+    #adminView .px-5 { padding-left: .875rem; padding-right: .875rem; }
+    #adminView .py-3\.5 { padding-top: .6rem; padding-bottom: .6rem; }
+    #adminView .py-4 { padding-top: .7rem; padding-bottom: .7rem; }
+    #adminView .gap-3\.5, #adminView .gap-4 { gap: .75rem; }
+    #adminView .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: .75rem; }
+    main.max-w-\[1600px\] { padding: .75rem; }
+    @media (min-width: 1024px) { main.max-w-\[1600px\] { padding: 1rem 1.25rem; } }
+
+    /* Tombol aksi sales: solid, tanpa gradien */
+    .btn-action-in { background: #0284c7; box-shadow: none; }
+    .btn-action-in:hover:not(:disabled) { background: #0369a1; box-shadow: none; transform: none; }
+    .btn-action-out { background: #0f172a; box-shadow: none; }
+    .btn-action-out:hover:not(:disabled) { background: #1e293b; box-shadow: none; transform: none; }
+    .leaflet-popup-content-wrapper { border-radius: 8px !important; }
+
+    /* Badge / tag ringkas: tinggi tetap, tidak pernah turun baris */
+    .ui-tag { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 6px; font-size: 10.5px !important; font-weight: 600; line-height: 1; border-radius: 4px; white-space: nowrap; vertical-align: middle; }
+    .ui-tag i { font-size: 8.5px !important; margin: 0 !important; }
+    .ui-badge { height: 18px; line-height: 1; }
+
+    /* ===== Sidebar: desktop bisa disembunyikan ===== */
+    @media (min-width: 768px) {
+        body.sidebar-collapsed #adminLeftSidebar { display: none !important; }
+        #headerSidebarShowBtn { display: none; }
+        body.sidebar-collapsed #headerSidebarShowBtn { display: inline-flex; }
+    }
+
+    /* ===== Mobile: sidebar menjadi bottom sheet + bottom bar dengan tombol Menu di tengah ===== */
+    #mobileBottomNav { display: none; }
+    @media (max-width: 767px) {
+        #headerMobileNavBtn, #headerSidebarShowBtn, #btnSidebarCollapse { display: none !important; }
+        /* Tombol yang sudah ada di bottom bar / menu tidak perlu tampil di toolbar mobile */
+        .md-only { display: none !important; }
+        #adminBreadcrumbs { display: none !important; }
+        #appShell header { padding-left: .75rem; padding-right: .75rem; }
+        #adminLeftSidebar {
+            position: fixed !important; top: auto !important; left: 0; right: 0; bottom: 0;
+            width: 100% !important; height: auto !important; max-height: 80vh;
+            border-right: 0; border-top: 1px solid #e2e8f0; border-radius: 14px 14px 0 0;
+            transform: translateY(105%); transition: transform .22s ease; z-index: 60;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        #adminLeftSidebar.sheet-open { transform: translateY(0); }
+        #adminLeftSidebar .sheet-handle { display: block; }
+        body.has-bottom-nav #mobileBottomNav { display: grid; }
+        body.has-bottom-nav main { padding-bottom: 76px !important; }
+        #mobileSidebarBackdrop { z-index: 55 !important; }
+    }
+    .sheet-handle { display: none; width: 36px; height: 4px; border-radius: 999px; background: #cbd5e1; margin: 8px auto 0; }
+
+    #mobileBottomNav {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+        grid-template-columns: repeat(5, 1fr); align-items: end;
+        background: #fff; border-top: 1px solid #e2e8f0;
+        padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+    }
+    .bn-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 0 3px; font-size: 10px; font-weight: 600; color: #64748b; position: relative; }
+    .bn-item i { font-size: 15px; }
+    .bn-item.active { color: #0284c7; }
+    .bn-item .bn-dot { position: absolute; top: 2px; right: calc(50% - 16px); min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px; background: #e11d48; color: #fff; font-size: 9px; line-height: 15px; text-align: center; }
+    .bn-menu { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; font-weight: 700; color: #0f172a; margin-top: -18px; }
+    .bn-menu span.bn-circle { width: 48px; height: 48px; border-radius: 999px; background: #0f172a; color: #fff; display: flex; align-items: center; justify-content: center; border: 4px solid #fff; box-shadow: 0 0 0 1px #e2e8f0; }
+    .bn-menu span.bn-circle i { font-size: 17px; }
+    .bn-menu.open span.bn-circle { background: #0284c7; }
+
+    /* Urutan lapisan: konten/peta < bottom bar < backdrop < menu sheet < modal < SweetAlert */
+    #mobileBottomNav { z-index: 1001; }
+    @media (max-width: 767px) {
+        #mobileSidebarBackdrop { z-index: 1002 !important; }
+        #adminLeftSidebar { z-index: 1003 !important; }
+    }
+    #userDetailModal, #izinRequestModal, #cameraModal, #modalUserForm, #modalStationForm, #modalSalesRouteMap { z-index: 1050 !important; }
 </style>

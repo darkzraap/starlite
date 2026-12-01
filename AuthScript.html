@@ -207,13 +207,18 @@
         if (sideGaji) sideGaji.classList.toggle('hidden', !isAdmin);
         const mobileGaji = document.getElementById('mobileTabBtn_tabGaji');
         if (mobileGaji) mobileGaji.classList.toggle('hidden', !isAdmin);
+        const mobileManual = document.getElementById('mobileTabBtn_tabManual');
+        if (mobileManual) mobileManual.classList.toggle('hidden', !isAdmin);
 
         if (isAdminOrManager) {
             document.getElementById('adminLeftSidebar').classList.remove('hidden');
+            document.body.classList.add('has-bottom-nav');
+            restoreSidebarCollapsed();
             const headerBrand = document.getElementById('headerBrand');
             if (headerBrand) headerBrand.classList.add('md:hidden');
             const adminBreadcrumbs = document.getElementById('adminBreadcrumbs');
-            if (adminBreadcrumbs) adminBreadcrumbs.classList.remove('hidden');
+            // Breadcrumb hanya untuk desktop (tetap 'hidden' di mobile)
+            if (adminBreadcrumbs) adminBreadcrumbs.classList.add('md:flex');
             const mobileToggle = document.getElementById('headerMobileNavBtn');
             if (mobileToggle) mobileToggle.classList.remove('hidden');
 
@@ -292,10 +297,13 @@
         } else {
             // SALES VIEW
             document.getElementById('adminLeftSidebar').classList.add('hidden');
+            document.body.classList.remove('has-bottom-nav', 'sidebar-collapsed');
             const headerBrand = document.getElementById('headerBrand');
             if (headerBrand) headerBrand.classList.remove('md:hidden');
             const adminBreadcrumbs = document.getElementById('adminBreadcrumbs');
-            if (adminBreadcrumbs) adminBreadcrumbs.classList.add('hidden');
+            if (adminBreadcrumbs) adminBreadcrumbs.classList.remove('md:flex');
+            const brandSub = document.getElementById('headerBrandSub');
+            if (brandSub) brandSub.textContent = 'Field Ops & Presensi';
             const mobileToggle = document.getElementById('headerMobileNavBtn');
             if (mobileToggle) mobileToggle.classList.add('hidden');
 
@@ -306,6 +314,8 @@
     }
 
     function handleLogout() {
+        document.body.classList.remove('has-bottom-nav', 'sidebar-collapsed');
+        if (typeof toggleMobileSidebar === 'function') toggleMobileSidebar(false);
         stopCameraStream();
         localStorage.removeItem(SESSION_STORAGE_KEY);
         sessionStorage.removeItem(SESSION_STORAGE_KEY);
@@ -317,6 +327,8 @@
     }
 
     function handleForceLogout(reasonMessage) {
+        document.body.classList.remove('has-bottom-nav', 'sidebar-collapsed');
+        if (typeof toggleMobileSidebar === 'function') toggleMobileSidebar(false);
         stopCameraStream();
         localStorage.removeItem(SESSION_STORAGE_KEY);
         sessionStorage.removeItem(SESSION_STORAGE_KEY);

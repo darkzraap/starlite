@@ -231,14 +231,6 @@
                 <p class="text-[10.5px] text-slate-400">Senilai ${rp(t3 * 3000000)} (tidak termasuk total gaji)</p>
             </div>`;
 
-        const missing = (masterSalesOnly || []).filter(s => !s.tanggalMasuk);
-        const noticeEl = document.getElementById('gajiMissingJoinNotice');
-        if (noticeEl) {
-            noticeEl.classList.toggle('hidden', missing.length === 0);
-            const cntEl = document.getElementById('gajiMissingJoinCount');
-            if (cntEl) cntEl.textContent = missing.length;
-        }
-
         tableState.gaji.data = rows;
         renderTable('gaji');
 
@@ -281,7 +273,7 @@
             if (r.belumBergabung) {
                 return `
                 <tr class="tiimi-row opacity-60">
-                  <td class="tiimi-td"><div class="font-bold text-slate-900">${escHtml(r.nama)}</div><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">Pic ${escHtml(r.pic)}</span></td>
+                  <td class="tiimi-td"><div class="font-bold text-slate-900">${escHtml(r.nama)}</div><span class="ui-tag bg-slate-100 text-slate-600">Pic ${escHtml(r.pic)}</span></td>
                   <td class="tiimi-td">${gajiJoinCell_(r)}</td>
                   <td class="tiimi-td text-center ${r.totalHc > 0 ? 'text-rose-600 font-bold' : 'text-slate-400'}" colspan="7">${r.totalHc > 0
                     ? `<i class="fa-solid fa-triangle-exclamation mr-1"></i>Tanggal Masuk (${formatShortDateId(r.joinDate)}) lebih lambat dari periode ini, padahal ada ${r.totalHc} HC tercatat. Periksa Tanggal Masuk!`
@@ -291,8 +283,8 @@
             }
             const pct = r.target > 0 ? Math.min(100, Math.round((r.totalHc / r.target) * 100)) : 0;
             const statusBadge = r.capai
-                ? `<span class="px-2 py-1 rounded-lg text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fa-solid fa-circle-check mr-0.5"></i>Capai Target</span>`
-                : `<span class="px-2 py-1 rounded-lg text-[10.5px] font-bold bg-rose-50 text-rose-600 border border-rose-200"><i class="fa-solid fa-circle-xmark mr-0.5"></i>Tidak Capai</span>`;
+                ? `<span class="ui-tag bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fa-solid fa-circle-check mr-0.5"></i>Capai Target</span>`
+                : `<span class="ui-tag bg-rose-50 text-rose-600 border border-rose-200"><i class="fa-solid fa-circle-xmark mr-0.5"></i>Tidak Capai</span>`;
             const hargaLbl = r.capai ? '66.666' : '50.000';
             const tierCell = r.tier
                 ? `<div class="font-bold text-violet-700">${rp(r.gajiTier)}</div><div class="text-[10.5px] text-slate-500 whitespace-nowrap">${r.hcLebih} HC × ${nf(r.feeTier)}</div><span class="text-[9.5px] font-bold bg-violet-100 text-violet-700 px-1.5 rounded">Tier ${r.tier}</span>`
@@ -302,7 +294,7 @@
               <td class="tiimi-td">
                 <div class="font-bold text-slate-900 leading-tight">${escHtml(r.nama)}</div>
                 <div class="text-[10.5px] text-slate-400 font-mono-code">${escHtml(r.username)}</div>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">Pic ${escHtml(r.pic)}</span>
+                <span class="ui-tag bg-slate-100 text-slate-600">Pic ${escHtml(r.pic)}</span>
               </td>
               <td class="tiimi-td">${gajiJoinCell_(r)}</td>
               <td class="tiimi-td text-center">
@@ -320,7 +312,7 @@
                 <div class="text-[10.5px] text-slate-500 whitespace-nowrap">${r.hcDasar} HC × ${hargaLbl}</div>
               </td>
               <td class="tiimi-td text-right">${tierCell}</td>
-              <td class="tiimi-td text-center">${r.reward ? `<span class="px-2 py-1 rounded-lg text-[10.5px] font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap"><i class="fa-solid fa-gift mr-0.5"></i>Barang ${rp(r.reward)}</span>` : '<span class="text-slate-300">-</span>'}</td>
+              <td class="tiimi-td text-center">${r.reward ? `<span class="ui-tag bg-amber-50 text-amber-700 border border-amber-200"><i class="fa-solid fa-gift mr-0.5"></i>Barang ${rp(r.reward)}</span>` : '<span class="text-slate-300">-</span>'}</td>
               <td class="tiimi-td text-right"><div class="text-sm font-extrabold text-emerald-700 whitespace-nowrap">${rp(r.total)}</div></td>
               <td class="tiimi-td text-center">
                 <button onclick="openGajiCalendarFor('${keyArg}')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-emerald-600 text-slate-700 hover:text-white rounded-lg text-[11px] font-semibold border border-slate-200 transition whitespace-nowrap">
@@ -412,7 +404,7 @@
 
             let marks = '';
             if (!targetMarked && r.target > 0 && cum >= r.target && day) {
-                marks += `<span title="Target ${r.target} HC tercapai di tanggal ini">🎯</span>`;
+                marks += `<span class="text-[8.5px] font-bold bg-emerald-600 text-white px-1 rounded" title="Target ${r.target} HC tercapai di tanggal ini">TGT</span>`;
                 targetMarked = true;
             }
             GAJI_RULES.tiers.forEach(t => {
@@ -527,30 +519,6 @@
         }).then(res => {
             if (!res.isConfirmed) return;
             saveGajiJoinDates_([{ username: r.username, nama: r.nama, tanggalMasuk: res.value }], 'Menyimpan tanggal masuk...');
-        });
-    }
-
-    /** Isi Tanggal Masuk yang masih kosong dengan tanggal Clock-In pertama (sekali klik). */
-    function fillMissingJoinDates() {
-        const firstMap = getFirstClockInMap_();
-        const items = (masterSalesOnly || [])
-            .filter(s => !s.tanggalMasuk && firstMap[gajiKey(s)])
-            .map(s => ({ username: s.username, nama: s.nama, tanggalMasuk: firstMap[gajiKey(s)] }));
-        if (!items.length) {
-            Swal.fire({ icon: 'info', title: 'Tidak Ada Yang Bisa Diisi', text: 'Sales yang tanggal masuknya kosong belum pernah Clock-In. Isi manual lewat ikon pensil.', confirmButtonColor: '#059669' });
-            return;
-        }
-        const listHtml = items.slice(0, 15).map(i => `<li>${escHtml(i.nama)} → <b>${formatShortDateId(i.tanggalMasuk)}</b></li>`).join('') + (items.length > 15 ? `<li>... dan ${items.length - 15} lainnya</li>` : '');
-        Swal.fire({
-            title: `Isi ${items.length} Tanggal Masuk?`,
-            html: `<div class="text-left text-xs space-y-2"><p>Tanggal Masuk yang <b>masih kosong</b> akan diisi dengan tanggal <b>Clock-In pertama</b>. Yang sudah terisi tidak diubah.</p><ul class="list-disc pl-5 max-h-48 overflow-y-auto">${listHtml}</ul><p class="text-amber-700">Untuk sales lama yang sudah bekerja sebelum sistem dipakai, sebaiknya cek & ubah manual setelahnya.</p></div>`,
-            showCancelButton: true,
-            confirmButtonText: 'Ya, Isi',
-            cancelButtonText: 'Batal',
-            confirmButtonColor: '#059669'
-        }).then(res => {
-            if (!res.isConfirmed) return;
-            saveGajiJoinDates_(items, 'Mengisi tanggal masuk...');
         });
     }
 

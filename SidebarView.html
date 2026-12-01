@@ -4,10 +4,13 @@
 
 <!-- LEFT FULL SIDEBAR (VANTUS ERP STYLE - w-64) -->
 <aside id="adminLeftSidebar"
-    class="hidden fixed md:sticky top-0 left-0 h-screen w-64 bg-white border-r border-slate-200/80 shrink-0 z-40 md:z-10 flex flex-col justify-between transition-transform duration-200 -translate-x-full md:translate-x-0 shadow-lg md:shadow-none">
-    
+    class="hidden fixed md:sticky top-0 left-0 h-screen w-60 bg-white border-r border-slate-200/80 shrink-0 z-40 md:z-10 flex flex-col justify-between">
+
+    <!-- Pegangan bottom sheet (mobile) -->
+    <div class="sheet-handle"></div>
+
     <!-- Top Brand Logo -->
-    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+    <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2.5">
             <div class="w-8 h-8 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center overflow-hidden p-0.5">
                 <img id="appLogoSidebar" src="https://lh3.googleusercontent.com/d/1uhCJGvX8gNfJ7yZpVr2bfCbElsmx_n33" alt="Logo" class="w-full h-full object-contain hidden"
@@ -20,9 +23,13 @@
                 <span class="text-[10px] font-semibold text-slate-400 block leading-tight">Field Ops & Presensi</span>
             </div>
         </div>
-        <!-- Close button for mobile -->
-        <button onclick="toggleMobileSidebar(false)" class="md:hidden text-slate-400 hover:text-slate-700 p-1">
+        <!-- Tutup (mobile) -->
+        <button onclick="toggleMobileSidebar(false)" class="md:hidden text-slate-400 hover:text-slate-700 p-1" title="Tutup menu">
             <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+        <!-- Sembunyikan sidebar (desktop) -->
+        <button id="btnSidebarCollapse" onclick="setSidebarCollapsed(true)" class="hidden md:flex w-7 h-7 items-center justify-center rounded-md text-slate-400 hover:text-slate-800 hover:bg-slate-100" title="Sembunyikan sidebar">
+            <i class="fa-solid fa-angles-left text-xs"></i>
         </button>
     </div>
 
@@ -43,6 +50,11 @@
                     <span>Belum Clock-In</span>
                     <span id="badgeSideBelum"
                         class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200">0</span>
+                </button>
+                <button onclick="switchAdminTab('tabPicStats'); toggleMobileSidebar(false);" id="sideBtn_tabPicStats"
+                    class="vantus-nav-item">
+                    <i class="fa-solid fa-user-group text-sm w-4 text-center"></i>
+                    <span>Statistik PIC</span>
                 </button>
                 <button onclick="switchAdminTab('tabSummary'); toggleMobileSidebar(false);" id="sideBtn_tabSummary"
                     class="vantus-nav-item">
@@ -97,6 +109,11 @@
         <div id="sideSectionManagement">
             <p class="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase px-3 mb-2">Pengaturan & Kelola</p>
             <nav class="space-y-1">
+                <button onclick="switchAdminTab('tabManual'); toggleMobileSidebar(false);" id="sideBtn_tabManual"
+                    class="vantus-nav-item">
+                    <i class="fa-solid fa-user-pen text-sm w-4 text-center"></i>
+                    <span>Absen Manual Sales</span>
+                </button>
                 <button onclick="switchAdminTab('tabUsers'); toggleMobileSidebar(false);" id="sideBtn_tabUsers"
                     class="vantus-nav-item">
                     <i class="fa-solid fa-users text-sm w-4 text-center"></i>
@@ -135,3 +152,24 @@
         </div>
     </div>
 </aside>
+
+<!-- BOTTOM BAR MOBILE (ala aplikasi native): tombol Menu di tengah membuka menu dari bawah -->
+<nav id="mobileBottomNav" aria-label="Navigasi bawah">
+    <button type="button" id="bnBtn_tabMonitoring" class="bn-item" onclick="switchAdminTab('tabMonitoring')">
+        <i class="fa-solid fa-calendar-check"></i><span>Attendance</span>
+    </button>
+    <button type="button" id="bnBtn_tabBelumAbsen" class="bn-item" onclick="switchAdminTab('tabBelumAbsen')">
+        <i class="fa-solid fa-user-clock"></i><span>Belum In</span>
+        <span id="bnBadgeBelum" class="bn-dot hidden">0</span>
+    </button>
+    <button type="button" id="bnMenuBtn" class="bn-menu" onclick="toggleMobileSidebar()">
+        <span class="bn-circle"><i id="bnMenuIcon" class="fa-solid fa-bars"></i></span><span>Menu</span>
+    </button>
+    <button type="button" id="bnBtn_tabIzin" class="bn-item" onclick="switchAdminTab('tabIzin')">
+        <i class="fa-solid fa-envelope-open-text"></i><span>Izin</span>
+        <span id="bnBadgeIzin" class="bn-dot hidden">0</span>
+    </button>
+    <button type="button" class="bn-item" onclick="loadAdminData()">
+        <i class="fa-solid fa-rotate"></i><span>Refresh</span>
+    </button>
+</nav>
