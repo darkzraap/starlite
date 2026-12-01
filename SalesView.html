@@ -177,6 +177,36 @@
         <p id="salesLockNotice" class="text-[11px] text-center text-slate-500 font-medium"></p>
     </div>
 
+    <!-- 2b. Pengajuan Izin (dikirim ke PIC masing-masing) -->
+    <div id="salesIzinCard" class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <div class="w-8 h-8 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center text-violet-600 shrink-0">
+                    <i class="fa-solid fa-envelope-open-text text-xs"></i>
+                </div>
+                <div class="min-w-0">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Izin Tidak Masuk</h3>
+                    <p class="text-[11px] text-slate-500 truncate">PIC: <b id="salesIzinPicName" class="text-slate-800">-</b></p>
+                </div>
+            </div>
+            <button id="btnAjukanIzin" type="button" onclick="openIzinRequestModal()" disabled
+                class="shrink-0 py-2.5 px-4 bg-violet-600 hover:bg-violet-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-extrabold text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 touch-target">
+                <i class="fa-solid fa-plus"></i> <span>IZIN</span>
+            </button>
+        </div>
+
+        <div id="salesIzinNoPicNotice" class="hidden p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex items-start gap-2">
+            <i class="fa-solid fa-lock text-slate-400 mt-0.5"></i>
+            <span>Tombol izin belum bisa digunakan karena akun Anda <b>belum memiliki PIC</b>. Hubungi Admin untuk menetapkan PIC.</span>
+        </div>
+
+        <div id="salesIzinTodayBanner" class="hidden"></div>
+
+        <div id="salesIzinList" class="space-y-2">
+            <div class="text-[11px] text-slate-400 text-center py-2"><i class="fa-solid fa-circle-notch fa-spin mr-1"></i>Memuat data izin...</div>
+        </div>
+    </div>
+
     <!-- 3. Rencana & Capaian Hari Ini (Aktif setelah Clock-In) -->
     <div id="salesTodayPlanCard"
         class="hidden bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm space-y-3">

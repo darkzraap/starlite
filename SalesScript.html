@@ -30,6 +30,7 @@
         document.getElementById('salesProfProv').textContent = currentUser.provinsi;
         document.getElementById('salesProfStasiun').textContent = currentUser.stasiun;
 
+        loadSalesIzinData();
         showLoading('Memuat status kehadiran hari ini...');
         google.script.run.withSuccessHandler(res => {
             hideLoading();
@@ -142,6 +143,295 @@
             hideLoading();
             Swal.fire({ icon: 'error', title: 'Gagal Memuat Data', text: err.toString(), confirmButtonColor: '#0f766e' });
         }).getSalesTodayStatus(currentUser.username, currentUser.nama);
+    }
+
+    // ================= IZIN SALES (PENGAJUAN KE PIC) =================
+    let salesIzinState = { today: '', pic: '', hasPic: false, jenisList: [], requests: [], todayIzin: null, todayPending: null };
+    let izinCalCursor = null; // { y, m } (m: 0-11)
+    let izinSelectedDates = new Set();
+    let izinSelectedJenis = 'Izin Pribadi';
+
+    function izinIsoToUtc_(iso) {
+        const p = String(iso).split('-').map(Number);
+        return Date.UTC(p[0], p[1] - 1, p[2]);
+    }
+    function izinUtcToIso_(ms) {
+        const d = new Date(ms);
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+    }
+    function izinRange_() {
+        const t = izinIsoToUtc_(salesIzinState.today || getLocalDateStr_());
+        return { min: izinUtcToIso_(t - 7 * 86400000), max: izinUtcToIso_(t + 90 * 86400000) };
+    }
+    function izinBlockedDates_() {
+        const requested = new Set();
+        (salesIzinState.requests || []).forEach(z => {
+            if (z.status === 'Pending' || z.status === 'Approved') (z.dates || []).forEach(d => requested.add(d));
+        });
+        const attended = new Set((tableState.salesHistory.data || []).map(h => h.tanggal));
+        return { requested, attended };
+    }
+
+    function loadSalesIzinData() {
+        if (!currentUser) return;
+        google.script.run.withSuccessHandler(res => {
+            if (res && res.userNotFound) {
+                handleForceLogout(res.message);
+                return;
+            }
+            if (!res || !res.success) return;
+            salesIzinState = res;
+            renderSalesIzinCard();
+        }).withFailureHandler(err => {
+            const listEl = document.getElementById('salesIzinList');
+            if (listEl) listEl.innerHTML = `<div class="text-[11px] text-rose-500 text-center py-2">Gagal memuat data izin: ${escHtml(err.message || err)}</div>`;
+        }).getSalesIzinData(currentUser.username, currentUser.id);
+    }
+
+    function renderSalesIzinCard() {
+        const st = salesIzinState;
+        const btn = document.getElementById('btnAjukanIzin');
+        const noPic = document.getElementById('salesIzinNoPicNotice');
+        const picEl = document.getElementById('salesIzinPicName');
+        const banner = document.getElementById('salesIzinTodayBanner');
+        const listEl = document.getElementById('salesIzinList');
+
+        if (picEl) picEl.textContent = st.hasPic ? st.pic : 'Belum ditetapkan';
+        if (btn) {
+            btn.disabled = !st.hasPic;
+            btn.title = st.hasPic ? 'Ajukan izin ke PIC' : 'Akun Anda belum memiliki PIC';
+        }
+        if (noPic) noPic.classList.toggle('hidden', !!st.hasPic);
+
+        if (banner) {
+            if (st.todayIzin) {
+                banner.className = 'p-3 rounded-xl bg-violet-50 border border-violet-200 text-xs text-violet-900 flex items-start gap-2';
+                banner.innerHTML = `<i class="fa-solid fa-umbrella-beach text-violet-600 mt-0.5"></i><div><b>Hari ini Anda sedang izin (${escHtml(st.todayIzin.jenis)})</b><span class="block text-[11px] text-violet-700">Disetujui oleh ${escHtml(st.todayIzin.processedBy || 'PIC')}. Anda tidak wajib Clock-In hari ini.</span></div>`;
+            } else if (st.todayPending) {
+                banner.className = 'p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2';
+                banner.innerHTML = `<i class="fa-solid fa-hourglass-half text-amber-600 mt-0.5"></i><div><b>Izin hari ini masih menunggu persetujuan PIC.</b><span class="block text-[11px] text-amber-700">Jika belum disetujui, Anda tetap tercatat belum Clock-In.</span></div>`;
+            } else {
+                banner.className = 'hidden';
+                banner.innerHTML = '';
+            }
+        }
+
+        if (!listEl) return;
+        const reqs = (st.requests || []).slice(0, 8);
+        if (!reqs.length) {
+            listEl.innerHTML = `<div class="text-[11px] text-slate-400 text-center py-2 bg-slate-50 rounded-xl border border-dashed border-slate-200">Belum ada riwayat pengajuan izin.</div>`;
+            return;
+        }
+        listEl.innerHTML = `<p class="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">Riwayat Pengajuan</p>` + reqs.map(z => `
+            <div class="p-3 rounded-xl border ${z.status === 'Pending' ? 'border-amber-200 bg-amber-50/40' : 'border-slate-200/80 bg-slate-50/50'} space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        ${izinStatusBadge(z.status)}
+                        <span class="text-[10.5px] font-bold text-slate-700">${escHtml(z.jenis)}</span>
+                        <span class="text-[10.5px] font-bold text-violet-700">${z.jumlahHari} hari</span>
+                    </div>
+                    ${z.status === 'Pending' ? `<button type="button" onclick="cancelSalesIzin('${escHtml(z.id)}')" class="text-[10.5px] font-bold text-rose-600 hover:underline shrink-0">Batalkan</button>` : ''}
+                </div>
+                <div class="flex flex-wrap gap-1">${izinDateChips(z.dates, 8)}</div>
+                <p class="text-[11px] text-slate-600">${escHtml(z.keterangan)}</p>
+                ${z.processedBy ? `<p class="text-[10.5px] text-slate-500"><i class="fa-solid fa-user-check mr-0.5"></i>${escHtml(z.processedBy)} • ${escHtml(z.processedAt)}${z.catatan ? ` — <i>“${escHtml(z.catatan)}”</i>` : ''}</p>` : ''}
+            </div>`).join('');
+    }
+
+    function openIzinRequestModal() {
+        if (!salesIzinState.hasPic) {
+            Swal.fire({ icon: 'info', title: 'Belum Ada PIC', text: 'Akun Anda belum memiliki PIC. Hubungi Admin untuk menetapkan PIC.', confirmButtonColor: '#7c3aed' });
+            return;
+        }
+        izinSelectedDates = new Set();
+        izinSelectedJenis = (salesIzinState.jenisList || [])[0] || 'Izin Pribadi';
+        const today = salesIzinState.today || getLocalDateStr_();
+        const p = today.split('-').map(Number);
+        izinCalCursor = { y: p[0], m: p[1] - 1 };
+        document.getElementById('izinModalPicName').textContent = salesIzinState.pic || '-';
+        document.getElementById('izinKeterangan').value = '';
+        renderIzinJenisOptions();
+        renderIzinCalendar();
+        renderIzinSelectedChips();
+        updateIzinSubmitState();
+        const m = document.getElementById('izinRequestModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+    }
+
+    function closeIzinRequestModal() {
+        const m = document.getElementById('izinRequestModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+    }
+
+    function renderIzinJenisOptions() {
+        const box = document.getElementById('izinJenisOptions');
+        if (!box) return;
+        const list = salesIzinState.jenisList && salesIzinState.jenisList.length ? salesIzinState.jenisList : ['Izin Pribadi', 'Sakit', 'Cuti', 'Keperluan Keluarga', 'Lainnya'];
+        box.innerHTML = list.map(j => {
+            const active = j === izinSelectedJenis;
+            return `<button type="button" onclick="selectIzinJenis('${escHtml(j)}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${active ? 'bg-violet-600 text-white border-violet-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-violet-300'}">${escHtml(j)}</button>`;
+        }).join('');
+    }
+
+    function selectIzinJenis(j) {
+        izinSelectedJenis = j;
+        renderIzinJenisOptions();
+        updateIzinSubmitState();
+    }
+
+    function izinCalShift(delta) {
+        if (!izinCalCursor) return;
+        let m = izinCalCursor.m + delta;
+        let y = izinCalCursor.y;
+        if (m < 0) { m = 11; y--; }
+        if (m > 11) { m = 0; y++; }
+        izinCalCursor = { y, m };
+        renderIzinCalendar();
+    }
+
+    function renderIzinCalendar() {
+        const grid = document.getElementById('izinCalGrid');
+        const title = document.getElementById('izinCalTitle');
+        if (!grid || !izinCalCursor) return;
+        const { y, m } = izinCalCursor;
+        const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        title.textContent = `${months[m]} ${y}`;
+
+        const range = izinRange_();
+        const today = salesIzinState.today || getLocalDateStr_();
+        const blocked = izinBlockedDates_();
+        const firstDow = new Date(Date.UTC(y, m, 1)).getUTCDay();
+        const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+        const pad = n => String(n).padStart(2, '0');
+
+        let html = '';
+        for (let i = 0; i < firstDow; i++) html += '<span></span>';
+        for (let d = 1; d <= daysInMonth; d++) {
+            const iso = `${y}-${pad(m + 1)}-${pad(d)}`;
+            const outOfRange = iso < range.min || iso > range.max;
+            const isReq = blocked.requested.has(iso);
+            const isAtt = blocked.attended.has(iso);
+            const isSel = izinSelectedDates.has(iso);
+            const isToday = iso === today;
+            const isSunday = new Date(Date.UTC(y, m, d)).getUTCDay() === 0;
+            let cls = 'h-9 rounded-lg text-xs font-bold transition relative ';
+            let disabled = false;
+            let tip = '';
+            if (outOfRange) { cls += 'text-slate-300 cursor-not-allowed'; disabled = true; tip = 'Di luar rentang pengajuan'; }
+            else if (isAtt) { cls += 'bg-emerald-100 text-emerald-700 border border-emerald-300 cursor-not-allowed'; disabled = true; tip = 'Sudah Clock-In'; }
+            else if (isReq) { cls += 'bg-amber-100 text-amber-700 border border-amber-300 cursor-not-allowed'; disabled = true; tip = 'Sudah ada pengajuan izin'; }
+            else if (isSel) { cls += 'bg-violet-600 text-white shadow-sm ring-2 ring-violet-300'; }
+            else { cls += `bg-white border border-slate-200 hover:border-violet-400 hover:bg-violet-50 ${isSunday ? 'text-rose-500' : 'text-slate-700'}`; }
+            if (isToday && !isSel) cls += ' ring-2 ring-sky-400';
+            html += `<button type="button" ${disabled ? 'disabled' : `onclick="toggleIzinDate('${iso}')"`} title="${tip}" class="${cls}">${d}</button>`;
+        }
+        grid.innerHTML = html;
+
+        const firstOfMonth = `${y}-${pad(m + 1)}-01`;
+        const lastOfMonth = `${y}-${pad(m + 1)}-${pad(daysInMonth)}`;
+        document.getElementById('izinCalPrev').disabled = firstOfMonth <= range.min;
+        document.getElementById('izinCalNext').disabled = lastOfMonth >= range.max;
+    }
+
+    function toggleIzinDate(iso) {
+        if (izinSelectedDates.has(iso)) izinSelectedDates.delete(iso);
+        else {
+            if (izinSelectedDates.size >= 31) {
+                Swal.fire({ icon: 'warning', title: 'Batas Maksimal', text: 'Maksimal 31 hari dalam satu pengajuan.', confirmButtonColor: '#7c3aed' });
+                return;
+            }
+            izinSelectedDates.add(iso);
+        }
+        renderIzinCalendar();
+        renderIzinSelectedChips();
+        updateIzinSubmitState();
+    }
+
+    function clearIzinSelection() {
+        izinSelectedDates = new Set();
+        renderIzinCalendar();
+        renderIzinSelectedChips();
+        updateIzinSubmitState();
+    }
+
+    function renderIzinSelectedChips() {
+        const box = document.getElementById('izinSelectedChips');
+        if (!box) return;
+        const list = Array.from(izinSelectedDates).sort();
+        box.innerHTML = list.length
+            ? list.map(d => `<button type="button" onclick="toggleIzinDate('${d}')" class="px-2 py-0.5 rounded-lg bg-violet-50 text-violet-700 border border-violet-200 text-[10.5px] font-bold hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition" title="Klik untuk hapus">${formatShortDateId(d)} <i class="fa-solid fa-xmark text-[9px] ml-0.5"></i></button>`).join('')
+            : `<span class="text-[11px] text-slate-400 italic">Belum ada tanggal dipilih</span>`;
+    }
+
+    function updateIzinSubmitState() {
+        const btn = document.getElementById('btnSubmitIzin');
+        const lbl = document.getElementById('btnSubmitIzinLabel');
+        const ket = (document.getElementById('izinKeterangan').value || '').trim();
+        const cnt = document.getElementById('izinKetCount');
+        if (cnt) cnt.textContent = ket.length;
+        const n = izinSelectedDates.size;
+        const ok = n > 0 && ket.length >= 5 && !!izinSelectedJenis;
+        btn.disabled = !ok;
+        if (n === 0) lbl.textContent = 'Pilih tanggal izin';
+        else if (ket.length < 5) lbl.textContent = 'Isi keterangan (min. 5 karakter)';
+        else lbl.textContent = `Kirim Izin ${n} Hari ke PIC`;
+    }
+
+    function submitIzinFromModal() {
+        const dates = Array.from(izinSelectedDates).sort();
+        const keterangan = (document.getElementById('izinKeterangan').value || '').trim();
+        if (!dates.length || keterangan.length < 5) return;
+        showLoading('Mengirim pengajuan izin ke PIC...');
+        google.script.run.withSuccessHandler(res => {
+            hideLoading();
+            if (res && res.userNotFound) { handleForceLogout(res.message); return; }
+            if (res && res.success) {
+                closeIzinRequestModal();
+                Swal.fire({ icon: 'success', title: 'Izin Terkirim', text: res.message, confirmButtonColor: '#7c3aed' });
+                loadSalesIzinData();
+            } else {
+                Swal.fire({ icon: 'error', title: 'Gagal Mengajukan', text: (res && res.message) || 'Terjadi kesalahan.', confirmButtonColor: '#7c3aed' });
+            }
+        }).withFailureHandler(err => {
+            hideLoading();
+            Swal.fire({ icon: 'error', title: 'Kesalahan Sistem', text: err.toString(), confirmButtonColor: '#7c3aed' });
+        }).submitIzinRequest({
+            username: currentUser.username,
+            userId: currentUser.id,
+            dates: dates,
+            jenis: izinSelectedJenis,
+            keterangan: keterangan
+        });
+    }
+
+    function cancelSalesIzin(id) {
+        Swal.fire({
+            title: 'Batalkan Pengajuan Izin?',
+            text: 'Pengajuan yang dibatalkan tidak akan diproses oleh PIC.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Batalkan',
+            cancelButtonText: 'Tidak',
+            confirmButtonColor: '#e11d48'
+        }).then(r => {
+            if (!r.isConfirmed) return;
+            showLoading('Membatalkan pengajuan...');
+            google.script.run.withSuccessHandler(res => {
+                hideLoading();
+                if (res && res.success) {
+                    Swal.fire({ icon: 'success', title: 'Dibatalkan', text: res.message, timer: 1800, showConfirmButton: false });
+                    loadSalesIzinData();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Gagal', text: (res && res.message) || 'Terjadi kesalahan.', confirmButtonColor: '#7c3aed' });
+                }
+            }).withFailureHandler(err => {
+                hideLoading();
+                Swal.fire({ icon: 'error', title: 'Kesalahan Sistem', text: err.toString(), confirmButtonColor: '#7c3aed' });
+            }).cancelIzinRequest(id, currentUser.username, currentUser.id);
+        });
     }
 
     function renderStationCheckboxes(containerId, nameAttr, preSelectedList = []) {

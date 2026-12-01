@@ -18,8 +18,47 @@
         users: { data: [], filters: {}, page: 1 },
         salesHistory: { data: [], filters: {}, page: 1 },
         userDetail: { data: [], filters: {}, page: 1 },
-        stations: { data: [], filters: {}, page: 1 }
+        stations: { data: [], filters: {}, page: 1 },
+        izin: { data: [], filters: {}, page: 1 },
+        gaji: { data: [], filters: {}, page: 1 }
     };
+
+    // Data izin (dari server) & peta izin per sales untuk tanggal terpilih
+    let izinAllData = [];
+
+    // Escape teks bebas (keterangan, catatan) agar aman ditampilkan sebagai HTML
+    function escHtml(v) {
+        return String(v === undefined || v === null ? '' : v)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    const IZIN_STATUS_META = {
+        Pending:   { label: 'Menunggu PIC', cls: 'bg-amber-50 text-amber-700 border-amber-200', icon: 'fa-hourglass-half' },
+        Approved:  { label: 'Disetujui',    cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: 'fa-circle-check' },
+        Rejected:  { label: 'Ditolak',      cls: 'bg-rose-50 text-rose-600 border-rose-200', icon: 'fa-circle-xmark' },
+        Cancelled: { label: 'Dibatalkan',   cls: 'bg-slate-100 text-slate-500 border-slate-200', icon: 'fa-ban' }
+    };
+
+    function izinStatusBadge(status, extraCls = '') {
+        const m = IZIN_STATUS_META[status] || IZIN_STATUS_META.Pending;
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold border ${m.cls} ${extraCls}"><i class="fa-solid ${m.icon} text-[9px]"></i>${m.label}</span>`;
+    }
+
+    function formatShortDateId(iso) {
+        if (!iso) return '';
+        const p = String(iso).split('-');
+        if (p.length !== 3) return iso;
+        const mon = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+        return `${parseInt(p[2], 10)} ${mon[parseInt(p[1], 10) - 1] || ''} ${p[0]}`;
+    }
+
+    function izinDateChips(dates, max = 6) {
+        const list = dates || [];
+        const shown = list.slice(0, max).map(d => `<span class="px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700 border border-violet-200 font-mono-code text-[10.5px] font-bold whitespace-nowrap">${formatShortDateId(d)}</span>`).join(' ');
+        const more = list.length > max ? ` <span class="text-[10.5px] text-slate-400 font-semibold">+${list.length - max} lagi</span>` : '';
+        return shown + more;
+    }
 
     function showLoading(text = 'Memuat data...') {
         document.getElementById('loadingText').textContent = text;
@@ -268,7 +307,12 @@
                       <td class="tiimi-td"><span class="px-2 py-0.5 rounded-lg text-[10.5px] font-semibold bg-slate-100 text-slate-700">${u.status}</span></td>
                       <td class="tiimi-td text-slate-600 font-medium">${u.provinsi}</td>
                       <td class="tiimi-td font-semibold text-slate-800">${u.stasiun}</td>
-                      <td class="tiimi-td"><span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200">Belum Clock-In</span></td>
+                      <td class="tiimi-td">
+                        <div class="flex flex-wrap items-center gap-1">
+                          <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200">Belum Clock-In</span>
+                          ${u.izinPending ? `<span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-amber-50 text-amber-700 border border-amber-200" title="Ada pengajuan izin untuk tanggal ini yang belum diproses PIC"><i class="fa-solid fa-hourglass-half mr-0.5"></i>Izin Menunggu PIC</span>` : ''}
+                        </div>
+                      </td>
                       <td class="tiimi-td text-center">
                         <button onclick="openUserDetailModal('${u.username}', '${u.nama}')" class="px-3 py-1.5 bg-slate-100 hover:bg-[#0284c7] text-slate-700 hover:text-white rounded-lg text-xs font-semibold border border-slate-200 transition">
                           <i class="fa-solid fa-eye mr-1"></i> Detail
@@ -281,7 +325,7 @@
 
         else if (tableKey === 'summary') {
             if (meta.sliced.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="14" class="p-8 text-center text-slate-400 font-medium">Tidak ada data rekap ditemukan pada periode ini.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="15" class="p-8 text-center text-slate-400 font-medium">Tidak ada data rekap ditemukan pada periode ini.</td></tr>`;
             } else {
                 tbody.innerHTML = meta.sliced.map(s => {
                     const woPct = s.totalTargetVisit > 0 ? Math.round((s.totalAktualWo / s.totalTargetVisit) * 100) : 0;
@@ -298,6 +342,10 @@
                       <td class="tiimi-td font-semibold text-slate-700">${s.stasiun}</td>
                       <td class="tiimi-td text-center">
                         <span class="px-2.5 py-0.5 rounded-lg font-bold text-xs ${s.totalBelumIn > 0 ? 'bg-rose-50 text-rose-600 border border-rose-200' : 'text-slate-400'}">${s.totalBelumIn}</span>
+                      </td>
+                      <td class="tiimi-td text-center">
+                        <span class="px-2.5 py-0.5 rounded-lg font-bold text-xs ${s.totalIzin > 0 ? 'bg-violet-50 text-violet-700 border border-violet-200' : 'text-slate-400'}">${s.totalIzin || 0} Hari</span>
+                        ${s.totalIzinPending > 0 ? `<span class="block text-[10px] text-amber-600 font-semibold mt-0.5">${s.totalIzinPending} hari menunggu</span>` : ''}
                       </td>
                       <td class="tiimi-td text-center font-bold text-slate-900 text-xs">${s.totalHadir}</td>
                       <td class="tiimi-td text-center font-bold text-emerald-600 text-xs">${s.totalOnTime}</td>
@@ -343,7 +391,7 @@
 
         else if (tableKey === 'users') {
             if (meta.sliced.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">Data akun tidak ditemukan.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="9" class="p-6 text-center text-slate-400">Data akun tidak ditemukan.</td></tr>`;
             } else {
                 tbody.innerHTML = meta.sliced.map(u => `
                     <tr class="tiimi-row">
@@ -357,12 +405,16 @@
                         <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${
                             u.role === 'Admin' ? 'bg-rose-50 text-rose-700 border-rose-200' :
                             u.role === 'Site Manager' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                            String(u.role).toLowerCase() === 'pic' ? 'bg-violet-50 text-violet-700 border-violet-200' :
                             'bg-teal-50 text-teal-700 border-teal-200'
                         }">${u.role}</span>
                       </td>
                       <td class="tiimi-td text-slate-700">${u.status}</td>
                       <td class="tiimi-td text-slate-600">${u.provinsi}</td>
                       <td class="tiimi-td font-semibold text-slate-800">${u.stasiun}</td>
+                      <td class="tiimi-td whitespace-nowrap">${u.tanggalMasuk
+                        ? `<span class="font-mono-code text-xs font-bold text-slate-800">${formatShortDateId(u.tanggalMasuk)}</span>`
+                        : (String(u.role).toLowerCase() === 'sales' ? `<span class="text-[10.5px] font-semibold text-amber-600" title="Belum diisi — Hitung Gaji sementara memakai tanggal Clock-In pertama"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i>Belum diisi</span>` : '<span class="text-slate-300">-</span>')}</td>
                       <td class="tiimi-td text-center whitespace-nowrap space-x-1">
                         <button onclick="openUserDetailModal('${u.username}', '${u.nama}')" class="px-2 py-1 bg-teal-50 hover:bg-teal-600 text-teal-700 hover:text-white rounded border border-teal-200 text-[10.5px] font-semibold transition" title="Lihat Semua Riwayat Absen & Maps">
                           <i class="fa-solid fa-list-check mr-0.5"></i> Detail
@@ -493,6 +545,22 @@
                 tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-400 font-medium">Belum ada riwayat absensi untuk personel ini.</td></tr>`;
             } else {
                 tbody.innerHTML = meta.sliced.map(r => {
+                    if (r.isIzin) {
+                        const z = r.izin || {};
+                        return `
+                        <tr class="tiimi-row bg-violet-50/40">
+                          <td class="tiimi-td font-mono-code font-bold text-slate-800 whitespace-nowrap">${r.tanggal}</td>
+                          <td class="tiimi-td" colspan="6">
+                            <div class="flex flex-wrap items-center gap-2 text-xs">
+                              <span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-violet-100 text-violet-800 border border-violet-200"><i class="fa-solid fa-envelope-open-text mr-1"></i>TIDAK HADIR — IZIN</span>
+                              ${izinStatusBadge(z.status)}
+                              <span class="text-[10.5px] font-bold text-slate-700 bg-white border border-slate-200 px-1.5 py-0.5 rounded">${escHtml(z.jenis)}</span>
+                              <span class="text-slate-600">${escHtml(z.keterangan)}</span>
+                              ${z.processedBy ? `<span class="text-[10.5px] text-slate-400">• ${escHtml(z.processedBy)}</span>` : ''}
+                            </div>
+                          </td>
+                        </tr>`;
+                    }
                     const isLate = r.statusIn === 'Late';
                     const statusInBadge = isLate
                         ? `<span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Terlambat Masuk</span>`
@@ -567,6 +635,64 @@
                     `;
                 }).join('');
             }
+        }
+
+        else if (tableKey === 'izin') {
+            const roleLower = String(currentUser && currentUser.role || '').toLowerCase();
+            const isAdmin = roleLower === 'admin';
+            const isPic = roleLower === 'pic';
+            if (meta.sliced.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-slate-400 font-medium"><i class="fa-regular fa-envelope-open text-lg mr-1.5"></i>Belum ada pengajuan izin yang cocok dengan filter.</td></tr>`;
+            } else {
+                tbody.innerHTML = meta.sliced.map(z => {
+                    const id = escHtml(z.id);
+                    const isPending = z.status === 'Pending';
+                    let actions = `<button onclick="openIzinDetail('${id}')" class="px-2 py-1 bg-slate-100 hover:bg-slate-800 text-slate-700 hover:text-white rounded-lg border border-slate-200 text-[10.5px] font-semibold transition" title="Detail & riwayat"><i class="fa-solid fa-eye"></i></button>`;
+                    if (isPic && isPending) {
+                        actions = `
+                          <button onclick="handlePicIzinDecision('${id}', 'Approved')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10.5px] font-bold transition shadow-2xs"><i class="fa-solid fa-check mr-0.5"></i>Setujui</button>
+                          <button onclick="handlePicIzinDecision('${id}', 'Rejected')" class="px-2.5 py-1 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-lg text-[10.5px] font-bold transition"><i class="fa-solid fa-xmark mr-0.5"></i>Tolak</button>
+                          ${actions}`;
+                    } else if (isAdmin) {
+                        actions = `
+                          ${z.status !== 'Approved' ? `<button onclick="handleAdminIzinStatus('${id}', 'Approved')" class="px-2 py-1 bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 rounded-lg text-[10.5px] font-bold transition" title="Ubah jadi Disetujui"><i class="fa-solid fa-check"></i></button>` : ''}
+                          ${z.status !== 'Rejected' ? `<button onclick="handleAdminIzinStatus('${id}', 'Rejected')" class="px-2 py-1 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 rounded-lg text-[10.5px] font-bold transition" title="Ubah jadi Ditolak"><i class="fa-solid fa-xmark"></i></button>` : ''}
+                          ${!isPending ? `<button onclick="handleAdminIzinStatus('${id}', 'Pending')" class="px-2 py-1 bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white border border-amber-200 rounded-lg text-[10.5px] font-bold transition" title="Reset ke Menunggu PIC"><i class="fa-solid fa-rotate-left"></i></button>` : ''}
+                          ${actions}
+                          <button onclick="handleAdminDeleteIzin('${id}')" class="px-2 py-1 bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 rounded-lg text-[10.5px] transition" title="Hapus data izin"><i class="fa-solid fa-trash"></i></button>`;
+                    }
+                    const picChanged = z.currentPic && z.pic && z.currentPic.toLowerCase() !== z.pic.toLowerCase();
+                    return `
+                    <tr class="tiimi-row ${isPending ? 'bg-amber-50/30' : ''}">
+                      <td class="tiimi-td">
+                        <div class="font-bold text-slate-900 leading-tight">${escHtml(z.nama)}</div>
+                        <div class="text-[10.5px] text-slate-400 font-mono-code">${escHtml(z.username)} • ${escHtml(z.stasiun || '-')}</div>
+                      </td>
+                      <td class="tiimi-td whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-slate-100 text-slate-700">${escHtml(z.currentPic || z.pic || '-')}</span>
+                        ${picChanged ? `<span class="block text-[10px] text-slate-400 mt-0.5" title="PIC saat pengajuan">awal: ${escHtml(z.pic)}</span>` : ''}
+                      </td>
+                      <td class="tiimi-td">
+                        <div class="flex flex-wrap gap-1 max-w-[230px]">${izinDateChips(z.dates)}</div>
+                        <span class="text-[10.5px] font-bold text-violet-700 block mt-1">${z.jumlahHari} hari</span>
+                      </td>
+                      <td class="tiimi-td">
+                        <span class="text-[10.5px] font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">${escHtml(z.jenis)}</span>
+                        <p class="text-[11.5px] text-slate-600 mt-1 max-w-[260px] line-clamp-2" title="${escHtml(z.keterangan)}">${escHtml(z.keterangan)}</p>
+                      </td>
+                      <td class="tiimi-td whitespace-nowrap">${izinStatusBadge(z.status)}</td>
+                      <td class="tiimi-td">
+                        ${z.processedBy ? `<div class="text-xs font-semibold text-slate-800 whitespace-nowrap">${escHtml(z.processedBy)}</div><div class="text-[10.5px] text-slate-400 font-mono-code">${escHtml(z.processedAt)}</div>${z.catatan ? `<p class="text-[10.5px] text-slate-500 italic mt-0.5 max-w-[200px] truncate" title="${escHtml(z.catatan)}">“${escHtml(z.catatan)}”</p>` : ''}` : `<span class="text-[11px] text-slate-400 italic">${isPending ? 'Belum diproses' : '-'}</span>`}
+                      </td>
+                      <td class="tiimi-td text-[10.5px] text-slate-500 font-mono-code whitespace-nowrap">${escHtml(z.createdAt)}</td>
+                      <td class="tiimi-td text-center whitespace-nowrap space-x-1">${actions}</td>
+                    </tr>`;
+                }).join('');
+            }
+        }
+
+        else if (tableKey === 'gaji') {
+            renderGajiRows(meta, tbody);
         }
 
         else if (tableKey === 'stations') {

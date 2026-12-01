@@ -66,6 +66,33 @@
             </nav>
         </div>
 
+        <!-- Izin Section (Admin: monitoring penuh | PIC: persetujuan tim | Site Manager: pantau) -->
+        <div id="sideSectionIzin" class="hidden">
+            <p id="sideIzinSectionTitle" class="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase px-3 mb-2">Izin & Persetujuan</p>
+            <nav class="space-y-1">
+                <button onclick="switchAdminTab('tabIzin'); toggleMobileSidebar(false);" id="sideBtn_tabIzin"
+                    class="vantus-nav-item">
+                    <i class="fa-solid fa-envelope-open-text text-sm w-4 text-center"></i>
+                    <span id="sideIzinLabel">Monitoring Izin Sales</span>
+                    <span id="badgeSideIzin" title="Izin menunggu persetujuan"
+                        class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200 hidden">0</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Penggajian Section (Admin Only) -->
+        <div id="sideSectionGaji" class="hidden">
+            <p class="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase px-3 mb-2">Penggajian</p>
+            <nav class="space-y-1">
+                <button onclick="switchAdminTab('tabGaji'); toggleMobileSidebar(false);" id="sideBtn_tabGaji"
+                    class="vantus-nav-item">
+                    <i class="fa-solid fa-money-bill-wave text-sm w-4 text-center"></i>
+                    <span>Hitung Gaji</span>
+                    <span class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Admin</span>
+                </button>
+            </nav>
+        </div>
+
         <!-- Management & Settings Section (Admin Only) -->
         <div id="sideSectionManagement">
             <p class="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase px-3 mb-2">Pengaturan & Kelola</p>

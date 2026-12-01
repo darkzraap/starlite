@@ -1,0 +1,616 @@
+<script>
+    // ================= HITUNG GAJI SALES (ADMIN ONLY) =================
+    // Seluruh perhitungan berbasis kolom Aktual_HC di ABSENSI (diisi sales saat Clock-Out).
+    const GAJI_RULES = {
+        hcPerHari: 2,
+        targetPenuh: 60,
+        gajiTargetPenuh: 4000000,          // 60 HC = Rp 4.000.000  → Rp 66.666/HC
+        hargaTidakCapai: 50000,            // jika tidak capai target → Rp 50.000/HC
+        tiers: [
+            { tier: 1, min: 61, max: 90, fee: 50000, reward: 0 },
+            { tier: 2, min: 91, max: 120, fee: 75000, reward: 0 },
+            { tier: 3, min: 121, max: Infinity, fee: 75000, reward: 3000000 }
+        ]
+    };
+    const HARGA_HC_TARGET = GAJI_RULES.gajiTargetPenuh / GAJI_RULES.targetPenuh;
+    const GAJI_MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    let gajiView = 'rekap';
+    let gajiInitDone = false;
+    let gajiLastResults = [];
+
+    function rp(n) { return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID'); }
+    function nf(n) { return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
+    function gajiKey(o) { return (String(o.username || '').toLowerCase().trim()) + '|' + (String(o.nama || '').toLowerCase().trim()); }
+
+    function getGajiPeriod_() {
+        const y = parseInt(document.getElementById('gajiYear').value, 10);
+        const m = parseInt(document.getElementById('gajiMonth').value, 10);
+        return { y, m, label: `${GAJI_MONTHS[m - 1]} ${y}` };
+    }
+
+    /** Tanggal Clock-In pertama per sales (dipakai sebagai tanggal masuk otomatis). */
+    function getFirstClockInMap_() {
+        const map = {};
+        (tableState.allLogs.data || []).forEach(l => {
+            if (!l.tanggal) return;
+            const k = gajiKey(l);
+            if (!map[k] || l.tanggal < map[k]) map[k] = l.tanggal;
+        });
+        return map;
+    }
+
+    /**
+     * INTI PERHITUNGAN GAJI SATU SALES UNTUK SATU BULAN.
+     * Mengembalikan seluruh angka + langkah perhitungan agar bisa ditampilkan apa adanya.
+     */
+    function hitungGajiSales(s, y, m, firstMap) {
+        const pad = n => String(n).padStart(2, '0');
+        const ym = `${y}-${pad(m)}`;
+        const daysInMonth = new Date(y, m, 0).getDate();
+        const monthStart = `${ym}-01`;
+        const monthEnd = `${ym}-${pad(daysInMonth)}`;
+        const key = gajiKey(s);
+
+        // Sumber tanggal masuk: kolom Tanggal_Masuk di Database Akun (utama),
+        // jika kosong sementara memakai tanggal Clock-In pertama.
+        const fromAkun = String(s.tanggalMasuk || '').trim();
+        const joinDate = fromAkun || firstMap[key] || '';
+        const joinSource = fromAkun ? 'akun' : (firstMap[key] ? 'clockin' : 'kosong');
+
+        // Kumpulkan HC harian di bulan ini
+        const daily = {};
+        let totalHc = 0;
+        (tableState.allLogs.data || []).forEach(l => {
+            if (gajiKey(l) !== key || !String(l.tanggal || '').startsWith(ym)) return;
+            const hc = Number(l.aktualHc) || 0;
+            if (!daily[l.tanggal]) daily[l.tanggal] = { hc: 0, jamIn: l.jamIn, jamOut: l.jamOut };
+            daily[l.tanggal].hc += hc;
+            if (l.jamOut) daily[l.tanggal].jamOut = l.jamOut;
+            totalHc += hc;
+        });
+        const hariHadir = Object.keys(daily).length;
+
+        const r = {
+            key, username: s.username, nama: s.nama, pic: s.pic || '-', stasiun: s.stasiun,
+            joinDate, joinSource, daysInMonth, monthStart, monthEnd, daily, totalHc, hariHadir,
+            isFull: true, hariAktif: daysInMonth, target: GAJI_RULES.targetPenuh,
+            belumBergabung: false, capai: false,
+            hcDasar: 0, hargaDasar: 0, gajiDasar: 0,
+            hcLebih: 0, tier: 0, feeTier: 0, gajiTier: 0, reward: 0, total: 0,
+            statusLabel: '', tierLabel: 'Tanpa Tier'
+        };
+
+        // Belum bergabung pada bulan ini
+        if (joinDate && joinDate > monthEnd) {
+            r.belumBergabung = true;
+            r.target = 0;
+            r.hariAktif = 0;
+            r.statusLabel = 'Belum Bergabung';
+            return r;
+        }
+
+        // LANGKAH 1: Target HC
+        if (joinDate && joinDate > monthStart) {
+            const joinDay = parseInt(joinDate.slice(8, 10), 10);
+            r.isFull = false;
+            r.hariAktif = daysInMonth - joinDay + 1;
+            r.target = Math.min(GAJI_RULES.targetPenuh, r.hariAktif * GAJI_RULES.hcPerHari);
+        }
+
+        // LANGKAH 2 & 3: Capai / tidak capai target
+        r.capai = totalHc >= r.target && r.target > 0;
+        if (r.capai) {
+            r.hcDasar = Math.min(totalHc, GAJI_RULES.targetPenuh);
+            r.hargaDasar = HARGA_HC_TARGET;
+            r.gajiDasar = Math.round(r.hcDasar * HARGA_HC_TARGET);
+
+            // LANGKAH 4: Tier (berdasarkan TOTAL HC, untuk kelebihan di atas 60)
+            const t = GAJI_RULES.tiers.find(x => totalHc >= x.min && totalHc <= x.max);
+            if (t) {
+                r.tier = t.tier;
+                r.hcLebih = totalHc - GAJI_RULES.targetPenuh;
+                r.feeTier = t.fee;
+                r.gajiTier = r.hcLebih * t.fee;
+                r.reward = t.reward;
+                r.tierLabel = `Tier ${t.tier}`;
+            }
+            r.statusLabel = 'Capai Target';
+        } else {
+            r.hcDasar = totalHc;
+            r.hargaDasar = GAJI_RULES.hargaTidakCapai;
+            r.gajiDasar = totalHc * GAJI_RULES.hargaTidakCapai;
+            r.statusLabel = 'Tidak Capai';
+        }
+        r.total = r.gajiDasar + r.gajiTier;
+        return r;
+    }
+
+    // ================= INIT & RENDER TAB =================
+    function initGajiFilters_() {
+        const mSel = document.getElementById('gajiMonth');
+        const ySel = document.getElementById('gajiYear');
+        const base = (typeof selectedDate === 'string' && selectedDate) ? selectedDate : getLocalDateStr_();
+        const by = parseInt(base.slice(0, 4), 10);
+        const bm = parseInt(base.slice(5, 7), 10);
+
+        mSel.innerHTML = GAJI_MONTHS.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('');
+        let minYear = by;
+        (tableState.allLogs.data || []).forEach(l => {
+            const yy = parseInt(String(l.tanggal || '').slice(0, 4), 10);
+            if (yy && yy < minYear) minYear = yy;
+        });
+        let yHtml = '';
+        for (let yy = by + 1; yy >= minYear; yy--) yHtml += `<option value="${yy}">${yy}</option>`;
+        ySel.innerHTML = yHtml;
+        mSel.value = String(bm);
+        ySel.value = String(by);
+        gajiInitDone = true;
+    }
+
+    function populateGajiSalesSelect_() {
+        const sel = document.getElementById('gajiSalesSelect');
+        if (!sel) return;
+        const cur = sel.value;
+        const list = (masterSalesOnly || []).slice().sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
+        sel.innerHTML = list.map(s => `<option value="${escHtml(gajiKey(s))}">${escHtml(s.nama)}${s.pic ? ' — Pic ' + escHtml(s.pic) : ''}</option>`).join('');
+        if (cur && list.some(s => gajiKey(s) === cur)) sel.value = cur;
+    }
+
+    function setGajiView(v) {
+        gajiView = v;
+        renderGajiTab();
+    }
+
+    function renderGajiTab() {
+        if (String(currentUser && currentUser.role || '').toLowerCase() !== 'admin') return;
+        if (!gajiInitDone) initGajiFilters_();
+        populateGajiSalesSelect_();
+
+        const isRekap = gajiView === 'rekap';
+        const active = 'bg-white text-emerald-700 shadow-sm';
+        const idle = 'text-slate-500 hover:text-slate-800';
+        document.getElementById('gajiViewBtn_rekap').className = `px-3 py-1.5 rounded-lg text-xs font-bold transition ${isRekap ? active : idle}`;
+        document.getElementById('gajiViewBtn_kalender').className = `px-3 py-1.5 rounded-lg text-xs font-bold transition ${!isRekap ? active : idle}`;
+        document.getElementById('gajiViewRekap').classList.toggle('hidden', !isRekap);
+        document.getElementById('gajiViewKalender').classList.toggle('hidden', isRekap);
+        document.getElementById('gajiSalesSelect').classList.toggle('hidden', isRekap);
+
+        const p = getGajiPeriod_();
+        const today = getLocalDateStr_();
+        const pad = n => String(n).padStart(2, '0');
+        const ym = `${p.y}-${pad(p.m)}`;
+        document.getElementById('gajiRunningMonthNotice').classList.toggle('hidden', today.slice(0, 7) !== ym);
+        document.getElementById('gajiPeriodLabel').textContent = p.label;
+
+        const firstMap = getFirstClockInMap_();
+        gajiLastResults = (masterSalesOnly || []).map(s => hitungGajiSales(s, p.y, p.m, firstMap));
+
+        if (isRekap) renderGajiRekap_(p);
+        else renderGajiKalender_(p);
+    }
+
+    // ================= VIEW 1: HITUNGAN GAJI PER SALES =================
+    function renderGajiRekap_(p) {
+        const rows = gajiLastResults.slice().sort((a, b) => {
+            if (a.belumBergabung !== b.belumBergabung) return a.belumBergabung ? 1 : -1;
+            return (b.total - a.total) || String(a.nama).localeCompare(String(b.nama));
+        });
+        rows.forEach(r => { r.cari = `${r.nama} ${r.username} ${r.pic}`; });
+
+        const aktif = rows.filter(r => !r.belumBergabung);
+        const totalGaji = aktif.reduce((a, r) => a + r.total, 0);
+        const capai = aktif.filter(r => r.capai).length;
+        const t1 = aktif.filter(r => r.tier === 1).length;
+        const t2 = aktif.filter(r => r.tier === 2).length;
+        const t3 = aktif.filter(r => r.tier === 3).length;
+        const totalHc = aktif.reduce((a, r) => a + r.totalHc, 0);
+
+        document.getElementById('gajiSummaryCards').innerHTML = `
+            <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-2xs">
+                <p class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Total Gaji ${escHtml(p.label)}</p>
+                <p class="text-xl sm:text-2xl font-extrabold text-emerald-700 leading-tight mt-1">${rp(totalGaji)}</p>
+                <p class="text-[10.5px] text-slate-400">${aktif.length} sales • ${nf(totalHc)} HC total</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+                <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Capai Target</p>
+                <p class="text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight mt-1">${capai} <span class="text-sm text-slate-400">/ ${aktif.length}</span></p>
+                <p class="text-[10.5px] text-rose-500">${aktif.length - capai} sales tidak capai (Rp 50.000/HC)</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-violet-200 p-4 shadow-2xs">
+                <p class="text-[10px] font-bold text-violet-700 uppercase tracking-wider">Masuk Tier</p>
+                <div class="flex items-end gap-3 mt-1">
+                    <div><span class="text-xl font-extrabold text-violet-700">${t1}</span><span class="text-[10px] text-slate-400 block">Tier 1</span></div>
+                    <div><span class="text-xl font-extrabold text-violet-700">${t2}</span><span class="text-[10px] text-slate-400 block">Tier 2</span></div>
+                    <div><span class="text-xl font-extrabold text-violet-700">${t3}</span><span class="text-[10px] text-slate-400 block">Tier 3</span></div>
+                </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-2xs">
+                <p class="text-[10px] font-bold text-amber-700 uppercase tracking-wider">Reward Barang (Tier 3)</p>
+                <p class="text-xl sm:text-2xl font-extrabold text-amber-600 leading-tight mt-1">${t3} <span class="text-sm text-slate-400">orang</span></p>
+                <p class="text-[10.5px] text-slate-400">Senilai ${rp(t3 * 3000000)} (tidak termasuk total gaji)</p>
+            </div>`;
+
+        const missing = (masterSalesOnly || []).filter(s => !s.tanggalMasuk);
+        const noticeEl = document.getElementById('gajiMissingJoinNotice');
+        if (noticeEl) {
+            noticeEl.classList.toggle('hidden', missing.length === 0);
+            const cntEl = document.getElementById('gajiMissingJoinCount');
+            if (cntEl) cntEl.textContent = missing.length;
+        }
+
+        tableState.gaji.data = rows;
+        renderTable('gaji');
+
+        document.getElementById('tfoot_gaji').innerHTML = `
+            <tr class="bg-emerald-50/60 font-bold text-xs">
+                <td class="tiimi-td" colspan="3">TOTAL SEMUA SALES (${aktif.length} orang)</td>
+                <td class="tiimi-td text-center">${nf(totalHc)} HC</td>
+                <td class="tiimi-td text-center">${capai} capai</td>
+                <td class="tiimi-td text-right">${rp(aktif.reduce((a, r) => a + r.gajiDasar, 0))}</td>
+                <td class="tiimi-td text-right">${rp(aktif.reduce((a, r) => a + r.gajiTier, 0))}</td>
+                <td class="tiimi-td text-center">${t3 ? t3 + ' barang' : '-'}</td>
+                <td class="tiimi-td text-right text-emerald-700 text-sm">${rp(totalGaji)}</td>
+                <td class="tiimi-td"></td>
+            </tr>`;
+    }
+
+    function gajiJoinCell_(r) {
+        const editBtn = `<button onclick="editGajiJoinDate('${escHtml(r.key).replace(/&#39;/g, "\\'")}')" class="ml-1 text-slate-400 hover:text-sky-700" title="Ubah tanggal masuk"><i class="fa-solid fa-pen text-[10px]"></i></button>`;
+        if (!r.joinDate) {
+            return `<span class="text-[11px] text-slate-400 italic">Belum diisi</span>${editBtn}
+                    <span class="block text-[10px] text-slate-400">Dianggap full bulan</span>`;
+        }
+        const src = r.joinSource === 'akun'
+            ? `<span class="text-[9.5px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1 rounded" title="Dari kolom Tanggal Masuk di Database Akun">akun</span>`
+            : `<span class="text-[9.5px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1 rounded" title="Tanggal Masuk di Database Akun belum diisi — sementara memakai Clock-In pertama">sementara</span>`;
+        let badge;
+        if (r.belumBergabung) badge = `<span class="text-[10px] font-bold text-slate-500">Belum bergabung bulan ini</span>`;
+        else if (r.isFull) badge = `<span class="text-[10px] font-bold text-emerald-700">Full 1 bulan</span>`;
+        else badge = `<span class="text-[10px] font-bold text-amber-700">Masuk tengah bulan</span>`;
+        return `<div class="whitespace-nowrap"><span class="font-mono-code text-xs font-bold text-slate-800">${formatShortDateId(r.joinDate)}</span> ${src}${editBtn}</div>${badge}`;
+    }
+
+    function renderGajiRows(meta, tbody) {
+        if (meta.sliced.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="10" class="p-8 text-center text-slate-400 font-medium">Tidak ada data sales yang cocok.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = meta.sliced.map(r => {
+            const keyArg = escHtml(r.key).replace(/&#39;/g, "\\'");
+            if (r.belumBergabung) {
+                return `
+                <tr class="tiimi-row opacity-60">
+                  <td class="tiimi-td"><div class="font-bold text-slate-900">${escHtml(r.nama)}</div><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">Pic ${escHtml(r.pic)}</span></td>
+                  <td class="tiimi-td">${gajiJoinCell_(r)}</td>
+                  <td class="tiimi-td text-center ${r.totalHc > 0 ? 'text-rose-600 font-bold' : 'text-slate-400'}" colspan="7">${r.totalHc > 0
+                    ? `<i class="fa-solid fa-triangle-exclamation mr-1"></i>Tanggal Masuk (${formatShortDateId(r.joinDate)}) lebih lambat dari periode ini, padahal ada ${r.totalHc} HC tercatat. Periksa Tanggal Masuk!`
+                    : 'Belum bergabung pada periode ini — tidak ada gaji.'}</td>
+                  <td class="tiimi-td"></td>
+                </tr>`;
+            }
+            const pct = r.target > 0 ? Math.min(100, Math.round((r.totalHc / r.target) * 100)) : 0;
+            const statusBadge = r.capai
+                ? `<span class="px-2 py-1 rounded-lg text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fa-solid fa-circle-check mr-0.5"></i>Capai Target</span>`
+                : `<span class="px-2 py-1 rounded-lg text-[10.5px] font-bold bg-rose-50 text-rose-600 border border-rose-200"><i class="fa-solid fa-circle-xmark mr-0.5"></i>Tidak Capai</span>`;
+            const hargaLbl = r.capai ? '66.666' : '50.000';
+            const tierCell = r.tier
+                ? `<div class="font-bold text-violet-700">${rp(r.gajiTier)}</div><div class="text-[10.5px] text-slate-500 whitespace-nowrap">${r.hcLebih} HC × ${nf(r.feeTier)}</div><span class="text-[9.5px] font-bold bg-violet-100 text-violet-700 px-1.5 rounded">Tier ${r.tier}</span>`
+                : `<span class="text-slate-300">-</span>`;
+            return `
+            <tr class="tiimi-row">
+              <td class="tiimi-td">
+                <div class="font-bold text-slate-900 leading-tight">${escHtml(r.nama)}</div>
+                <div class="text-[10.5px] text-slate-400 font-mono-code">${escHtml(r.username)}</div>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">Pic ${escHtml(r.pic)}</span>
+              </td>
+              <td class="tiimi-td">${gajiJoinCell_(r)}</td>
+              <td class="tiimi-td text-center">
+                <div class="text-base font-extrabold text-slate-900">${r.target}</div>
+                <div class="text-[10px] text-slate-500 whitespace-nowrap">${r.isFull ? 'full bulan' : `${r.hariAktif} hari × 2`}</div>
+              </td>
+              <td class="tiimi-td text-center min-w-[110px]">
+                <div class="text-base font-extrabold ${r.capai ? 'text-emerald-700' : 'text-rose-600'}">${r.totalHc}</div>
+                <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mt-1"><div class="h-full ${r.capai ? 'bg-emerald-500' : 'bg-rose-400'}" style="width:${pct}%"></div></div>
+                <div class="text-[10px] text-slate-500 mt-0.5">${pct}% dari target • ${r.hariHadir} hari hadir</div>
+              </td>
+              <td class="tiimi-td text-center">${statusBadge}</td>
+              <td class="tiimi-td text-right">
+                <div class="font-bold text-slate-800">${rp(r.gajiDasar)}</div>
+                <div class="text-[10.5px] text-slate-500 whitespace-nowrap">${r.hcDasar} HC × ${hargaLbl}</div>
+              </td>
+              <td class="tiimi-td text-right">${tierCell}</td>
+              <td class="tiimi-td text-center">${r.reward ? `<span class="px-2 py-1 rounded-lg text-[10.5px] font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap"><i class="fa-solid fa-gift mr-0.5"></i>Barang ${rp(r.reward)}</span>` : '<span class="text-slate-300">-</span>'}</td>
+              <td class="tiimi-td text-right"><div class="text-sm font-extrabold text-emerald-700 whitespace-nowrap">${rp(r.total)}</div></td>
+              <td class="tiimi-td text-center">
+                <button onclick="openGajiCalendarFor('${keyArg}')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-emerald-600 text-slate-700 hover:text-white rounded-lg text-[11px] font-semibold border border-slate-200 transition whitespace-nowrap">
+                  <i class="fa-regular fa-calendar mr-1"></i>Kalender
+                </button>
+              </td>
+            </tr>`;
+        }).join('');
+    }
+
+    function openGajiCalendarFor(key) {
+        gajiView = 'kalender';
+        const sel = document.getElementById('gajiSalesSelect');
+        populateGajiSalesSelect_();
+        if (sel) sel.value = key;
+        renderGajiTab();
+        const el = document.getElementById('gajiViewKalender');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // ================= VIEW 2: KALENDER PER SALES + RINCIAN =================
+    function renderGajiKalender_(p) {
+        const sel = document.getElementById('gajiSalesSelect');
+        const header = document.getElementById('gajiCalHeader');
+        const grid = document.getElementById('gajiCalGrid');
+        const panel = document.getElementById('gajiBreakdown');
+        const r = gajiLastResults.find(x => x.key === (sel ? sel.value : ''));
+        if (!r) {
+            header.innerHTML = '';
+            grid.innerHTML = `<div class="col-span-7 p-6 text-center text-xs text-slate-400">Belum ada data sales.</div>`;
+            panel.innerHTML = '';
+            return;
+        }
+
+        header.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h4 class="text-sm font-extrabold text-slate-900">${escHtml(r.nama)} <span class="text-[11px] font-semibold text-slate-400">(${escHtml(r.username)})</span></h4>
+                    <p class="text-[11px] text-slate-500">Pic ${escHtml(r.pic)} • ${escHtml(r.stasiun || '-')} • Periode <b>${escHtml(p.label)}</b></p>
+                </div>
+                <div class="text-right">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase block">Total Gaji</span>
+                    <span class="text-lg font-extrabold text-emerald-700">${rp(r.total)}</span>
+                </div>
+            </div>`;
+
+        // Izin per tanggal untuk sales ini
+        const izinMap = {};
+        (izinAllData || []).forEach(z => {
+            if (gajiKey(z) !== r.key) return;
+            if (z.status !== 'Approved' && z.status !== 'Pending') return;
+            (z.dates || []).forEach(d => { if (!izinMap[d] || z.status === 'Approved') izinMap[d] = z; });
+        });
+
+        const pad = n => String(n).padStart(2, '0');
+        const today = getLocalDateStr_();
+        const firstDow = new Date(p.y, p.m - 1, 1).getDay();
+        let html = '';
+        for (let i = 0; i < firstDow; i++) html += '<div></div>';
+        let cum = 0;
+        let targetMarked = false;
+        const tierMarked = {};
+        for (let d = 1; d <= r.daysInMonth; d++) {
+            const iso = `${p.y}-${pad(p.m)}-${pad(d)}`;
+            const day = r.daily[iso];
+            const izin = izinMap[iso];
+            let cls = 'bg-slate-50 border-slate-200 text-slate-400';
+            let body = '';
+            if (day) {
+                cum += day.hc;
+                if (day.hc > 0) {
+                    cls = 'bg-emerald-50 border-emerald-300 text-emerald-800';
+                    body = `<div class="text-sm sm:text-base font-extrabold leading-none">+${day.hc}</div><div class="text-[9px] font-bold">HC</div>`;
+                } else {
+                    cls = 'bg-sky-50 border-sky-200 text-sky-700';
+                    body = `<div class="text-[10px] font-bold leading-tight">${day.jamOut ? '0 HC' : 'Belum<br>Clock-Out'}</div>`;
+                }
+            } else if (r.joinDate && iso < r.joinDate) {
+                body = `<div class="text-[9px] leading-tight">Belum<br>gabung</div>`;
+            } else if (izin) {
+                cls = izin.status === 'Approved' ? 'bg-violet-100 border-violet-300 text-violet-800' : 'bg-violet-50 border-violet-200 text-violet-600';
+                body = `<div class="text-[10px] font-bold leading-tight">Izin${izin.status === 'Pending' ? '<br><span class="font-normal">menunggu</span>' : ''}</div>`;
+            } else if (iso > today) {
+                body = '';
+            } else {
+                cls = 'bg-rose-50 border-rose-200 text-rose-500';
+                body = `<div class="text-[10px] font-bold leading-tight">Tidak<br>hadir</div>`;
+            }
+
+            let marks = '';
+            if (!targetMarked && r.target > 0 && cum >= r.target && day) {
+                marks += `<span title="Target ${r.target} HC tercapai di tanggal ini">🎯</span>`;
+                targetMarked = true;
+            }
+            GAJI_RULES.tiers.forEach(t => {
+                if (!tierMarked[t.tier] && cum >= t.min && day) {
+                    marks += `<span class="text-[8.5px] font-extrabold bg-violet-600 text-white px-1 rounded" title="Masuk Tier ${t.tier} (≥${t.min} HC)">T${t.tier}</span>`;
+                    tierMarked[t.tier] = true;
+                }
+            });
+
+            html += `
+                <div class="min-h-[72px] sm:min-h-[82px] rounded-xl border ${cls} p-1.5 flex flex-col justify-between ${iso === today ? 'ring-2 ring-sky-400' : ''}">
+                    <div class="flex items-center justify-between gap-0.5">
+                        <span class="text-[11px] font-bold ${day ? '' : 'text-slate-500'}">${d}</span>
+                        <span class="flex items-center gap-0.5">${marks}</span>
+                    </div>
+                    <div class="text-center">${body}</div>
+                    <div class="text-[9px] text-right ${day ? 'text-slate-500' : 'text-transparent'}">Σ ${cum}</div>
+                </div>`;
+        }
+        grid.innerHTML = html;
+        panel.innerHTML = buildGajiBreakdownHtml_(r, p);
+    }
+
+    function buildGajiBreakdownHtml_(r, p) {
+        if (r.belumBergabung) {
+            return `<div class="p-6 text-center text-xs text-slate-500">
+                <i class="fa-solid fa-user-clock text-2xl text-slate-300 block mb-2"></i>
+                ${escHtml(r.nama)} baru bergabung pada <b>${formatShortDateId(r.joinDate)}</b>, setelah periode ${escHtml(p.label)}.<br>Tidak ada gaji untuk periode ini.</div>`;
+        }
+        const step = (n, title, content, color) => `
+            <div class="flex gap-2.5">
+                <span class="w-6 h-6 rounded-full ${color} text-white text-[11px] font-bold flex items-center justify-center shrink-0">${n}</span>
+                <div class="flex-1 min-w-0 pb-3 border-b border-slate-100">
+                    <p class="text-[11px] font-extrabold text-slate-800 uppercase tracking-wide">${title}</p>
+                    <div class="text-xs text-slate-600 mt-1 space-y-0.5">${content}</div>
+                </div>
+            </div>`;
+
+        const joinTxt = r.joinDate
+            ? `Tanggal masuk: <b>${formatShortDateId(r.joinDate)}</b> (${r.joinSource === 'akun' ? 'dari Database Akun' : '<span class="text-amber-700">sementara dari Clock-In pertama — isi kolom Tanggal Masuk di Database Akun</span>'})`
+            : `Tanggal masuk belum diisi & belum pernah Clock-In → dianggap <b>full bulan</b>`;
+        const targetTxt = r.isFull
+            ? `${joinTxt}<br>Masuk dari awal bulan → <b>Target = 60 HC</b>`
+            : `${joinTxt}<br>Hari aktif: tgl ${parseInt(r.joinDate.slice(8, 10), 10)} s/d ${r.daysInMonth} = <b>${r.hariAktif} hari</b><br>${r.hariAktif} hari × 2 HC = ${r.hariAktif * 2}${r.hariAktif * 2 > 60 ? ' → maks. 60' : ''} → <b>Target = ${r.target} HC</b>`;
+
+        const aktualTxt = `Total Aktual HC bulan ini: <b class="text-slate-900">${r.totalHc} HC</b> dari ${r.hariHadir} hari hadir`;
+        const statusTxt = r.capai
+            ? `<span class="text-emerald-700 font-bold">${r.totalHc} ≥ ${r.target} → CAPAI TARGET ✅</span><br>Harga HC = Rp 66.666 (60 HC = Rp 4.000.000)`
+            : `<span class="text-rose-600 font-bold">${r.totalHc} &lt; ${r.target} → TIDAK CAPAI ❌</span><br>Semua HC dihargai Rp 50.000, tanpa tier. Kurang <b>${r.target - r.totalHc} HC</b> lagi untuk capai target.`;
+
+        let hitungTxt = '';
+        if (r.capai) {
+            hitungTxt += `<div class="flex justify-between gap-2"><span>${r.hcDasar} HC × Rp 66.666${r.hcDasar === 60 ? ' (= 4 juta)' : ''}</span><b>${rp(r.gajiDasar)}</b></div>`;
+            if (r.tier) {
+                hitungTxt += `<div class="flex justify-between gap-2"><span>Tier ${r.tier}: kelebihan ${r.totalHc} − 60 = ${r.hcLebih} HC × Rp ${nf(r.feeTier)}</span><b>${rp(r.gajiTier)}</b></div>`;
+            } else if (r.totalHc > 60) {
+                hitungTxt += `<div class="text-slate-400">Belum masuk tier</div>`;
+            } else {
+                const next = 61 - r.totalHc;
+                hitungTxt += `<div class="text-[11px] text-violet-600">Butuh <b>${next} HC</b> lagi (total 61) untuk masuk Tier 1.</div>`;
+            }
+        } else {
+            hitungTxt += `<div class="flex justify-between gap-2"><span>${r.totalHc} HC × Rp 50.000</span><b>${rp(r.gajiDasar)}</b></div>`;
+        }
+
+        const tierBoxes = [
+            { lbl: 'Dasar', range: '≤ 60', active: r.capai && r.tier === 0 },
+            { lbl: 'Tier 1', range: '61–90', active: r.tier === 1 },
+            { lbl: 'Tier 2', range: '91–120', active: r.tier === 2 },
+            { lbl: 'Tier 3', range: '≥ 121', active: r.tier === 3 }
+        ].map(b => `<div class="flex-1 text-center p-1.5 rounded-lg border ${b.active ? 'bg-violet-600 border-violet-600 text-white' : 'bg-slate-50 border-slate-200 text-slate-500'}"><div class="text-[10px] font-extrabold">${b.lbl}</div><div class="text-[9.5px]">${b.range}</div></div>`).join('');
+
+        const pct = r.target > 0 ? Math.min(100, Math.round((r.totalHc / r.target) * 100)) : 0;
+
+        return `
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider"><i class="fa-solid fa-calculator text-emerald-600 mr-1"></i>Rincian Hitungan Gaji</h4>
+                    <button onclick="copyGajiRincianWA('${escHtml(r.key).replace(/&#39;/g, "\\'")}')" class="text-[11px] font-bold text-emerald-700 hover:underline"><i class="fa-brands fa-whatsapp mr-0.5"></i>Salin</button>
+                </div>
+                <div>
+                    <div class="flex justify-between text-[11px] font-bold text-slate-600"><span>Progres Target</span><span>${r.totalHc} / ${r.target} HC (${pct}%)</span></div>
+                    <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden mt-1"><div class="h-full ${r.capai ? 'bg-emerald-500' : 'bg-rose-400'}" style="width:${pct}%"></div></div>
+                </div>
+                <div class="flex gap-1">${tierBoxes}</div>
+                ${step(1, 'Target HC', targetTxt, 'bg-sky-600')}
+                ${step(2, 'Aktual HC', aktualTxt, 'bg-slate-700')}
+                ${step(3, 'Status Target', statusTxt, r.capai ? 'bg-emerald-600' : 'bg-rose-600')}
+                ${step(4, 'Perhitungan', hitungTxt, 'bg-violet-600')}
+                <div class="p-3.5 rounded-xl bg-emerald-600 text-white flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider">Total Gaji</span>
+                    <span class="text-xl font-extrabold">${rp(r.total)}</span>
+                </div>
+                ${r.reward ? `<div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-gift text-amber-600 text-base"></i>+ REWARD BARANG senilai ${rp(r.reward)} (Tier 3) — diberikan dalam bentuk barang, bukan uang.</div>` : ''}
+            </div>`;
+    }
+
+    // ================= UBAH TANGGAL MASUK (DISIMPAN KE DATABASE AKUN) =================
+    function editGajiJoinDate(key) {
+        const r = gajiLastResults.find(x => x.key === key);
+        if (!r) return;
+        Swal.fire({
+            title: `Tanggal Masuk — ${escHtml(r.nama)}`,
+            html: `<p class="text-xs text-slate-500 text-left">Disimpan ke kolom <b>Tanggal Masuk</b> di Database Akun dan dipakai untuk menghitung target HC.${r.joinSource === 'clockin' ? ` Clock-In pertama: <b>${formatShortDateId(r.joinDate)}</b>.` : ''}</p>`,
+            input: 'date',
+            inputValue: r.joinDate || '',
+            showCancelButton: true,
+            confirmButtonText: 'Simpan',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#059669',
+            inputValidator: v => !v ? 'Pilih tanggal.' : undefined
+        }).then(res => {
+            if (!res.isConfirmed) return;
+            saveGajiJoinDates_([{ username: r.username, nama: r.nama, tanggalMasuk: res.value }], 'Menyimpan tanggal masuk...');
+        });
+    }
+
+    /** Isi Tanggal Masuk yang masih kosong dengan tanggal Clock-In pertama (sekali klik). */
+    function fillMissingJoinDates() {
+        const firstMap = getFirstClockInMap_();
+        const items = (masterSalesOnly || [])
+            .filter(s => !s.tanggalMasuk && firstMap[gajiKey(s)])
+            .map(s => ({ username: s.username, nama: s.nama, tanggalMasuk: firstMap[gajiKey(s)] }));
+        if (!items.length) {
+            Swal.fire({ icon: 'info', title: 'Tidak Ada Yang Bisa Diisi', text: 'Sales yang tanggal masuknya kosong belum pernah Clock-In. Isi manual lewat ikon pensil.', confirmButtonColor: '#059669' });
+            return;
+        }
+        const listHtml = items.slice(0, 15).map(i => `<li>${escHtml(i.nama)} → <b>${formatShortDateId(i.tanggalMasuk)}</b></li>`).join('') + (items.length > 15 ? `<li>... dan ${items.length - 15} lainnya</li>` : '');
+        Swal.fire({
+            title: `Isi ${items.length} Tanggal Masuk?`,
+            html: `<div class="text-left text-xs space-y-2"><p>Tanggal Masuk yang <b>masih kosong</b> akan diisi dengan tanggal <b>Clock-In pertama</b>. Yang sudah terisi tidak diubah.</p><ul class="list-disc pl-5 max-h-48 overflow-y-auto">${listHtml}</ul><p class="text-amber-700">Untuk sales lama yang sudah bekerja sebelum sistem dipakai, sebaiknya cek & ubah manual setelahnya.</p></div>`,
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Isi',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#059669'
+        }).then(res => {
+            if (!res.isConfirmed) return;
+            saveGajiJoinDates_(items, 'Mengisi tanggal masuk...');
+        });
+    }
+
+    function saveGajiJoinDates_(items, loadingText) {
+        showLoading(loadingText);
+        google.script.run.withSuccessHandler(out => {
+            hideLoading();
+            if (out && out.success) {
+                Swal.fire({ icon: 'success', title: 'Tersimpan', text: out.message, timer: 1800, showConfirmButton: false });
+                loadAdminData();
+            } else {
+                Swal.fire({ icon: 'error', title: 'Gagal', text: (out && out.message) || 'Terjadi kesalahan.', confirmButtonColor: '#059669' });
+            }
+        }).withFailureHandler(err => {
+            hideLoading();
+            Swal.fire({ icon: 'error', title: 'Kesalahan Sistem', text: err.toString(), confirmButtonColor: '#059669' });
+        }).saveUserJoinDates(items, currentUser.username, currentUser.id);
+    }
+
+    // ================= SALIN KE WHATSAPP =================
+    function gajiRincianText_(r, label) {
+        let t = `💰 *RINCIAN GAJI — ${r.nama}*\n📅 Periode: ${label}\n👤 Pic ${r.pic}\n━━━━━━━━━━━━━━━━━━━━\n`;
+        t += `🎯 Target HC : ${r.target}${r.isFull ? ' (full bulan)' : ` (${r.hariAktif} hari × 2)`}\n`;
+        t += `📦 Aktual HC : ${r.totalHc}\n`;
+        t += `📊 Status    : ${r.capai ? 'CAPAI TARGET ✅' : 'TIDAK CAPAI ❌'}\n━━━━━━━━━━━━━━━━━━━━\n`;
+        if (r.capai) {
+            t += `• ${r.hcDasar} HC × 66.666 = ${rp(r.gajiDasar)}\n`;
+            if (r.tier) t += `• Tier ${r.tier}: ${r.hcLebih} HC × ${nf(r.feeTier)} = ${rp(r.gajiTier)}\n`;
+        } else {
+            t += `• ${r.totalHc} HC × 50.000 = ${rp(r.gajiDasar)}\n`;
+        }
+        t += `━━━━━━━━━━━━━━━━━━━━\n*TOTAL GAJI: ${rp(r.total)}*\n`;
+        if (r.reward) t += `🎁 + Reward barang senilai ${rp(r.reward)}\n`;
+        return t;
+    }
+
+    function copyGajiRincianWA(key) {
+        const r = gajiLastResults.find(x => x.key === key);
+        if (!r) return;
+        copyGajiText_(gajiRincianText_(r, getGajiPeriod_().label));
+    }
+
+    function copyGajiRekapWA() {
+        const p = getGajiPeriod_();
+        const rows = gajiLastResults.filter(r => !r.belumBergabung).sort((a, b) => b.total - a.total);
+        let t = `💰 *REKAP GAJI SALES — ${p.label}*\n━━━━━━━━━━━━━━━━━━━━\n\n`;
+        rows.forEach((r, i) => {
+            t += `${i + 1}. *${r.nama}* (Pic ${r.pic})\n   HC ${r.totalHc}/${r.target} ${r.capai ? '✅' : '❌'}${r.tier ? ` • Tier ${r.tier}` : ''} → *${rp(r.total)}*${r.reward ? ' + 🎁 barang 3jt' : ''}\n`;
+        });
+        t += `\n━━━━━━━━━━━━━━━━━━━━\n*TOTAL: ${rp(rows.reduce((a, r) => a + r.total, 0))}*`;
+        copyGajiText_(t);
+    }
+
+    function copyGajiText_(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => {
+                Swal.fire({ icon: 'success', title: 'Berhasil Disalin!', text: 'Siap di-paste ke WhatsApp.', timer: 1800, showConfirmButton: false });
+            }).catch(() => copyToClipboardFallback_(text, 'Gaji'));
+        } else {
+            copyToClipboardFallback_(text, 'Gaji');
+        }
+    }
+</script>

@@ -95,6 +95,35 @@
                     <span id="detStatTotalPts" class="text-sm sm:text-base font-extrabold text-sky-700">0 titik</span>
                 </div>
             </div>
+
+            <!-- Row 4: Status Izin Personel -->
+            <div class="bg-violet-50/30 text-xs">
+                <div class="grid grid-cols-4 divide-x divide-slate-200 text-center py-2">
+                    <div class="px-2">
+                        <span class="text-[10px] text-violet-700 font-bold uppercase tracking-wider block">Izin Disetujui</span>
+                        <span id="detStatIzinApproved" class="text-sm sm:text-base font-extrabold text-violet-700">0 hari</span>
+                    </div>
+                    <div class="px-2">
+                        <span class="text-[10px] text-amber-700 font-bold uppercase tracking-wider block">Menunggu PIC</span>
+                        <span id="detStatIzinPending" class="text-sm sm:text-base font-extrabold text-amber-600">0 hari</span>
+                    </div>
+                    <div class="px-2">
+                        <span class="text-[10px] text-rose-600 font-bold uppercase tracking-wider block">Izin Ditolak</span>
+                        <span id="detStatIzinRejected" class="text-sm sm:text-base font-extrabold text-rose-600">0 pengajuan</span>
+                    </div>
+                    <div class="px-2">
+                        <span class="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">PIC</span>
+                        <span id="detStatPic" class="text-sm sm:text-base font-extrabold text-slate-800 truncate block">-</span>
+                    </div>
+                </div>
+                <details class="border-t border-slate-200/80 group">
+                    <summary class="px-4 py-2 cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-violet-800 hover:bg-violet-50">
+                        <span><i class="fa-solid fa-envelope-open-text mr-1"></i>Riwayat Pengajuan Izin (<span id="detIzinCount">0 pengajuan</span>)</span>
+                        <span id="detIzinTodayBadge" class="font-normal"></span>
+                    </summary>
+                    <div id="detIzinList" class="px-3 pb-3 space-y-2 max-h-52 overflow-y-auto"></div>
+                </details>
+            </div>
         </div>
 
         <!-- Tabel Detail Seluruh Riwayat Absensi & Form Per Tanggal -->
@@ -369,6 +398,84 @@
     </div>
 </div>
 
+<!-- ================= MODAL PENGAJUAN IZIN (SALES) ================= -->
+<div id="izinRequestModal"
+    class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-40 hidden items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl my-auto max-h-[94vh] flex flex-col overflow-hidden border border-slate-200">
+        <div class="px-5 py-4 bg-white border-b border-slate-100 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center text-violet-600">
+                    <i class="fa-solid fa-envelope-open-text text-sm"></i>
+                </div>
+                <div>
+                    <h3 class="font-extrabold text-slate-900 text-sm sm:text-base tracking-tight">Ajukan Izin Tidak Masuk</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Dikirim ke PIC: <b id="izinModalPicName" class="text-violet-700">-</b></p>
+                </div>
+            </div>
+            <button type="button" onclick="closeIzinRequestModal()"
+                class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        </div>
+
+        <div class="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1 text-xs">
+            <!-- Kalender Multi Pilih -->
+            <div>
+                <label class="block font-bold text-slate-800 text-xs mb-1.5">
+                    <i class="fa-regular fa-calendar-check text-violet-600 mr-1"></i>Pilih Tanggal Izin <span class="text-rose-500">*</span>
+                    <span class="text-[11px] font-normal text-slate-500 ml-1">(ketuk tanggal, bisa lebih dari satu)</span>
+                </label>
+                <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/60">
+                    <div class="flex items-center justify-between mb-2">
+                        <button type="button" onclick="izinCalShift(-1)" id="izinCalPrev"
+                            class="w-8 h-8 rounded-lg hover:bg-white text-slate-600 flex items-center justify-center transition disabled:opacity-30">
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                        </button>
+                        <span id="izinCalTitle" class="font-extrabold text-slate-800 text-sm">-</span>
+                        <button type="button" onclick="izinCalShift(1)" id="izinCalNext"
+                            class="w-8 h-8 rounded-lg hover:bg-white text-slate-600 flex items-center justify-center transition disabled:opacity-30">
+                            <i class="fa-solid fa-chevron-right text-xs"></i>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 uppercase mb-1">
+                        <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+                    </div>
+                    <div id="izinCalGrid" class="grid grid-cols-7 gap-1"></div>
+                    <div class="flex flex-wrap items-center gap-3 mt-2.5 pt-2 border-t border-slate-200/80 text-[10px] text-slate-500">
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-violet-600"></span>Dipilih</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-amber-100 border border-amber-300"></span>Sudah diajukan</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-100 border border-emerald-300"></span>Sudah hadir</span>
+                    </div>
+                </div>
+                <div class="mt-2 flex items-start justify-between gap-2">
+                    <div id="izinSelectedChips" class="flex flex-wrap gap-1 min-h-[22px]"></div>
+                    <button type="button" onclick="clearIzinSelection()" class="text-[11px] text-slate-500 hover:text-rose-600 font-semibold shrink-0">Hapus pilihan</button>
+                </div>
+            </div>
+
+            <div>
+                <label class="block font-bold text-slate-800 text-xs mb-1.5"><i class="fa-solid fa-tag text-violet-600 mr-1"></i>Jenis Izin <span class="text-rose-500">*</span></label>
+                <div id="izinJenisOptions" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <div>
+                <label class="block font-bold text-slate-800 text-xs mb-1.5"><i class="fa-solid fa-pen-to-square text-violet-600 mr-1"></i>Keterangan / Alasan <span class="text-rose-500">*</span></label>
+                <textarea id="izinKeterangan" rows="3" maxlength="500" oninput="updateIzinSubmitState()"
+                    placeholder="Contoh: Demam sejak semalam, sudah ke klinik & ada surat dokter."
+                    class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none resize-none"></textarea>
+                <div class="text-right text-[10px] text-slate-400"><span id="izinKetCount">0</span>/500</div>
+            </div>
+        </div>
+
+        <div class="p-3.5 sm:p-4 bg-white border-t border-slate-100 shrink-0">
+            <button id="btnSubmitIzin" type="button" onclick="submitIzinFromModal()" disabled
+                class="w-full py-3.5 px-4 bg-violet-600 hover:bg-violet-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2 touch-target">
+                <i class="fa-solid fa-paper-plane"></i> <span id="btnSubmitIzinLabel">Pilih tanggal izin</span>
+            </button>
+        </div>
+    </div>
+</div>
+
 <!-- ================= MODAL TAMBAH & EDIT AKUN PERSONEL (ADMIN) ================= -->
 <div id="modalUserForm"
     class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
@@ -418,6 +525,7 @@
                         <option value="Sales">Sales</option>
                         <option value="Admin">Admin</option>
                         <option value="Site Manager">Site Manager</option>
+                        <option value="PIC">PIC (Leader Sales)</option>
                     </select>
                 </div>
                 <div>
@@ -441,10 +549,16 @@
                 <datalist id="stationOptionsList"></datalist>
             </div>
             <div>
+                <label class="text-slate-700 font-bold block mb-1">Tanggal Masuk / Mulai Jadi Sales</label>
+                <input type="date" id="usrTanggalMasuk"
+                    class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:border-sky-600 focus:ring-2 focus:ring-sky-500/20 focus:outline-none transition">
+                <p class="text-[10.5px] text-slate-400 mt-0.5">Dipakai untuk menghitung <b>target HC</b> di menu Hitung Gaji. Masuk tengah bulan → target = sisa hari × 2 HC.</p>
+            </div>
+            <div>
                 <label class="text-slate-700 font-bold block mb-1">PIC (Penanggung Jawab / Leader)</label>
                 <input type="text" id="usrPic" placeholder="Contoh: Arya / David"
                     class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:border-sky-600 focus:ring-2 focus:ring-sky-500/20 focus:outline-none transition">
-                <p class="text-[10.5px] text-slate-400 mt-0.5">Nama PIC penanggung jawab personel sales ini.</p>
+                <p class="text-[10.5px] text-slate-400 mt-0.5">Nama PIC penanggung jawab personel sales ini. Untuk akun ber-role <b>PIC</b>, isi dengan nama PIC yang diwakili (harus sama persis dengan kolom PIC pada sales).</p>
             </div>
             <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                 <button type="button" onclick="closeUserModal()"

@@ -13,6 +13,10 @@
             class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200/90 text-slate-700 shrink-0 shadow-2xs">Semua Database</button>
         <button id="mobileTabBtn_tabAllMaps" onclick="switchAdminTab('tabAllMaps')"
             class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200/90 text-slate-700 shrink-0 shadow-2xs">Peta Monitoring</button>
+        <button id="mobileTabBtn_tabIzin" onclick="switchAdminTab('tabIzin')"
+            class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200/90 text-violet-700 shrink-0 shadow-2xs">Izin Sales</button>
+        <button id="mobileTabBtn_tabGaji" onclick="switchAdminTab('tabGaji')"
+            class="hidden px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200/90 text-emerald-700 shrink-0 shadow-2xs">Hitung Gaji</button>
         <button id="mobileTabBtn_tabUsers" onclick="switchAdminTab('tabUsers')"
             class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200/90 text-slate-700 shrink-0 shadow-2xs">Kelola Akun Personel</button>
         <button id="mobileTabBtn_tabStations" onclick="switchAdminTab('tabStations')"
@@ -106,17 +110,22 @@
                 <button onclick="switchAdminTab('tabBelumAbsen')"
                     class="text-[11px] text-sky-700 font-bold hover:underline">Lihat Semua</button>
             </div>
-            <div class="grid grid-cols-2 divide-x divide-slate-100 pt-1">
-                <div class="pr-3">
+            <div class="grid grid-cols-3 divide-x divide-slate-100 pt-1">
+                <div class="pr-2.5">
                     <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Belum Clock-In</p>
                     <p id="kpiBelumAbsen" class="text-xl sm:text-2xl font-extrabold text-rose-600 leading-tight">0</p>
                     <p class="text-[10px] text-rose-500 mt-0.5">Belum absen masuk</p>
                 </div>
-                <div class="pl-3">
+                <div class="px-2.5">
                     <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Belum Clock-Out</p>
                     <p id="kpiBelumOut" class="text-xl sm:text-2xl font-extrabold text-indigo-600 leading-tight">0</p>
                     <p class="text-[10px] text-slate-400 mt-0.5">Masuk, belum pulang</p>
                 </div>
+                <button type="button" onclick="openIzinTabForDate()" class="pl-2.5 text-left group" title="Lihat daftar sales yang izin pada tanggal ini">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider group-hover:text-violet-600">Izin</p>
+                    <p id="kpiIzin" class="text-xl sm:text-2xl font-extrabold text-violet-600 leading-tight">0</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5">Disetujui <span id="kpiIzinPendingWrap" class="hidden">• <b id="kpiIzinPending" class="text-amber-600">0</b> menunggu</span></p>
+                </button>
             </div>
             <p id="subLabelAttendanceEquation" class="text-[10px] text-slate-400 pt-1 border-t border-slate-100 truncate">0 Belum Masuk + 0 Belum Pulang + 0 Lengkap = 0 Sales</p>
         </div>
@@ -385,6 +394,7 @@
                         <th class="tiimi-th">Provinsi</th>
                         <th class="tiimi-th">Stasiun Penugasan</th>
                         <th class="tiimi-th text-center">Belum Clock-In</th>
+                        <th class="tiimi-th text-center">Izin (Disetujui)</th>
                         <th class="tiimi-th text-center">Total Hadir (Masuk)</th>
                         <th class="tiimi-th text-center">Hadir Tepat Waktu</th>
                         <th class="tiimi-th text-center">Hadir Terlambat</th>
@@ -416,6 +426,9 @@
                                 placeholder="Stasiun..." class="tiimi-filter-input"></th>
                         <th class="tiimi-filter-cell"><input type="text" id="flt_summary_totalBelumIn"
                                 oninput="updateTableFilter('summary', 'totalBelumIn', this.value)"
+                                placeholder="Jml..." class="tiimi-filter-input text-center"></th>
+                        <th class="tiimi-filter-cell"><input type="text" id="flt_summary_totalIzin"
+                                oninput="updateTableFilter('summary', 'totalIzin', this.value)"
                                 placeholder="Jml..." class="tiimi-filter-input text-center"></th>
                         <th class="tiimi-filter-cell"><input type="text" id="flt_summary_totalHadir"
                                 oninput="updateTableFilter('summary', 'totalHadir', this.value)"
@@ -650,8 +663,335 @@
         </div>
     </div>
 
+    <!-- ================= TAB IZIN: MONITORING (ADMIN) / PERSETUJUAN (PIC) ================= -->
+    <div id="tabIzin" class="hidden space-y-4">
+        <!-- Ringkasan Status Izin -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <button type="button" onclick="setIzinStatusFilter('Pending')" class="text-left bg-white rounded-2xl border border-amber-200/80 p-4 shadow-2xs hover:border-amber-300 transition">
+                <p class="text-[10px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1.5"><i class="fa-solid fa-hourglass-half"></i> Menunggu Persetujuan</p>
+                <p id="izinStatPending" class="text-2xl font-extrabold text-amber-600 leading-tight mt-1">0</p>
+                <p class="text-[10px] text-slate-400">pengajuan perlu diproses</p>
+            </button>
+            <button type="button" onclick="setIzinStatusFilter('Approved')" class="text-left bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs hover:border-emerald-300 transition">
+                <p class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1.5"><i class="fa-solid fa-circle-check"></i> Disetujui</p>
+                <p id="izinStatApproved" class="text-2xl font-extrabold text-emerald-600 leading-tight mt-1">0</p>
+                <p class="text-[10px] text-slate-400"><span id="izinStatApprovedDays">0</span> hari izin total</p>
+            </button>
+            <button type="button" onclick="setIzinStatusFilter('Rejected')" class="text-left bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs hover:border-rose-300 transition">
+                <p class="text-[10px] font-bold text-rose-700 uppercase tracking-wider flex items-center gap-1.5"><i class="fa-solid fa-circle-xmark"></i> Ditolak</p>
+                <p id="izinStatRejected" class="text-2xl font-extrabold text-rose-600 leading-tight mt-1">0</p>
+                <p class="text-[10px] text-slate-400">pengajuan ditolak</p>
+            </button>
+            <button type="button" onclick="openIzinTabForDate()" class="text-left bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs hover:border-violet-300 transition">
+                <p class="text-[10px] font-bold text-violet-700 uppercase tracking-wider flex items-center gap-1.5"><i class="fa-solid fa-calendar-day"></i> Izin (<span class="lblSelectedDate"></span>)</p>
+                <p id="izinStatToday" class="text-2xl font-extrabold text-violet-600 leading-tight mt-1">0</p>
+                <p class="text-[10px] text-slate-400">sales izin disetujui hari itu</p>
+            </button>
+        </div>
+
+        <!-- Kinerja Eksekusi PIC (Admin & Site Manager) -->
+        <div id="sectionIzinPicPerf" class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-violet-500/10 border border-violet-500/20 flex items-center justify-center text-violet-600">
+                        <i class="fa-solid fa-user-check text-xs"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-xs sm:text-sm font-bold text-slate-900">Pantauan Eksekusi PIC</h4>
+                        <p class="text-[10.5px] text-slate-400">Jumlah pengajuan, yang masih menunggu, keputusan & rata-rata waktu respon tiap PIC</p>
+                    </div>
+                </div>
+            </div>
+            <div id="containerIzinPicPerf" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3"></div>
+        </div>
+
+        <!-- Tabel Data Izin -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <div class="w-2.5 h-2.5 rounded-full bg-violet-500"></div>
+                    <h3 id="izinTableTitle" class="text-xs font-bold uppercase tracking-wider text-slate-800">Seluruh Pengajuan Izin Sales</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="loadAdminData()" class="text-xs text-slate-600 hover:text-slate-900 font-semibold transition">
+                        <i class="fa-solid fa-rotate mr-1"></i>Refresh
+                    </button>
+                    <button onclick="resetTableFilters('izin')" class="text-xs text-sky-700 hover:text-sky-800 font-semibold transition">
+                        <i class="fa-solid fa-filter-circle-xmark mr-1"></i>Reset Filter
+                    </button>
+                </div>
+            </div>
+            <div class="table-sticky-container overflow-auto max-h-[calc(100vh-280px)] min-h-[360px] relative">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr>
+                            <th class="tiimi-th">Nama Personel Sales</th>
+                            <th class="tiimi-th">PIC</th>
+                            <th class="tiimi-th">Tanggal Izin</th>
+                            <th class="tiimi-th">Jenis & Keterangan</th>
+                            <th class="tiimi-th">Status</th>
+                            <th class="tiimi-th">Diproses Oleh</th>
+                            <th class="tiimi-th">Diajukan</th>
+                            <th class="tiimi-th text-center">Aksi</th>
+                        </tr>
+                        <tr>
+                            <th class="tiimi-filter-cell"><input type="text" id="flt_izin_nama"
+                                    oninput="updateTableFilter('izin', 'nama', this.value)"
+                                    placeholder="Cari nama / user..." class="tiimi-filter-input"></th>
+                            <th class="tiimi-filter-cell"><input type="text" id="flt_izin_currentPic"
+                                    oninput="updateTableFilter('izin', 'currentPic', this.value)"
+                                    placeholder="Filter PIC..." class="tiimi-filter-input"></th>
+                            <th class="tiimi-filter-cell"><input type="text" id="flt_izin_datesStr"
+                                    oninput="updateTableFilter('izin', 'datesStr', this.value)"
+                                    placeholder="YYYY-MM-DD" class="tiimi-filter-input"></th>
+                            <th class="tiimi-filter-cell">
+                                <select id="flt_izin_jenis" onchange="updateTableFilter('izin', 'jenis', this.value)" class="tiimi-filter-input">
+                                    <option value="">Semua Jenis</option>
+                                    <option value="Izin Pribadi">Izin Pribadi</option>
+                                    <option value="Sakit">Sakit</option>
+                                    <option value="Cuti">Cuti</option>
+                                    <option value="Keperluan Keluarga">Keperluan Keluarga</option>
+                                    <option value="Lainnya">Lainnya</option>
+                                </select>
+                            </th>
+                            <th class="tiimi-filter-cell">
+                                <select id="flt_izin_status" onchange="updateTableFilter('izin', 'status', this.value)" class="tiimi-filter-input">
+                                    <option value="">Semua Status</option>
+                                    <option value="Pending">Menunggu</option>
+                                    <option value="Approved">Disetujui</option>
+                                    <option value="Rejected">Ditolak</option>
+                                    <option value="Cancelled">Dibatalkan</option>
+                                </select>
+                            </th>
+                            <th class="tiimi-filter-cell"><input type="text" id="flt_izin_processedBy"
+                                    oninput="updateTableFilter('izin', 'processedBy', this.value)"
+                                    placeholder="Diproses oleh..." class="tiimi-filter-input"></th>
+                            <th class="tiimi-filter-cell"></th>
+                            <th class="tiimi-filter-cell"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody_izin"></tbody>
+                </table>
+            </div>
+            <div id="pager_izin"
+                class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= TAB HITUNG GAJI (ADMIN ONLY) ================= -->
+    <div id="tabGaji" class="hidden space-y-4">
+        <!-- Toolbar: Periode & Mode Tampilan -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600">
+                    <i class="fa-solid fa-money-bill-wave text-sm"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900">Hitung Gaji Sales</h3>
+                    <p class="text-[11px] text-slate-500">Dihitung otomatis dari <b>Aktual HC</b> yang diisi sales saat Clock-Out</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex bg-slate-100 rounded-xl p-1">
+                    <button type="button" id="gajiViewBtn_rekap" onclick="setGajiView('rekap')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                        <i class="fa-solid fa-table-list mr-1"></i>Hitungan Gaji
+                    </button>
+                    <button type="button" id="gajiViewBtn_kalender" onclick="setGajiView('kalender')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                        <i class="fa-regular fa-calendar mr-1"></i>Kalender Per Sales
+                    </button>
+                </div>
+                <select id="gajiMonth" onchange="renderGajiTab()"
+                    class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-emerald-600 focus:outline-none shadow-2xs"></select>
+                <select id="gajiYear" onchange="renderGajiTab()"
+                    class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-emerald-600 focus:outline-none shadow-2xs"></select>
+                <select id="gajiSalesSelect" onchange="renderGajiTab()"
+                    class="hidden bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-emerald-600 focus:outline-none shadow-2xs max-w-[220px]"></select>
+            </div>
+        </div>
+
+        <!-- Banner bulan berjalan -->
+        <div id="gajiRunningMonthNotice" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+            <i class="fa-solid fa-circle-info text-amber-600 mt-0.5"></i>
+            <span><b>Bulan ini masih berjalan.</b> Angka gaji di bawah adalah <b>hitungan sementara</b> sampai hari ini, dan bisa berubah sampai akhir bulan.</span>
+        </div>
+
+        <!-- Aturan Perhitungan (selalu bisa dibaca) -->
+        <details id="gajiRulesBox" open class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+            <summary class="px-4 py-3 cursor-pointer select-none flex items-center justify-between text-xs font-bold text-slate-800 bg-slate-50/60 border-b border-slate-100">
+                <span><i class="fa-solid fa-book-open text-emerald-600 mr-1.5"></i>Aturan Perhitungan Gaji (klik untuk buka / tutup)</span>
+                <i class="fa-solid fa-chevron-down text-slate-400 text-[10px]"></i>
+            </summary>
+            <div class="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
+                <div class="p-3.5 rounded-xl border border-sky-200 bg-sky-50/50 space-y-1.5">
+                    <p class="font-extrabold text-sky-800 flex items-center gap-1.5"><span class="w-5 h-5 rounded-full bg-sky-600 text-white text-[10px] flex items-center justify-center">1</span> Target HC Per Orang</p>
+                    <p class="text-slate-700"><b>1 hari = 2 HC.</b></p>
+                    <p class="text-slate-700">Masuk dari <b>awal bulan</b> → target <b>60 HC</b>.</p>
+                    <p class="text-slate-700">Masuk <b>tengah bulan</b> → (jumlah hari dari tanggal masuk s/d akhir bulan) × 2. Maksimal 60.</p>
+                    <p class="text-[10.5px] text-slate-500 pt-1 border-t border-sky-200/70">Contoh: masuk 10 hari sebelum akhir bulan → 10 × 2 = <b>20 HC</b>.</p>
+                </div>
+                <div class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-1.5">
+                    <p class="font-extrabold text-emerald-800 flex items-center gap-1.5"><span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] flex items-center justify-center">2</span> Capai Target</p>
+                    <p class="text-slate-700">Jika <b>Aktual HC ≥ Target</b>:</p>
+                    <p class="text-slate-700">HC (sampai 60) × <b>Rp 66.666</b></p>
+                    <p class="text-slate-700">60 HC = <b>Rp 4.000.000</b></p>
+                    <p class="text-[10.5px] text-slate-500 pt-1 border-t border-emerald-200/70">Contoh: target 20, dapat 25 HC → 25 × 66.666 = <b>Rp 1.666.667</b>.</p>
+                </div>
+                <div class="p-3.5 rounded-xl border border-rose-200 bg-rose-50/50 space-y-1.5">
+                    <p class="font-extrabold text-rose-700 flex items-center gap-1.5"><span class="w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center">3</span> Tidak Capai Target</p>
+                    <p class="text-slate-700">Jika <b>Aktual HC &lt; Target</b>:</p>
+                    <p class="text-slate-700">Semua HC × <b>Rp 50.000</b></p>
+                    <p class="text-slate-700">Tidak dapat fee tier.</p>
+                    <p class="text-[10.5px] text-slate-500 pt-1 border-t border-rose-200/70">Contoh: target 60, dapat 45 HC → 45 × 50.000 = <b>Rp 2.250.000</b>.</p>
+                </div>
+                <div class="p-3.5 rounded-xl border border-violet-200 bg-violet-50/50 space-y-1.5">
+                    <p class="font-extrabold text-violet-800 flex items-center gap-1.5"><span class="w-5 h-5 rounded-full bg-violet-600 text-white text-[10px] flex items-center justify-center">4</span> Tier (HC di atas 60)</p>
+                    <p class="text-slate-700">Kelebihan HC di atas 60 dibayar sesuai tier dari <b>total HC</b>:</p>
+                    <table class="w-full text-[11px]">
+                        <tr><td class="font-bold text-violet-700 pr-1">Tier 1</td><td>61 – 90 HC</td><td class="text-right font-bold">50.000/HC</td></tr>
+                        <tr><td class="font-bold text-violet-700 pr-1">Tier 2</td><td>91 – 120 HC</td><td class="text-right font-bold">75.000/HC</td></tr>
+                        <tr><td class="font-bold text-violet-700 pr-1">Tier 3</td><td>≥ 121 HC</td><td class="text-right font-bold">75.000/HC</td></tr>
+                        <tr><td></td><td colspan="2" class="text-amber-700 font-bold">+ Reward barang Rp 3.000.000</td></tr>
+                    </table>
+                    <p class="text-[10.5px] text-slate-500 pt-1 border-t border-violet-200/70">Contoh: 100 HC → 4.000.000 + (40 × 75.000) = <b>Rp 7.000.000</b>.</p>
+                </div>
+            </div>
+            <p class="px-4 pb-3 text-[10.5px] text-slate-500"><i class="fa-solid fa-calendar-plus mr-1 text-slate-400"></i><b>Tanggal masuk</b> diambil dari kolom <b>Tanggal Masuk</b> di Database Akun (Kelola Akun Personel). Jika masih kosong, sementara dipakai tanggal Clock-In pertama. Ubah lewat form akun atau ikon <i class="fa-solid fa-pen text-[9px]"></i> di kolom Tanggal Masuk di bawah.</p>
+        </details>
+
+        <!-- ===== VIEW: HITUNGAN GAJI (TABEL PER SALES) ===== -->
+        <div id="gajiViewRekap" class="space-y-4">
+            <div id="gajiMissingJoinNotice" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                <span><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1"></i><b><span id="gajiMissingJoinCount">0</span> sales belum diisi Tanggal Masuk</b> di Database Akun. Target HC mereka sementara dihitung dari tanggal Clock-In pertama (label <span class="font-bold bg-amber-100 px-1 rounded">sementara</span>).</span>
+                <button type="button" onclick="fillMissingJoinDates()"
+                    class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition shadow-2xs shrink-0">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Isi Otomatis dari Clock-In Pertama
+                </button>
+            </div>
+            <div id="gajiSummaryCards" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <div class="w-2.5 h-2.5 rounded-full bg-emerald-500"></div>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Hitungan Gaji Per Sales — <span id="gajiPeriodLabel"></span></h3>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="copyGajiRekapWA()"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition shadow-2xs">
+                            <i class="fa-brands fa-whatsapp text-sm"></i><span>Salin Rekap WA</span>
+                        </button>
+                        <button onclick="resetTableFilters('gaji')" class="text-xs text-sky-700 hover:text-sky-800 font-semibold transition">
+                            <i class="fa-solid fa-filter-circle-xmark mr-1"></i>Reset Filter
+                        </button>
+                    </div>
+                </div>
+                <div class="table-sticky-container overflow-auto max-h-[calc(100vh-280px)] min-h-[360px] relative">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr>
+                                <th class="tiimi-th">Nama Sales & PIC</th>
+                                <th class="tiimi-th">Tanggal Masuk</th>
+                                <th class="tiimi-th text-center">Target HC</th>
+                                <th class="tiimi-th text-center">Aktual HC</th>
+                                <th class="tiimi-th text-center">Status Target</th>
+                                <th class="tiimi-th text-right">Gaji HC</th>
+                                <th class="tiimi-th text-right">Fee Tier</th>
+                                <th class="tiimi-th text-center">Reward</th>
+                                <th class="tiimi-th text-right">Total Gaji</th>
+                                <th class="tiimi-th text-center">Rincian</th>
+                            </tr>
+                            <tr>
+                                <th class="tiimi-filter-cell"><input type="text" id="flt_gaji_cari"
+                                        oninput="updateTableFilter('gaji', 'cari', this.value)"
+                                        placeholder="Cari nama / PIC..." class="tiimi-filter-input"></th>
+                                <th class="tiimi-filter-cell"></th>
+                                <th class="tiimi-filter-cell"></th>
+                                <th class="tiimi-filter-cell"></th>
+                                <th class="tiimi-filter-cell">
+                                    <select id="flt_gaji_statusLabel" onchange="updateTableFilter('gaji', 'statusLabel', this.value)" class="tiimi-filter-input">
+                                        <option value="">Semua</option>
+                                        <option value="Capai Target">Capai Target</option>
+                                        <option value="Tidak Capai">Tidak Capai</option>
+                                        <option value="Belum Bergabung">Belum Bergabung</option>
+                                    </select>
+                                </th>
+                                <th class="tiimi-filter-cell"></th>
+                                <th class="tiimi-filter-cell">
+                                    <select id="flt_gaji_tierLabel" onchange="updateTableFilter('gaji', 'tierLabel', this.value)" class="tiimi-filter-input">
+                                        <option value="">Semua</option>
+                                        <option value="Tier 1">Tier 1</option>
+                                        <option value="Tier 2">Tier 2</option>
+                                        <option value="Tier 3">Tier 3</option>
+                                        <option value="Tanpa Tier">Tanpa Tier</option>
+                                    </select>
+                                </th>
+                                <th class="tiimi-filter-cell"></th>
+                                <th class="tiimi-filter-cell"></th>
+                                <th class="tiimi-filter-cell"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody_gaji"></tbody>
+                        <tfoot id="tfoot_gaji"></tfoot>
+                    </table>
+                </div>
+                <div id="pager_gaji"
+                    class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== VIEW: KALENDER PER SALES ===== -->
+        <div id="gajiViewKalender" class="hidden grid grid-cols-1 xl:grid-cols-5 gap-4">
+            <div class="xl:col-span-3 bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-4 space-y-3">
+                <div id="gajiCalHeader"></div>
+                <div class="grid grid-cols-7 gap-1.5 text-center text-[10px] font-bold text-slate-400 uppercase">
+                    <span class="text-rose-500">Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+                </div>
+                <div id="gajiCalGrid" class="grid grid-cols-7 gap-1.5"></div>
+                <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 text-[10.5px] text-slate-500">
+                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-100 border border-emerald-300"></span>Hadir (ada HC)</span>
+                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-sky-50 border border-sky-200"></span>Hadir (0 HC / belum Clock-Out)</span>
+                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-violet-100 border border-violet-300"></span>Izin</span>
+                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-rose-50 border border-rose-200"></span>Tidak hadir</span>
+                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-100 border border-slate-200"></span>Belum bergabung / belum terjadi</span>
+                    <span class="flex items-center gap-1">🎯 Hari target tercapai</span>
+                </div>
+            </div>
+            <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-4" id="gajiBreakdown"></div>
+        </div>
+    </div>
+
     <!-- ================= TAB 5: KELOLA AKUN SALES (CRUD FULL WIDTH TABLE + MODAL POPUP) ================= -->
-    <div id="tabUsers" class="hidden bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+    <div id="tabUsers" class="hidden space-y-4">
+    <!-- Panel Akun Login PIC -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-violet-500/10 border border-violet-500/20 flex items-center justify-center text-violet-600">
+                    <i class="fa-solid fa-id-badge text-xs"></i>
+                </div>
+                <div>
+                    <h4 class="text-xs sm:text-sm font-bold text-slate-900">Akun Login PIC</h4>
+                    <p class="text-[10.5px] text-slate-400">PIC login dengan akun ini untuk memantau tim & menyetujui izin. Nama PIC harus sama dengan kolom PIC pada sales.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="copyPicCredentials()"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition shadow-2xs">
+                    <i class="fa-brands fa-whatsapp text-sm"></i><span>Salin ID & Password</span>
+                </button>
+                <button type="button" onclick="handleGeneratePicAccounts()"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold transition shadow-sm shadow-violet-500/20">
+                    <i class="fa-solid fa-wand-magic-sparkles text-xs"></i><span>Buat Akun PIC Otomatis</span>
+                </button>
+            </div>
+        </div>
+        <div id="containerPicAccounts" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5"></div>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
         <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2">
                 <div class="w-2.5 h-2.5 rounded-full bg-sky-500"></div>
@@ -680,6 +1020,7 @@
                         <th class="tiimi-th">Status Kontrak</th>
                         <th class="tiimi-th">Provinsi</th>
                         <th class="tiimi-th">Stasiun Penugasan</th>
+                        <th class="tiimi-th">Tanggal Masuk</th>
                         <th class="tiimi-th text-center">Detail Riwayat & Aksi</th>
                     </tr>
                     <tr>
@@ -700,6 +1041,7 @@
                                 <option value="Sales">Sales</option>
                                 <option value="Admin">Admin</option>
                                 <option value="Site Manager">Site Manager</option>
+                                <option value="PIC">PIC</option>
                             </select>
                         </th>
                         <th class="tiimi-filter-cell">
@@ -717,6 +1059,9 @@
                         <th class="tiimi-filter-cell"><input type="text" id="flt_users_stasiun"
                                 oninput="updateTableFilter('users', 'stasiun', this.value)"
                                 placeholder="Stasiun..." class="tiimi-filter-input"></th>
+                        <th class="tiimi-filter-cell"><input type="text" id="flt_users_tanggalMasuk"
+                                oninput="updateTableFilter('users', 'tanggalMasuk', this.value)"
+                                placeholder="YYYY-MM..." class="tiimi-filter-input"></th>
                         <th class="tiimi-filter-cell"></th>
                     </tr>
                 </thead>
@@ -726,6 +1071,7 @@
         <div id="pager_users"
             class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
         </div>
+    </div>
     </div>
 
     <!-- ================= TAB 6: PENGATURAN JAM KERJA DINAMIS ================= -->

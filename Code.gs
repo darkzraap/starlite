@@ -111,7 +111,7 @@ function upgradeUsersSheetHeaders_() {
   const sheet = ss.getSheetByName('USERS');
   if (!sheet) return;
   const lastCol = sheet.getLastColumn();
-  const requiredHeaders = ['ID_User', 'Username', 'Password', 'Role', 'Nama_Sales', 'Status', 'Provinsi', 'Stasiun', 'PIC'];
+  const requiredHeaders = ['ID_User', 'Username', 'Password', 'Role', 'Nama_Sales', 'Status', 'Provinsi', 'Stasiun', 'PIC', 'Tanggal_Masuk'];
   if (lastCol < requiredHeaders.length) {
     const missingHeaders = requiredHeaders.slice(lastCol);
     sheet.getRange(1, lastCol + 1, 1, missingHeaders.length).setValues([missingHeaders]);
@@ -159,6 +159,567 @@ function setupCheck_() {
     upgradeUsersSheetHeaders_();
     upgradeAbsensiSheetHeaders_();
     setupGpsTracksSheet_();
+  }
+  setupIzinSheet_();
+}
+
+// ================= SISTEM IZIN (SHEET BARU, TIDAK MENGUBAH SHEET LAMA) =================
+const IZIN_SHEET_NAME = 'IZIN';
+const IZIN_HEADERS = [
+  'ID_Izin', 'Diajukan_Pada', 'Username', 'Nama_Sales', 'PIC', 'Stasiun', 'Provinsi',
+  'Tanggal_Izin', 'Jumlah_Hari', 'Jenis_Izin', 'Keterangan', 'Status',
+  'Diproses_Oleh', 'Diproses_Pada', 'Catatan', 'Riwayat'
+];
+const IZIN_JENIS_LIST = ['Izin Pribadi', 'Sakit', 'Cuti', 'Keperluan Keluarga', 'Lainnya'];
+const IZIN_COL = {
+  ID: 1, CREATED: 2, USERNAME: 3, NAMA: 4, PIC: 5, STASIUN: 6, PROVINSI: 7,
+  DATES: 8, JUMLAH: 9, JENIS: 10, KET: 11, STATUS: 12,
+  BY: 13, AT: 14, CATATAN: 15, RIWAYAT: 16
+};
+
+/** Membuat sheet IZIN jika belum ada (hanya menambah sheet baru). */
+function setupIzinSheet_() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let sh = ss.getSheetByName(IZIN_SHEET_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(IZIN_SHEET_NAME);
+    sh.appendRow(IZIN_HEADERS);
+    sh.getRange(1, 1, 1, IZIN_HEADERS.length).setFontWeight('bold').setBackground('#1c2434').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function nowJakarta_() {
+  return Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+}
+
+function formatDateTimeCell_(val) {
+  if (!val) return '';
+  if (Object.prototype.toString.call(val) === '[object Date]') {
+    return Utilities.formatDate(val, 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+  }
+  return String(val).replace(/^'/, '').trim();
+}
+
+function normPic_(s) {
+  return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/** Memecah nilai PIC (mis. "Arya / David") menjadi daftar nama PIC tunggal. */
+function splitPicNames_(s) {
+  return String(s || '')
+    .split(/[\/,;&]+/)
+    .map(x => x.trim())
+    .filter(x => x && x !== '-');
+}
+
+function hasPicValue_(s) {
+  return splitPicNames_(s).length > 0;
+}
+
+/** True jika nilai PIC milik sales cocok dengan nama PIC tertentu. */
+function picMatches_(salesPicValue, picName) {
+  const target = normPic_(picName);
+  if (!target) return false;
+  if (normPic_(salesPicValue) === target) return true;
+  return splitPicNames_(salesPicValue).some(p => normPic_(p) === target);
+}
+
+/** Ambil data akun dari Sheet USERS berdasarkan username (+ID opsional). */
+function getUserRecord_(ss, username, userId) {
+  if (!username) return null;
+  const sheet = ss.getSheetByName('USERS');
+  if (!sheet) return null;
+  const data = sheet.getDataRange().getValues();
+  const un = String(username).trim().toLowerCase();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][1]).trim().toLowerCase() !== un) continue;
+    if (userId && String(data[i][0]).trim() !== String(userId).trim()) continue;
+    const role = String(data[i][3]).trim();
+    const nama = String(data[i][4]).trim();
+    const pic = String(data[i][8] || '').trim();
+    return {
+      rowNum: i + 1,
+      id: String(data[i][0]).trim(),
+      username: String(data[i][1]).trim(),
+      role: role,
+      roleLower: role.toLowerCase(),
+      nama: nama,
+      status: String(data[i][5]).trim(),
+      provinsi: String(data[i][6]).trim(),
+      stasiun: String(data[i][7]).trim(),
+      pic: pic,
+      tanggalMasuk: formatRowDate_(data[i][9]),
+      // Untuk akun ber-role PIC: nama PIC yang diwakili (kolom PIC, fallback ke Nama)
+      picName: (pic && pic !== '-') ? pic : nama
+    };
+  }
+  return null;
+}
+
+function izinRowToObj_(r) {
+  const rawDates = String(r[IZIN_COL.DATES - 1] || '').replace(/^'/, '');
+  const dates = rawDates.split(',')
+    .map(s => formatRowDate_(s.trim()))
+    .filter(Boolean)
+    .sort();
+  return {
+    id: String(r[IZIN_COL.ID - 1]).trim(),
+    createdAt: formatDateTimeCell_(r[IZIN_COL.CREATED - 1]),
+    username: String(r[IZIN_COL.USERNAME - 1] || '').trim(),
+    nama: String(r[IZIN_COL.NAMA - 1] || '').trim(),
+    pic: String(r[IZIN_COL.PIC - 1] || '').trim(),
+    stasiun: String(r[IZIN_COL.STASIUN - 1] || '').trim(),
+    provinsi: String(r[IZIN_COL.PROVINSI - 1] || '').trim(),
+    dates: dates,
+    datesStr: dates.join(', '),
+    jumlahHari: dates.length,
+    jenis: String(r[IZIN_COL.JENIS - 1] || 'Izin Pribadi').trim(),
+    keterangan: String(r[IZIN_COL.KET - 1] || '').trim(),
+    status: String(r[IZIN_COL.STATUS - 1] || 'Pending').trim() || 'Pending',
+    processedBy: String(r[IZIN_COL.BY - 1] || '').trim(),
+    processedAt: formatDateTimeCell_(r[IZIN_COL.AT - 1]),
+    catatan: String(r[IZIN_COL.CATATAN - 1] || '').trim(),
+    riwayat: String(r[IZIN_COL.RIWAYAT - 1] || '').trim()
+  };
+}
+
+function readIzinRows_(ss) {
+  const sh = ss.getSheetByName(IZIN_SHEET_NAME);
+  if (!sh) return [];
+  const data = sh.getDataRange().getValues();
+  const list = [];
+  for (let i = 1; i < data.length; i++) {
+    if (!data[i][0]) continue;
+    list.push(izinRowToObj_(data[i]));
+  }
+  return list;
+}
+
+function findIzinRow_(sh, izinId) {
+  const data = sh.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][0]).trim() === String(izinId).trim()) {
+      return { rowNum: i + 1, values: data[i], obj: izinRowToObj_(data[i]) };
+    }
+  }
+  return null;
+}
+
+function appendRiwayat_(oldVal, line) {
+  const prev = String(oldVal || '').trim();
+  const entry = `[${nowJakarta_()}] ${line}`;
+  return prev ? prev + '\n' + entry : entry;
+}
+
+/** Peta PIC terkini per sales (key: username|nama dan username). */
+function buildSalesPicMap_(ss) {
+  const data = ss.getSheetByName('USERS').getDataRange().getValues();
+  const map = {};
+  for (let i = 1; i < data.length; i++) {
+    const un = String(data[i][1]).trim().toLowerCase();
+    const nm = String(data[i][4]).trim().toLowerCase();
+    const p = String(data[i][8] || '').trim();
+    map[un + '|' + nm] = p;
+    if (map[un] === undefined) map[un] = p;
+  }
+  return map;
+}
+
+function izinVisibleToPic_(z, picName, salesPicMap) {
+  if (picMatches_(z.pic, picName)) return true;
+  const key = z.username.toLowerCase() + '|' + z.nama.toLowerCase();
+  const curPic = salesPicMap[key] !== undefined ? salesPicMap[key] : salesPicMap[z.username.toLowerCase()];
+  return picMatches_(curPic || '', picName);
+}
+
+// ================= HITUNG GAJI: TANGGAL MASUK (KOLOM USERS.Tanggal_Masuk) =================
+// Kolom ke-10 (J) di sheet USERS. Dipakai untuk menentukan target HC sales yang join di tengah bulan.
+const USERS_COL_TANGGAL_MASUK = 10;
+
+/** Admin: set / kosongkan Tanggal_Masuk satu akun. dateStr kosong = kosongkan. */
+function saveJoinDateOverride(targetUsername, targetNama, dateStr, username, userId) {
+  return saveUserJoinDates([{ username: targetUsername, nama: targetNama, tanggalMasuk: dateStr }], username, userId);
+}
+
+/** Admin: set Tanggal_Masuk untuk banyak akun sekaligus. items: [{username, nama, tanggalMasuk}] */
+function saveUserJoinDates(items, username, userId) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    setupCheck_();
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const me = getUserRecord_(ss, username, userId);
+    if (!me || me.roleLower !== 'admin') {
+      return { success: false, message: 'Akses Ditolak: Hanya Admin yang dapat mengubah tanggal masuk.' };
+    }
+    const sheet = ss.getSheetByName('USERS');
+    const data = sheet.getDataRange().getValues();
+    let updated = 0;
+    (items || []).forEach(it => {
+      const d = String(it.tanggalMasuk || '').trim();
+      if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      const un = String(it.username || '').trim().toLowerCase();
+      const nm = String(it.nama || '').trim().toLowerCase();
+      for (let i = 1; i < data.length; i++) {
+        if (String(data[i][1]).trim().toLowerCase() === un && String(data[i][4]).trim().toLowerCase() === nm) {
+          sheet.getRange(i + 1, USERS_COL_TANGGAL_MASUK).setValue(d ? "'" + d : '');
+          updated++;
+          break;
+        }
+      }
+    });
+    if (!updated) return { success: false, message: 'Akun tidak ditemukan.' };
+    return { success: true, updated: updated, message: updated === 1 ? 'Tanggal masuk berhasil disimpan ke Database Akun.' : `${updated} tanggal masuk berhasil disimpan ke Database Akun.` };
+  } catch (err) {
+    return { success: false, message: 'Kesalahan sistem: ' + err.toString() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Data izin milik sales yang sedang login. */
+function getSalesIzinData(username, userId) {
+  setupCheck_();
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const me = getUserRecord_(ss, username, userId);
+  if (!me) {
+    return { success: false, userNotFound: true, message: 'Akun Anda tidak ditemukan atau telah dihapus oleh Administrator.' };
+  }
+  const tzInfo = getTimezoneByProvinsi_(me.provinsi);
+  const todayStr = Utilities.formatDate(new Date(), tzInfo.tz, 'yyyy-MM-dd');
+  const un = me.username.toLowerCase();
+  const nm = me.nama.toLowerCase();
+
+  const requests = readIzinRows_(ss)
+    .filter(z => z.username.toLowerCase() === un && z.nama.toLowerCase() === nm)
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+
+  const todayIzin = requests.find(z => z.status === 'Approved' && z.dates.indexOf(todayStr) !== -1) || null;
+  const todayPending = requests.find(z => z.status === 'Pending' && z.dates.indexOf(todayStr) !== -1) || null;
+
+  return {
+    success: true,
+    today: todayStr,
+    pic: me.pic,
+    hasPic: hasPicValue_(me.pic),
+    jenisList: IZIN_JENIS_LIST,
+    requests: requests,
+    todayIzin: todayIzin,
+    todayPending: todayPending
+  };
+}
+
+/** Sales mengajukan izin untuk satu atau beberapa tanggal. */
+function submitIzinRequest(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    setupCheck_();
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const me = getUserRecord_(ss, payload && payload.username, payload && payload.userId);
+    if (!me) {
+      return { success: false, userNotFound: true, message: 'Akun Anda tidak ditemukan atau telah dihapus oleh Administrator.' };
+    }
+    if (me.roleLower !== 'sales') {
+      return { success: false, message: 'Pengajuan izin hanya untuk akun Sales.' };
+    }
+    if (!hasPicValue_(me.pic)) {
+      return { success: false, message: 'Anda belum memiliki PIC. Hubungi Admin untuk menetapkan PIC sebelum mengajukan izin.' };
+    }
+
+    const jenis = IZIN_JENIS_LIST.indexOf(String(payload.jenis || '').trim()) !== -1 ? String(payload.jenis).trim() : 'Izin Pribadi';
+    const keterangan = String(payload.keterangan || '').trim();
+    if (keterangan.length < 5) {
+      return { success: false, message: 'Keterangan izin wajib diisi (minimal 5 karakter).' };
+    }
+    if (keterangan.length > 500) {
+      return { success: false, message: 'Keterangan terlalu panjang (maksimal 500 karakter).' };
+    }
+
+    const rawDates = Array.isArray(payload.dates) ? payload.dates : [];
+    const dateSet = {};
+    rawDates.forEach(d => {
+      const s = String(d || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) dateSet[s] = true;
+    });
+    const dates = Object.keys(dateSet).sort();
+    if (dates.length === 0) {
+      return { success: false, message: 'Pilih minimal 1 tanggal izin.' };
+    }
+    if (dates.length > 31) {
+      return { success: false, message: 'Maksimal 31 hari dalam satu pengajuan izin.' };
+    }
+
+    // Batas rentang tanggal: 7 hari ke belakang s/d 90 hari ke depan (zona waktu lokal sales)
+    const tzInfo = getTimezoneByProvinsi_(me.provinsi);
+    const nowMs = new Date().getTime();
+    const minStr = Utilities.formatDate(new Date(nowMs - 7 * 86400000), tzInfo.tz, 'yyyy-MM-dd');
+    const maxStr = Utilities.formatDate(new Date(nowMs + 90 * 86400000), tzInfo.tz, 'yyyy-MM-dd');
+    const outOfRange = dates.filter(d => d < minStr || d > maxStr);
+    if (outOfRange.length) {
+      return { success: false, message: `Tanggal di luar rentang yang diizinkan (${minStr} s/d ${maxStr}): ${outOfRange.join(', ')}` };
+    }
+
+    const un = me.username.toLowerCase();
+    const nm = me.nama.toLowerCase();
+
+    // Cegah tanggal ganda dengan pengajuan lain yang masih Pending / sudah Disetujui
+    const existing = readIzinRows_(ss).filter(z =>
+      z.username.toLowerCase() === un && z.nama.toLowerCase() === nm &&
+      (z.status === 'Pending' || z.status === 'Approved'));
+    const clash = [];
+    existing.forEach(z => z.dates.forEach(d => { if (dateSet[d]) clash.push(d); }));
+    if (clash.length) {
+      return { success: false, message: `Tanggal berikut sudah ada di pengajuan izin lain (menunggu/disetujui): ${Array.from(new Set(clash)).sort().join(', ')}` };
+    }
+
+    // Cegah izin di tanggal yang sudah ada Clock-In
+    const absenData = ss.getSheetByName('ABSENSI').getDataRange().getValues();
+    const attended = [];
+    for (let i = 1; i < absenData.length; i++) {
+      if (String(absenData[i][2]).trim().toLowerCase() !== un) continue;
+      if (String(absenData[i][3]).trim().toLowerCase() !== nm) continue;
+      const d = formatRowDate_(absenData[i][1]);
+      if (dateSet[d]) attended.push(d);
+    }
+    if (attended.length) {
+      return { success: false, message: `Anda sudah melakukan Clock-In pada tanggal: ${Array.from(new Set(attended)).sort().join(', ')}. Hapus tanggal tersebut dari pengajuan.` };
+    }
+
+    const sh = setupIzinSheet_();
+    const newId = 'IZN-' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyMMddHHmmss') + '-' + Math.floor(Math.random() * 900 + 100);
+    sh.appendRow([
+      newId,
+      "'" + nowJakarta_(),
+      me.username,
+      me.nama,
+      me.pic,
+      me.stasiun,
+      me.provinsi,
+      "'" + dates.join(', '),
+      dates.length,
+      jenis,
+      keterangan,
+      'Pending',
+      '', '', '',
+      `[${nowJakarta_()}] Diajukan oleh ${me.nama} (${dates.length} hari) → menunggu persetujuan PIC ${me.pic}`
+    ]);
+
+    return {
+      success: true,
+      message: `Pengajuan izin ${dates.length} hari berhasil dikirim ke PIC ${me.pic}. Tunggu persetujuan ya.`
+    };
+  } catch (err) {
+    return { success: false, message: 'Kesalahan sistem: ' + err.toString() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Sales membatalkan pengajuan izinnya sendiri yang masih Pending. */
+function cancelIzinRequest(izinId, username, userId) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    setupCheck_();
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const me = getUserRecord_(ss, username, userId);
+    if (!me) return { success: false, userNotFound: true, message: 'Akun tidak ditemukan.' };
+    const sh = setupIzinSheet_();
+    const found = findIzinRow_(sh, izinId);
+    if (!found) return { success: false, message: 'Data izin tidak ditemukan.' };
+    const z = found.obj;
+    if (z.username.toLowerCase() !== me.username.toLowerCase() || z.nama.toLowerCase() !== me.nama.toLowerCase()) {
+      return { success: false, message: 'Anda tidak berhak membatalkan izin ini.' };
+    }
+    if (z.status !== 'Pending') {
+      return { success: false, message: 'Hanya pengajuan yang masih menunggu yang bisa dibatalkan.' };
+    }
+    sh.getRange(found.rowNum, IZIN_COL.STATUS).setValue('Cancelled');
+    sh.getRange(found.rowNum, IZIN_COL.RIWAYAT).setValue(appendRiwayat_(found.values[IZIN_COL.RIWAYAT - 1], `Dibatalkan oleh ${me.nama}`));
+    return { success: true, message: 'Pengajuan izin dibatalkan.' };
+  } catch (err) {
+    return { success: false, message: 'Kesalahan sistem: ' + err.toString() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** PIC menyetujui / menolak izin dari sales di bawahnya. */
+function processIzinByPic(izinId, decision, catatan, username, userId) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    setupCheck_();
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const me = getUserRecord_(ss, username, userId);
+    if (!me || me.roleLower !== 'pic') {
+      return { success: false, message: 'Akses Ditolak: Hanya akun PIC yang dapat memproses izin di menu ini.' };
+    }
+    const newStatus = decision === 'Approved' ? 'Approved' : decision === 'Rejected' ? 'Rejected' : '';
+    if (!newStatus) return { success: false, message: 'Keputusan tidak valid.' };
+
+    const sh = setupIzinSheet_();
+    const found = findIzinRow_(sh, izinId);
+    if (!found) return { success: false, message: 'Data izin tidak ditemukan.' };
+    const z = found.obj;
+    if (!izinVisibleToPic_(z, me.picName, buildSalesPicMap_(ss))) {
+      return { success: false, message: 'Izin ini bukan milik sales di bawah PIC Anda.' };
+    }
+    if (z.status !== 'Pending') {
+      return { success: false, message: 'Izin ini sudah diproses sebelumnya. Hubungi Admin jika perlu diubah.' };
+    }
+    const note = String(catatan || '').trim().slice(0, 300);
+    const label = newStatus === 'Approved' ? 'DISETUJUI' : 'DITOLAK';
+    sh.getRange(found.rowNum, IZIN_COL.STATUS, 1, 4).setValues([[
+      newStatus, `PIC ${me.nama}`, "'" + nowJakarta_(), note
+    ]]);
+    sh.getRange(found.rowNum, IZIN_COL.RIWAYAT).setValue(
+      appendRiwayat_(found.values[IZIN_COL.RIWAYAT - 1], `${label} oleh PIC ${me.nama}${note ? ' — Catatan: ' + note : ''}`)
+    );
+    return { success: true, message: `Izin ${z.nama} (${z.jumlahHari} hari) telah ${label.toLowerCase()}.` };
+  } catch (err) {
+    return { success: false, message: 'Kesalahan sistem: ' + err.toString() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Admin mengubah status izin (Approved / Rejected) atau reset ke Pending. */
+function adminSetIzinStatus(izinId, newStatus, catatan, username, userId) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    setupCheck_();
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const me = getUserRecord_(ss, username, userId);
+    if (!me || me.roleLower !== 'admin') {
+      return { success: false, message: 'Akses Ditolak: Hanya Admin yang dapat mengubah atau mereset status izin.' };
+    }
+    if (['Pending', 'Approved', 'Rejected'].indexOf(newStatus) === -1) {
+      return { success: false, message: 'Status tidak valid.' };
+    }
+    const sh = setupIzinSheet_();
+    const found = findIzinRow_(sh, izinId);
+    if (!found) return { success: false, message: 'Data izin tidak ditemukan.' };
+    const note = String(catatan || '').trim().slice(0, 300);
+    const oldRiwayat = found.values[IZIN_COL.RIWAYAT - 1];
+
+    if (newStatus === 'Pending') {
+      sh.getRange(found.rowNum, IZIN_COL.STATUS, 1, 4).setValues([['Pending', '', '', '']]);
+      sh.getRange(found.rowNum, IZIN_COL.RIWAYAT).setValue(
+        appendRiwayat_(oldRiwayat, `DIRESET ke Menunggu oleh Admin ${me.nama} (status sebelumnya: ${found.obj.status})${note ? ' — ' + note : ''}`)
+      );
+      return { success: true, message: 'Status izin direset ke Menunggu. PIC dapat memprosesnya kembali.' };
+    }
+
+    const label = newStatus === 'Approved' ? 'DISETUJUI' : 'DITOLAK';
+    sh.getRange(found.rowNum, IZIN_COL.STATUS, 1, 4).setValues([[
+      newStatus, `Admin ${me.nama}`, "'" + nowJakarta_(), note
+    ]]);
+    sh.getRange(found.rowNum, IZIN_COL.RIWAYAT).setValue(
+      appendRiwayat_(oldRiwayat, `Diubah menjadi ${label} oleh Admin ${me.nama} (sebelumnya: ${found.obj.status})${note ? ' — Catatan: ' + note : ''}`)
+    );
+    return { success: true, message: `Status izin diubah menjadi ${label.toLowerCase()}.` };
+  } catch (err) {
+    return { success: false, message: 'Kesalahan sistem: ' + err.toString() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Admin menghapus permanen satu data izin. */
+function adminDeleteIzin(izinId, username, userId) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    setupCheck_();
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const me = getUserRecord_(ss, username, userId);
+    if (!me || me.roleLower !== 'admin') {
+      return { success: false, message: 'Akses Ditolak: Hanya Admin yang dapat menghapus data izin.' };
+    }
+    const sh = setupIzinSheet_();
+    const found = findIzinRow_(sh, izinId);
+    if (!found) return { success: false, message: 'Data izin tidak ditemukan.' };
+    sh.deleteRow(found.rowNum);
+    return { success: true, message: `Data izin ${found.obj.nama} dihapus.` };
+  } catch (err) {
+    return { success: false, message: 'Kesalahan sistem: ' + err.toString() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Admin: buat otomatis akun login untuk setiap nama PIC yang ada di kolom PIC sales
+ * namun belum memiliki akun ber-role "PIC". Akun disimpan sebagai baris baru di USERS
+ * (kolom tetap sama: ID_User, Username, Password, Role, Nama_Sales, Status, Provinsi, Stasiun, PIC).
+ */
+function generatePicAccounts(username, userId) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    setupCheck_();
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const me = getUserRecord_(ss, username, userId);
+    if (!me || me.roleLower !== 'admin') {
+      return { success: false, message: 'Akses Ditolak: Hanya Admin yang dapat membuat akun PIC.' };
+    }
+    const sheet = ss.getSheetByName('USERS');
+    const data = sheet.getDataRange().getValues();
+
+    const usedUsernames = {};
+    const existingPicNames = {};
+    const picInfo = {}; // normName -> { name, provinsi, stasiun }
+
+    for (let i = 1; i < data.length; i++) {
+      const un = String(data[i][1]).trim().toLowerCase();
+      if (un) usedUsernames[un] = true;
+      const role = String(data[i][3]).trim().toLowerCase();
+      const nama = String(data[i][4]).trim();
+      const pic = String(data[i][8] || '').trim();
+      if (role === 'pic') {
+        existingPicNames[normPic_((pic && pic !== '-') ? pic : nama)] = true;
+      } else if (role === 'sales') {
+        splitPicNames_(pic).forEach(p => {
+          const k = normPic_(p);
+          if (!picInfo[k]) picInfo[k] = { name: p, provinsi: String(data[i][6]).trim(), stasiun: String(data[i][7]).trim() };
+        });
+      }
+    }
+
+    const created = [];
+    const stamp = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyMMddHHmmss');
+    let seq = 0;
+    Object.keys(picInfo).sort().forEach(k => {
+      if (existingPicNames[k]) return;
+      const info = picInfo[k];
+      let base = 'pic.' + (info.name.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'leader');
+      let uname = base;
+      let n = 2;
+      while (usedUsernames[uname]) { uname = base + n; n++; }
+      usedUsernames[uname] = true;
+      const pwd = String(Math.floor(100000 + Math.random() * 900000));
+      seq++;
+      const newId = 'USR-' + stamp + String(seq).padStart(2, '0');
+      sheet.appendRow([newId, uname, pwd, 'PIC', info.name, 'Inhouse', info.provinsi || '-', info.stasiun || '-', info.name]);
+      created.push({ id: newId, nama: info.name, username: uname, password: pwd });
+    });
+
+    return {
+      success: true,
+      created: created,
+      message: created.length
+        ? `${created.length} akun PIC baru berhasil dibuat.`
+        : 'Semua PIC sudah memiliki akun. Tidak ada akun baru yang dibuat.'
+    };
+  } catch (err) {
+    return { success: false, message: 'Kesalahan sistem: ' + err.toString() };
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -660,12 +1221,23 @@ function trashSalesFolderInDrive_(salesName) {
 }
 
 // ================= ADMIN CRUD & DASHBOARD LOGIC =================
-function getAdminDashboardData(filterDate) {
+function getAdminDashboardData(filterDate, viewerUsername, viewerId) {
   setupCheck_();
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   const userSheet = ss.getSheetByName('USERS');
   const absenSheet = ss.getSheetByName('ABSENSI');
   const settings = getWorkTimeSettings();
+
+  // Jika yang membuka adalah akun PIC, seluruh data dibatasi hanya untuk sales di bawah PIC tersebut
+  let viewerRole = '';
+  let scopePicName = '';
+  if (viewerUsername) {
+    const viewer = getUserRecord_(ss, viewerUsername, viewerId);
+    if (viewer) {
+      viewerRole = viewer.role;
+      if (viewer.roleLower === 'pic') scopePicName = viewer.picName;
+    }
+  }
   
   const todayStr = filterDate || Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
   
@@ -709,8 +1281,10 @@ function getAdminDashboardData(filterDate) {
       status: String(usersData[i][5]).trim(),
       provinsi: String(usersData[i][6]).trim(),
       stasiun: String(usersData[i][7]).trim(),
-      pic: pic
+      pic: pic,
+      tanggalMasuk: formatRowDate_(usersData[i][9])
     };
+    if (scopePicName && !(role.toLowerCase() === 'sales' && picMatches_(pic, scopePicName))) continue;
     usersList.push(u);
     validUsernamesSet[uname.toLowerCase()] = true;
     const uKey = uname.toLowerCase() + '|' + u.nama.toLowerCase();
@@ -788,6 +1362,18 @@ function getAdminDashboardData(filterDate) {
   const belumAbsenList = salesOnlyList.filter(s => !attendedSalesSet.has(s.username.toLowerCase() + '|' + s.nama.toLowerCase()));
   const stationsList = getStationsData_();
 
+  // Data izin (dibatasi per PIC jika viewer adalah PIC)
+  const salesPicMap = buildSalesPicMap_(ss);
+  let izinList = readIzinRows_(ss);
+  if (scopePicName) {
+    izinList = izinList.filter(z => izinVisibleToPic_(z, scopePicName, salesPicMap));
+  }
+  izinList.forEach(z => {
+    const k = z.username.toLowerCase() + '|' + z.nama.toLowerCase();
+    const cur = salesPicMap[k] !== undefined ? salesPicMap[k] : salesPicMap[z.username.toLowerCase()];
+    z.currentPic = (cur !== undefined && cur !== '') ? cur : z.pic;
+  });
+
   return {
     selectedDate: todayStr,
     settings: settings,
@@ -796,7 +1382,9 @@ function getAdminDashboardData(filterDate) {
     todayLogs: todayLogs,
     allLogs: allLogs,
     belumAbsen: belumAbsenList,
-    stations: stationsList
+    stations: stationsList,
+    izin: izinList,
+    viewer: { role: viewerRole, picName: scopePicName }
   };
 }
 
@@ -1033,11 +1621,16 @@ function getGpsTrackingData(idAbsen, username, tanggal) {
   };
 }
 
-function getAllSalesTrackingData(dateStr) {
+function getAllSalesTrackingData(dateStr, viewerUsername, viewerId) {
   setupCheck_();
   setupGpsTracksSheet_();
 
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let scopePicName = '';
+  if (viewerUsername) {
+    const viewer = getUserRecord_(ss, viewerUsername, viewerId);
+    if (viewer && viewer.roleLower === 'pic') scopePicName = viewer.picName;
+  }
   const trackSheet = ss.getSheetByName('GPS_TRACKS');
   const absenSheet = ss.getSheetByName('ABSENSI');
   const userSheet = ss.getSheetByName('USERS');
@@ -1193,7 +1786,7 @@ function getAllSalesTrackingData(dateStr) {
   return {
     success: true,
     date: todayStr,
-    tracks: salesTracks
+    tracks: scopePicName ? salesTracks.filter(t => picMatches_(t.pic, scopePicName)) : salesTracks
   };
 }
 
@@ -1298,6 +1891,7 @@ function saveUserAdmin(userObj, callerRole) {
   if (role !== 'admin') {
     return { success: false, message: 'Akses Ditolak: Hanya Admin yang diizinkan menambah atau mengubah akun.' };
   }
+  setupCheck_();
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   const sheet = ss.getSheetByName('USERS');
   const absenSheet = ss.getSheetByName('ABSENSI');
@@ -1318,9 +1912,16 @@ function saveUserAdmin(userObj, callerRole) {
           userObj.stasiun,
           userObj.pic || ''
         ]]);
+        // Kolom Tanggal_Masuk (J): hanya ditulis jika dikirim dari form (undefined = biarkan nilai lama)
+        if (userObj.tanggalMasuk !== undefined) {
+          const tm = String(userObj.tanggalMasuk || '').trim();
+          sheet.getRange(i + 1, USERS_COL_TANGGAL_MASUK).setValue(/^\d{4}-\d{2}-\d{2}$/.test(tm) ? "'" + tm : '');
+        }
 
         // Jika Nama Sales diubah, ubah juga nama foldernya di Google Drive agar tetap rapi
-        if (oldNama !== userObj.nama) {
+        // Akun PIC tidak punya folder foto; jangan ganti nama folder Drive (bisa bentrok dengan nama sales)
+        const isPicAccount = String(data[i][3]).trim().toLowerCase() === 'pic' || String(userObj.role || '').trim().toLowerCase() === 'pic';
+        if (oldNama !== userObj.nama && !isPicAccount) {
           try {
             const mainFolder = DriveApp.getFolderById(MAIN_FOLDER_ID);
             const folders = mainFolder.getFoldersByName(oldNama);
@@ -1361,7 +1962,8 @@ function saveUserAdmin(userObj, callerRole) {
       userObj.status,
       userObj.provinsi,
       userObj.stasiun,
-      userObj.pic || ''
+      userObj.pic || '',
+      /^\d{4}-\d{2}-\d{2}$/.test(String(userObj.tanggalMasuk || '').trim()) ? "'" + String(userObj.tanggalMasuk).trim() : ''
     ]);
     return { success: true, message: 'Akun baru berhasil ditambahkan.' };
   }
@@ -1386,11 +1988,13 @@ function deleteUserAdmin(userId, callerRole) {
 
   let targetUsername = null;
   let targetSalesName = null;
+  let targetRole = '';
 
   for (let i = 1; i < userData.length; i++) {
     if (String(userData[i][0]) === String(userId)) {
       targetUsername = String(userData[i][1]).trim().toLowerCase();
       targetSalesName = String(userData[i][4]).trim();
+      targetRole = String(userData[i][3]).trim().toLowerCase();
       userSheet.deleteRow(i + 1);
       break;
     }
@@ -1398,6 +2002,12 @@ function deleteUserAdmin(userId, callerRole) {
 
   if (!targetUsername) {
     return { success: false, message: 'Akun tidak ditemukan.' };
+  }
+
+  // Akun PIC tidak memiliki absensi/foto. Jangan sentuh folder Drive
+  // (nama PIC bisa sama dengan nama folder milik sales).
+  if (targetRole === 'pic') {
+    return { success: true, message: `Akun PIC "${targetSalesName}" berhasil dihapus. Riwayat izin yang sudah diproses tetap tersimpan.` };
   }
 
   // Hapus semua baris milik username di Sheet ABSENSI + hapus file fotonya satu per satu

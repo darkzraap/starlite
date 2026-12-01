@@ -184,7 +184,29 @@
         const roleLower = String(currentUser.role || '').toLowerCase();
         const isAdmin = roleLower === 'admin';
         const isSiteManager = roleLower === 'site manager';
-        const isAdminOrManager = isAdmin || isSiteManager;
+        const isPic = roleLower === 'pic';
+        const isAdminOrManager = isAdmin || isSiteManager || isPic;
+
+        // Menu Izin: Admin (monitoring penuh), PIC (persetujuan), Site Manager (pantau)
+        const sideIzinSection = document.getElementById('sideSectionIzin');
+        if (sideIzinSection) sideIzinSection.classList.toggle('hidden', !isAdminOrManager);
+        const sideIzinLabel = document.getElementById('sideIzinLabel');
+        if (sideIzinLabel) sideIzinLabel.textContent = isPic ? 'Persetujuan Izin' : 'Monitoring Izin Sales';
+        const mobileIzinBtn = document.getElementById('mobileTabBtn_tabIzin');
+        if (mobileIzinBtn) mobileIzinBtn.textContent = isPic ? 'Persetujuan Izin' : 'Izin Sales';
+        const sideIzinTitle = document.getElementById('sideIzinSectionTitle');
+        if (sideIzinTitle) sideIzinTitle.textContent = isPic ? 'Tim Saya' : 'Izin & Persetujuan';
+        if (isPic) {
+            const sub = `PIC • ${currentUser.picName || currentUser.pic || currentUser.nama}`;
+            document.getElementById('navUserSub').textContent = sub;
+            if (sideSub) sideSub.textContent = sub;
+        }
+
+        // Menu Hitung Gaji: hanya Admin
+        const sideGaji = document.getElementById('sideSectionGaji');
+        if (sideGaji) sideGaji.classList.toggle('hidden', !isAdmin);
+        const mobileGaji = document.getElementById('mobileTabBtn_tabGaji');
+        if (mobileGaji) mobileGaji.classList.toggle('hidden', !isAdmin);
 
         if (isAdminOrManager) {
             document.getElementById('adminLeftSidebar').classList.remove('hidden');
@@ -217,7 +239,7 @@
             const btnShiftSettings = document.getElementById('btnHeaderShiftSettings');
 
             if (!isAdmin) {
-                // Site Manager: Batasi akses menu pengaturan & database master
+                // Site Manager & PIC: Batasi akses menu pengaturan & database master
                 if (sideMgmt) sideMgmt.classList.add('hidden');
 
                 if (navUsers) navUsers.classList.add('hidden');
