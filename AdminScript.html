@@ -52,7 +52,7 @@
 
     function switchAdminTab(tabId) {
         const roleLower = String(currentUser && currentUser.role || '').toLowerCase();
-        if (['tabUsers', 'tabStations', 'tabSettings', 'tabGaji', 'tabManual'].includes(tabId) && roleLower !== 'admin') {
+        if (['tabUsers', 'tabStations', 'tabSettings', 'tabGaji', 'tabManual', 'tabPicStats'].includes(tabId) && roleLower !== 'admin') {
             Swal.fire({
                 icon: 'warning',
                 title: 'Akses Dibatasi',
@@ -198,6 +198,14 @@
 
         google.script.run.withSuccessHandler(res => {
             hideLoading();
+            if (res && res.userNotFound) {
+                handleForceLogout(res.message);
+                return;
+            }
+            if (!res || res.success === false) {
+                Swal.fire({ icon: 'error', title: 'Gagal Muat Data Admin', text: (res && res.message) || 'Tidak ada data.', confirmButtonColor: '#0f766e' });
+                return;
+            }
             if (res.settings) {
                 workSettings = res.settings;
                 applyWorkSettingsToUI();
@@ -338,7 +346,7 @@
         }).withFailureHandler(err => {
             hideLoading();
             Swal.fire({ icon: 'error', title: 'Gagal Muat Data Admin', text: err.toString(), confirmButtonColor: '#0f766e' });
-        }).getAdminDashboardData(selectedDate, currentUser ? currentUser.username : '', currentUser ? currentUser.id : '');
+        }).getAdminDashboardData(selectedDate, authToken_());
     }
 
     // ================= HELPER IZIN =================
@@ -367,6 +375,11 @@
         const container = document.getElementById('containerPicStats');
         const countBadge = document.getElementById('badgePicCount');
         if (!container) return;
+        // Hanya Admin: kosongkan juga sisa render jika sebelumnya Admin login di perangkat yang sama
+        if (String(currentUser && currentUser.role || '').toLowerCase() !== 'admin') {
+            container.innerHTML = '';
+            return;
+        }
 
         const normalizePic = p => {
             const s = String(p || '').trim();
@@ -1066,7 +1079,7 @@
         }).withFailureHandler(err => {
             hideLoading();
             Swal.fire({ icon: 'error', title: 'Kesalahan Sistem', text: err.toString(), confirmButtonColor: '#0284c7' });
-        }).saveWorkTimeSettings(maxIn, minOut, currentUser ? currentUser.role : '');
+        }).saveWorkTimeSettings(maxIn, minOut, authToken_());
     }
 
     // ================= ADMIN USER CRUD & CASCADE DELETE =================
@@ -1104,7 +1117,7 @@
         }).withFailureHandler(err => {
             hideLoading();
             Swal.fire({ icon: 'error', title: 'Kesalahan Sistem', text: err.toString(), confirmButtonColor: '#0f766e' });
-        }).saveUserAdmin(userObj, currentUser ? currentUser.role : '');
+        }).saveUserAdmin(userObj, authToken_());
     }
 
     function openUserModal(u) {
@@ -1136,7 +1149,7 @@
         if (document.getElementById('usrPic')) document.getElementById('usrPic').value = u.pic || '';
         if (document.getElementById('usrTanggalMasuk')) document.getElementById('usrTanggalMasuk').value = u.tanggalMasuk || '';
         document.getElementById('usrUsername').value = u.username;
-        document.getElementById('usrPassword').value = u.password;
+        setUserPasswordMode_(true);
         document.getElementById('usrRole').value = u.role;
         document.getElementById('usrStatus').value = u.status;
         document.getElementById('usrProvinsi').value = u.provinsi;
@@ -1148,10 +1161,19 @@
         }
     }
 
+    /** Saat edit: password lama tidak ditampilkan; kosong = tidak diubah. */
+    function setUserPasswordMode_(isEdit) {
+        const el = document.getElementById('usrPassword');
+        el.value = '';
+        el.required = !isEdit;
+        el.placeholder = isEdit ? 'Kosongkan jika tidak diubah' : 'Min. 4 karakter';
+    }
+
     function resetUserForm() {
         document.getElementById('formUserTitle').textContent = 'Tambah Personel Sales / Pengguna Baru';
         const form = document.getElementById('userForm');
         if (form) form.reset();
+        setUserPasswordMode_(false);
         document.getElementById('usrId').value = '';
         if (document.getElementById('usrPic')) document.getElementById('usrPic').value = '';
         if (document.getElementById('usrTanggalMasuk')) document.getElementById('usrTanggalMasuk').value = '';
@@ -1182,7 +1204,7 @@
                 }).withFailureHandler(err => {
                     hideLoading();
                     Swal.fire({ icon: 'error', title: 'Gagal Hapus', text: err.toString(), confirmButtonColor: '#0f766e' });
-                }).deleteUserAdmin(id, currentUser ? currentUser.role : '');
+                }).deleteUserAdmin(id, authToken_());
             }
         });
     }
@@ -1243,7 +1265,7 @@
         }).withFailureHandler(err => {
             hideLoading();
             Swal.fire({ icon: 'error', title: 'Kesalahan Sistem', text: err.toString(), confirmButtonColor: '#0f766e' });
-        }).saveStationAdmin(stationObj, currentUser ? currentUser.role : '');
+        }).saveStationAdmin(stationObj, authToken_());
     }
 
     function editStation(st) {
@@ -1300,7 +1322,7 @@
                 }).withFailureHandler(err => {
                     hideLoading();
                     Swal.fire({ icon: 'error', title: 'Gagal Hapus', text: err.toString(), confirmButtonColor: '#0f766e' });
-                }).deleteStationAdmin(id, currentUser ? currentUser.role : '');
+                }).deleteStationAdmin(id, authToken_());
             }
         });
     }
@@ -1335,7 +1357,7 @@
         }).withFailureHandler(err => {
             hideLoading();
             Swal.fire({ icon: 'error', title: 'Gagal Memuat Peta', text: err.toString(), confirmButtonColor: '#0284c7' });
-        }).getGpsTrackingData(idAbsen, username, tanggal);
+        }).getGpsTrackingData(idAbsen, username, tanggal, authToken_());
     }
 
     function renderRouteMapOnLeaflet(res) {
@@ -1615,7 +1637,7 @@
         }).withFailureHandler(err => {
             hideLoading();
             Swal.fire({ icon: 'error', title: 'Kesalahan Sistem', text: err.toString(), confirmButtonColor: '#0284c7' });
-        }).getAllSalesTrackingData(selectedDate, currentUser ? currentUser.username : '', currentUser ? currentUser.id : '');
+        }).getAllSalesTrackingData(selectedDate, authToken_());
     }
 
     function populateAllSalesMapFilterDropdown() {
@@ -2114,7 +2136,7 @@
         }).then(r => {
             if (!r.isConfirmed) return;
             runIzinServerAction_(isApprove ? 'Menyetujui izin...' : 'Menolak izin...', 'processIzinByPic',
-                [id, decision, r.value || '', currentUser.username, currentUser.id]);
+                [id, decision, r.value || '', authToken_()]);
         });
     }
 
@@ -2138,7 +2160,7 @@
         }).then(r => {
             if (!r.isConfirmed) return;
             runIzinServerAction_('Memperbarui status izin...', 'adminSetIzinStatus',
-                [id, newStatus, r.value || '', currentUser.username, currentUser.id]);
+                [id, newStatus, r.value || '', authToken_()]);
         });
     }
 
@@ -2155,7 +2177,7 @@
             cancelButtonText: 'Batal'
         }).then(r => {
             if (!r.isConfirmed) return;
-            runIzinServerAction_('Menghapus data izin...', 'adminDeleteIzin', [id, currentUser.username, currentUser.id]);
+            runIzinServerAction_('Menghapus data izin...', 'adminDeleteIzin', [id, authToken_()]);
         });
     }
 
@@ -2205,7 +2227,6 @@
                 ${a ? `
                 <div class="font-mono-code text-[11px] bg-white border border-slate-200 rounded-lg px-2 py-1.5 flex items-center justify-between gap-1">
                     <span class="truncate"><span class="text-slate-400">ID:</span> <b class="text-violet-700">${escHtml(a.username)}</b></span>
-                    <span class="truncate"><span class="text-slate-400">PW:</span> <b class="text-slate-800">${escHtml(a.password)}</b></span>
                 </div>
                 <button onclick='editUser(${JSON.stringify(a).replace(/'/g, "&#39;")})' class="text-[10.5px] font-semibold text-sky-700 hover:underline"><i class="fa-solid fa-pen text-[9px] mr-0.5"></i>Ubah ID / Password</button>`
                 : `<p class="text-[10.5px] text-rose-600 font-semibold"><i class="fa-solid fa-circle-exclamation mr-0.5"></i>Belum punya akun login</p>`}
@@ -2247,7 +2268,7 @@
             }).withFailureHandler(err => {
                 hideLoading();
                 Swal.fire({ icon: 'error', title: 'Kesalahan Sistem', text: err.toString(), confirmButtonColor: '#7c3aed' });
-            }).generatePicAccounts(currentUser.username, currentUser.id);
+            }).generatePicAccounts(authToken_());
         });
     }
 
@@ -2257,19 +2278,45 @@
             Swal.fire({ icon: 'info', title: 'Belum Ada Akun PIC', text: 'Buat akun PIC terlebih dahulu.', confirmButtonColor: '#7c3aed' });
             return;
         }
-        let text = `🔐 *AKUN LOGIN PIC — STARLITE PRESENSI*\n━━━━━━━━━━━━━━━━━━━━\n\n`;
-        items.forEach((it, i) => {
-            text += `${i + 1}. *Pic ${it.name}* (${it.salesCount} sales)\n   ID       : ${it.account.username}\n   Password : ${it.account.password}\n\n`;
-        });
-        text += `Menu PIC: pantau kehadiran tim & setujui/tolak izin sales.`;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(() => {
-                Swal.fire({ icon: 'success', title: 'Berhasil Disalin!', text: 'Daftar ID & Password PIC siap di-paste ke WhatsApp.', timer: 2000, showConfirmButton: false });
-            }).catch(() => copyToClipboardFallback_(text, 'Akun PIC'));
-        } else {
-            copyToClipboardFallback_(text, 'Akun PIC');
-        }
+        showLoading('Mengambil akun PIC...');
+        google.script.run.withSuccessHandler(res => {
+            hideLoading();
+            if (!res || !res.success) {
+                Swal.fire({ icon: 'error', title: 'Gagal', text: (res && res.message) || 'Terjadi kesalahan.', confirmButtonColor: '#7c3aed' });
+                return;
+            }
+            const pwById = {};
+            (res.accounts || []).forEach(a => { pwById[a.id] = a.password; });
+            let text = `🔐 *AKUN LOGIN PIC — STARLITE PRESENSI*\n━━━━━━━━━━━━━━━━━━━━\n\n`;
+            items.forEach((it, i) => {
+                text += `${i + 1}. *Pic ${it.name}* (${it.salesCount} sales)\n   ID       : ${it.account.username}\n   Password : ${pwById[it.account.id] || '-'}\n\n`;
+            });
+            text += `Menu PIC: pantau kehadiran tim & setujui/tolak izin sales.`;
+            // Penyalinan butuh klik langsung dari pengguna, jadi dikonfirmasi dulu
+            Swal.fire({
+                icon: 'question',
+                title: `Salin ${items.length} Akun PIC?`,
+                text: 'Berisi password. Bagikan hanya ke PIC yang bersangkutan.',
+                showCancelButton: true,
+                confirmButtonText: 'Salin',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#7c3aed'
+            }).then(r => {
+                if (!r.isConfirmed) return;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(() => {
+                        Swal.fire({ icon: 'success', title: 'Berhasil Disalin!', text: 'Daftar ID & Password PIC siap di-paste ke WhatsApp.', timer: 2000, showConfirmButton: false });
+                    }).catch(() => copyToClipboardFallback_(text, 'Akun PIC'));
+                } else {
+                    copyToClipboardFallback_(text, 'Akun PIC');
+                }
+            });
+        }).withFailureHandler(err => {
+            hideLoading();
+            Swal.fire({ icon: 'error', title: 'Kesalahan Sistem', text: err.toString(), confirmButtonColor: '#7c3aed' });
+        }).getPicCredentials(authToken_());
     }
+
     // ================= ABSEN MANUAL SALES (ADMIN) =================
     function getLogsOnDate_(dateStr) {
         return (tableState.allLogs.data || []).filter(l => l.tanggal === dateStr);
@@ -2433,7 +2480,7 @@
             }).withFailureHandler(err => {
                 hideLoading();
                 Swal.fire({ icon: 'error', title: 'Kesalahan Sistem', text: err.toString(), confirmButtonColor: '#0284c7' });
-            }).adminManualAttendance(payload, currentUser.username, currentUser.id);
+            }).adminManualAttendance(payload, authToken_());
         });
     }
 

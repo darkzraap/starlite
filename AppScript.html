@@ -1,5 +1,11 @@
 <script>
     const SESSION_STORAGE_KEY = 'STARLITE_AUTH_SESSION_V3';
+
+    /** Token sesi dari server; wajib dikirim di setiap permintaan data. */
+    function authToken_() {
+        return (currentUser && currentUser.token) || '';
+    }
+
     const PAGE_SIZE = 30; // 30 data per halaman
 
     let currentUser = null;
@@ -413,7 +419,6 @@
                       <td class="tiimi-td whitespace-nowrap"><span class="ui-tag bg-slate-100 text-slate-700">${u.pic || '-'}</span></td>
                       <td class="tiimi-td font-mono-code text-[11px]">
                         <span class="text-teal-700 font-semibold">${u.username}</span>
-                        <span class="text-slate-400 ml-1">(${u.password})</span>
                       </td>
                       <td class="tiimi-td">
                         <span class="ui-tag border ${ u.role === 'Admin' ? 'bg-rose-50 text-rose-700 border-rose-200' : u.role === 'Site Manager' ? 'bg-blue-50 text-blue-700 border-blue-200' : String(u.role).toLowerCase() === 'pic' ? 'bg-violet-50 text-violet-700 border-violet-200' : 'bg-teal-50 text-teal-700 border-teal-200' }">${u.role}</span>

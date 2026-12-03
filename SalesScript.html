@@ -142,7 +142,7 @@
         }).withFailureHandler(err => {
             hideLoading();
             Swal.fire({ icon: 'error', title: 'Gagal Memuat Data', text: err.toString(), confirmButtonColor: '#0f766e' });
-        }).getSalesTodayStatus(currentUser.username, currentUser.nama);
+        }).getSalesTodayStatus(authToken_());
     }
 
     // ================= IZIN SALES (PENGAJUAN KE PIC) =================
@@ -186,7 +186,7 @@
         }).withFailureHandler(err => {
             const listEl = document.getElementById('salesIzinList');
             if (listEl) listEl.innerHTML = `<div class="text-[11px] text-rose-500 text-center py-2">Gagal memuat data izin: ${escHtml(err.message || err)}</div>`;
-        }).getSalesIzinData(currentUser.username, currentUser.id);
+        }).getSalesIzinData(authToken_());
     }
 
     function renderSalesIzinCard() {
@@ -399,8 +399,7 @@
             hideLoading();
             Swal.fire({ icon: 'error', title: 'Kesalahan Sistem', text: err.toString(), confirmButtonColor: '#7c3aed' });
         }).submitIzinRequest({
-            username: currentUser.username,
-            userId: currentUser.id,
+            token: authToken_(),
             dates: dates,
             jenis: izinSelectedJenis,
             keterangan: keterangan
@@ -430,7 +429,7 @@
             }).withFailureHandler(err => {
                 hideLoading();
                 Swal.fire({ icon: 'error', title: 'Kesalahan Sistem', text: err.toString(), confirmButtonColor: '#7c3aed' });
-            }).cancelIzinRequest(id, currentUser.username, currentUser.id);
+            }).cancelIzinRequest(id, authToken_());
         });
     }
 
@@ -729,6 +728,7 @@
         }
 
         payload.imageBase64 = finalImageBase64;
+        payload.token = authToken_();
 
         closeAttendanceModal();
         showLoading('Menyimpan laporan ke sistem & upload foto...');
@@ -1061,6 +1061,7 @@
         const statusKoneksi = forcedStatus || (isTrackingDisconnected ? 'DISCONNECTED' : 'CONNECTED');
 
         const payload = {
+            token: authToken_(),
             idAbsen: trackingIdAbsen,
             tanggal: document.getElementById('salesTodayDateLabel').textContent || new Date().toISOString().slice(0, 10),
             username: currentUser.username,
@@ -1071,6 +1072,11 @@
 
         google.script.run.withSuccessHandler(res => {
             isSyncingGps = false;
+            if (res && res.userNotFound) {
+                // Sesi habis: simpan titik yang belum terkirim, minta login ulang
+                pendingSyncQueue = pointsToSync.concat(pendingSyncQueue);
+                if (currentUser) handleForceLogout(res.message);
+            }
         }).withFailureHandler(err => {
             isSyncingGps = false;
             pendingSyncQueue = pointsToSync.concat(pendingSyncQueue);

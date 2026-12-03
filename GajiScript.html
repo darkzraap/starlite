@@ -535,7 +535,7 @@
         }).withFailureHandler(err => {
             hideLoading();
             Swal.fire({ icon: 'error', title: 'Kesalahan Sistem', text: err.toString(), confirmButtonColor: '#059669' });
-        }).saveUserJoinDates(items, currentUser.username, currentUser.id);
+        }).saveUserJoinDates(items, authToken_());
     }
 
     // ================= SALIN KE WHATSAPP =================

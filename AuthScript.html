@@ -1,6 +1,12 @@
 <script>
     // ================= AUTHENTICATION & SESSION VERIFICATION =================
 
+    /** Perbarui sesi di tempat asalnya (localStorage jika "ingat saya", selain itu sessionStorage). */
+    function persistSession_() {
+        const store = localStorage.getItem(SESSION_STORAGE_KEY) ? localStorage : sessionStorage;
+        store.setItem(SESSION_STORAGE_KEY, JSON.stringify(currentUser));
+    }
+
     window.onload = () => {
         const now = new Date();
         const offsetMs = now.getTimezoneOffset() * 60000;
@@ -58,7 +64,7 @@
                                 // Akun valid: perbarui data terbaru jika ada perubahan role/nama dari Admin
                                 currentUser = res.user;
                                 if (res.settings) workSettings = res.settings;
-                                localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(currentUser));
+                                persistSession_();
                                 enterAuthenticatedView();
                             } else {
                                 // Akun sudah dihapus oleh Admin
@@ -72,7 +78,7 @@
                             currentUser = parsed;
                             enterAuthenticatedView();
                         })
-                        .verifyUserSession(parsed.username, parsed.id);
+                        .verifyUserSession(parsed.token || '');
                 } else {
                     localStorage.removeItem(SESSION_STORAGE_KEY);
                     sessionStorage.removeItem(SESSION_STORAGE_KEY);
@@ -87,11 +93,16 @@
     // Auto verifikasi saat browser kembali aktif / tab difokuskan
     window.addEventListener('focus', () => {
         if (currentUser && currentUser.username) {
+            const sentToken = authToken_();
             google.script.run.withSuccessHandler(res => {
-                if (res && !res.valid) {
-                    handleForceLogout('Akun Anda telah dinonaktifkan atau dihapus oleh Administrator.');
+                if (!res || !currentUser || authToken_() !== sentToken) return;
+                if (!res.valid) {
+                    handleForceLogout(res.message);
+                } else if (res.user && res.user.token) {
+                    currentUser.token = res.user.token;
+                    persistSession_();
                 }
-            }).verifyUserSession(currentUser.username, currentUser.id);
+            }).verifyUserSession(sentToken);
         }
     });
 
@@ -201,6 +212,10 @@
             document.getElementById('navUserSub').textContent = sub;
             if (sideSub) sideSub.textContent = sub;
         }
+
+        // Menu Statistik PIC: hanya Admin
+        const sidePicStats = document.getElementById('sideItemPicStats');
+        if (sidePicStats) sidePicStats.classList.toggle('hidden', !isAdmin);
 
         // Menu Hitung Gaji: hanya Admin
         const sideGaji = document.getElementById('sideSectionGaji');

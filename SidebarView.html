@@ -51,11 +51,14 @@
                     <span id="badgeSideBelum"
                         class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200">0</span>
                 </button>
-                <button onclick="switchAdminTab('tabPicStats'); toggleMobileSidebar(false);" id="sideBtn_tabPicStats"
-                    class="vantus-nav-item">
-                    <i class="fa-solid fa-user-group text-sm w-4 text-center"></i>
-                    <span>Statistik PIC</span>
-                </button>
+                <!-- Admin Only (dibungkus div karena class tombol ditimpa switchAdminTab) -->
+                <div id="sideItemPicStats" class="hidden">
+                    <button onclick="switchAdminTab('tabPicStats'); toggleMobileSidebar(false);" id="sideBtn_tabPicStats"
+                        class="vantus-nav-item">
+                        <i class="fa-solid fa-user-group text-sm w-4 text-center"></i>
+                        <span>Statistik PIC</span>
+                    </button>
+                </div>
                 <button onclick="switchAdminTab('tabSummary'); toggleMobileSidebar(false);" id="sideBtn_tabSummary"
                     class="vantus-nav-item">
                     <i class="fa-solid fa-chart-column text-sm w-4 text-center"></i>
