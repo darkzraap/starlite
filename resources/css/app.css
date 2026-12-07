@@ -129,6 +129,10 @@
     .ui-table-grouped thead tr:nth-child(2) th { @apply top-8; }
     .ui-table-grouped thead tr:nth-child(2) th:last-child { @apply border-r; }
     .ui-table-grouped .ui-filter-row th { @apply top-16; }
+    .ui-thumb { @apply mr-1 inline-flex min-w-11 flex-col items-center gap-0.5 align-top text-[10px] font-semibold text-sky-action-deep hover:text-sky-action; }
+    .ui-thumb img { @apply size-9 rounded border border-slate-edge bg-page-ground object-cover; }
+    .ui-thumb:hover img { @apply border-sky-action; }
+    .ui-thumb[data-failed] img { @apply hidden; }
     .ui-filter-input { @apply h-6 w-full min-w-14 rounded-[5px] border border-slate-edge-strong bg-surface px-1.5 text-[11px] font-medium tracking-normal text-ink normal-case outline-none placeholder:text-slate-faint focus:border-sky-action focus:ring-2 focus:ring-sky-action/12; }
 
     /* Navigasi sidebar: aktif = latar biru pucat + garis indikator 2px kiri (DESIGN.md) */

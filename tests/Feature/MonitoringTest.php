@@ -74,6 +74,7 @@ class MonitoringTest extends TestCase
         $this->actingAs($this->rina)->get("/attendance/{$budiRecord->id}/foto/in")->assertForbidden();
         $this->actingAs($sinta)->get("/attendance/{$budiRecord->id}/foto/in")->assertForbidden();
         $this->actingAs($sinta)->get("/attendance/{$rinaRecord->id}/foto/in")->assertRedirect('https://drive.google.com/file/d/abc');
+        $this->actingAs($sinta)->get("/attendance/{$rinaRecord->id}/foto/in?preview=1")->assertRedirect('https://drive.google.com/thumbnail?id=abc&sz=w1000');
         $this->actingAs($this->budi)->get("/attendance/{$budiRecord->id}/foto/out")->assertNotFound();
     }
 

@@ -158,6 +158,36 @@ document.querySelectorAll('table.ui-table').forEach((table) => {
     inputs.forEach(({ input }) => input.addEventListener('input', apply));
 });
 
+// Foto absen: thumbnail dibuka besar di pop up. Thumbnail yang gagal dimuat tetap berperilaku sebagai tautan biasa.
+const photoDialog = document.getElementById('photoDialog');
+if (photoDialog) {
+    const large = photoDialog.querySelector('[data-photo-large]');
+    const status = photoDialog.querySelector('[data-photo-status]');
+    large.addEventListener('load', () => { status.hidden = true; large.hidden = false; });
+    large.addEventListener('error', () => { status.textContent = 'Foto tidak bisa dimuat.'; });
+    photoDialog.addEventListener('click', (e) => { if (e.target === photoDialog) photoDialog.close(); });
+
+    document.querySelectorAll('a[data-photo]').forEach((link) => {
+        const thumb = link.querySelector('img');
+        const markFailed = () => { link.dataset.failed = ''; };
+        thumb.addEventListener('error', markFailed);
+        if (thumb.complete && thumb.getAttribute('loading') !== 'lazy' && !thumb.naturalWidth) markFailed();
+
+        link.addEventListener('click', (e) => {
+            if (link.dataset.failed !== undefined || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            e.preventDefault();
+            photoDialog.querySelector('#photoTitle').textContent = link.dataset.photoTitle;
+            status.textContent = 'Memuat foto...';
+            status.hidden = false;
+            large.hidden = true;
+            large.alt = link.dataset.photoTitle;
+            large.removeAttribute('src');
+            large.src = link.dataset.photo;
+            photoDialog.showModal();
+        });
+    });
+}
+
 // Pop up form (halaman Absen sales): data-dialog-open membuka, data-dialog-close menutup, data-auto-open dibuka saat halaman dimuat (mis. setelah galat validasi).
 document.querySelectorAll('[data-dialog-open]').forEach((btn) =>
     btn.addEventListener('click', () => document.getElementById(btn.dataset.dialogOpen)?.showModal()),

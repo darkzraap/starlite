@@ -67,8 +67,8 @@
                                 <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
                                 <td class="num">{{ $a->aktual_hc ?? '-' }}</td>
                                 <td class="whitespace-nowrap">
-                                    @if ($a->foto_in)<a href="{{ route('attendance.photo', [$a, 'in']) }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Masuk</a>@endif
-                                    @if ($a->foto_out)<span class="text-slate-faint" aria-hidden="true">·</span> <a href="{{ route('attendance.photo', [$a, 'out']) }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Pulang</a>@endif
+                                    @if ($a->foto_in)@include('attendance._photo', ['type' => 'in'])@endif
+                                    @if ($a->foto_out)@include('attendance._photo', ['type' => 'out'])@endif
                                     @unless ($a->foto_in || $a->foto_out)-@endunless
                                 </td>
                                 <td class="whitespace-nowrap">
@@ -84,4 +84,6 @@
             @if ($rows->hasPages())<div class="ui-card-body">{{ $rows->links() }}</div>@endif
         @endif
     </section>
+
+    @include('attendance._photo-dialog')
 </x-layouts.app>

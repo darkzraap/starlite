@@ -30,6 +30,11 @@ class AttendancePhotoController extends Controller
         abort_if(blank($path), 404);
 
         if (str_starts_with($path, 'http')) {
+            // Halaman Drive tidak bisa dipasang di <img>, jadi pratinjau memakai alamat thumbnail Drive.
+            if ($request->boolean('preview') && preg_match('#drive\.google\.com/(?:file/d/|(?:open|uc)\?(?:[^\#]*&)?id=)([\w-]+)#', $path, $match)) {
+                return redirect()->away('https://drive.google.com/thumbnail?id='.$match[1].'&sz=w1000');
+            }
+
             return redirect()->away($path);
         }
 
