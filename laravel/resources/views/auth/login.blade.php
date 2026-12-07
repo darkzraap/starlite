@@ -3,16 +3,21 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Masuk · STARLITE</title>
+    <title>Masuk · STARLITE - DADS</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/starlitelogo.png') }}">
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen">
 <main class="min-h-screen flex flex-col items-center justify-center p-4">
     <div class="w-full max-w-[360px]">
-        <div class="mb-4 px-1">
-            <h1 class="text-[15px] font-bold tracking-tight text-ink">STARLITE</h1>
-            <p class="text-[11px] text-slate-muted">Absensi dan monitoring tim sales lapangan</p>
+        <div class="mb-4 flex items-center gap-3 px-1">
+            <img src="{{ asset('images/starlitelogo.png') }}" alt="" width="44" height="44" class="size-11 shrink-0 object-contain">
+            <img src="{{ asset('images/dads.png') }}" alt="DADS" width="37" height="44" class="h-11 w-auto shrink-0 object-contain">
+            <div class="border-l border-slate-divider pl-3">
+                <h1 class="text-[15px] font-bold tracking-tight text-ink">STARLITE - DADS</h1>
+                <p class="text-[11px] text-red-500">Absensi dan monitoring tim sales lapangan</p>
+            </div>
         </div>
 
         <form method="POST" action="{{ route('login') }}" class="ui-card" novalidate>

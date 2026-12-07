@@ -88,6 +88,45 @@ final class WhatsAppReport
         return rtrim($text)."\n";
     }
 
+    /**
+     * Detail satu PIC: ringkasan kehadiran dan baris per sales (hari ini, bulan, target, gaji).
+     *
+     * @param  array<string, mixed>  $pic  satu elemen dari PicStatsService::forDate()
+     */
+    public static function picDetail(array $pic, CarbonImmutable $date): string
+    {
+        $month = GajiCalculator::MONTHS[$date->month - 1].' '.$date->year;
+        $text = self::header('STATISTIK PIC '.mb_strtoupper($pic['pic']), $date)
+            .'*KEHADIRAN*
+'
+            .'- Total sales: *'.$pic['total'].'* | Hadir: *'.$pic['hadir'].'* | Izin: *'.$pic['izin'].'* | Belum: *'.$pic['belum'].'* ('.$pic['rate'].'%)
+'
+            .'- Tepat waktu: *'.$pic['tepat'].'* | Terlambat: *'.$pic['telat'].'* | Sudah pulang: *'.$pic['pulang'].'*
+'
+            .'- HC hari ini: *'.$pic['hc_hari'].'* | HC '.$month.': *'.$pic['hc_bulan'].'*
+'
+            .'- Total gaji (berjalan): *'.GajiCalculator::rupiah($pic['gaji']).'*
+'
+            .self::RULE.'
+
+*SALES*
+';
+
+        foreach ($pic['members'] as $i => $m) {
+            $text .= ($i + 1).". *{$m['nama']}*
+";
+            $text .= $m['belum_bergabung']
+                ? "   Hari ini: {$m['hc_hari']} HC | Belum bergabung pada bulan ini
+"
+                : "   Hari ini: {$m['hc_hari']} HC | Bulan: {$m['hc_bulan']}/{$m['target']} HC".($m['tier'] ? " (Tier {$m['tier']})" : '')
+                    .' | Gaji: '.GajiCalculator::rupiah($m['total']).'
+';
+        }
+
+        return rtrim($text).'
+';
+    }
+
     private static function header(string $title, CarbonImmutable $date): string
     {
         return "*{$title}*\n*Starlite Presensi & Operasional*\n"

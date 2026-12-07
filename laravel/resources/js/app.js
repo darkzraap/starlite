@@ -96,3 +96,64 @@ document.querySelectorAll('[data-copy]').forEach((btn) =>
         setTimeout(() => (btn.textContent = original), 1800);
     }),
 );
+
+// Kelompok menu sidebar bisa dilipat; pilihan diingat per kelompok. Kelompok yang memuat halaman aktif selalu terbuka.
+const NAV_KEY = 'starlite.navClosed';
+let navClosed = [];
+try { navClosed = JSON.parse(localStorage.getItem(NAV_KEY) || '[]'); } catch { navClosed = []; }
+document.querySelectorAll('details[data-nav-group]').forEach((group) => {
+    const name = group.dataset.navGroup;
+    group.open = !navClosed.includes(name) || !!group.querySelector('[aria-current="page"]');
+    group.addEventListener('toggle', () => {
+        navClosed = navClosed.filter((n) => n !== name);
+        if (!group.open) navClosed.push(name);
+        localStorage.setItem(NAV_KEY, JSON.stringify(navClosed));
+    });
+});
+
+// Filter per kolom untuk semua tabel data: baris input di bawah kepala kolom, memfilter baris yang sedang dimuat.
+document.querySelectorAll('table.ui-table').forEach((table) => {
+    const headRow = table.tHead?.rows[0];
+    const body = table.tBodies[0];
+    if (!headRow || !body || table.dataset.noFilter !== undefined) return;
+    const rows = [...body.rows].filter((r) => r.cells.length === headRow.cells.length);
+    if (rows.length < 2) return;
+
+    const filterRow = document.createElement('tr');
+    filterRow.className = 'ui-filter-row';
+    const inputs = [...headRow.cells].map((th, col) => {
+        const cell = document.createElement('th');
+        const label = th.textContent.trim();
+        if (th.querySelector('.sr-only') || label === '') {
+            filterRow.append(cell);
+            return null;
+        }
+        const input = document.createElement('input');
+        input.type = 'search';
+        input.className = 'ui-filter-input';
+        input.placeholder = 'Filter';
+        input.setAttribute('aria-label', 'Filter kolom ' + label);
+        cell.append(input);
+        filterRow.append(cell);
+        return { input, col };
+    }).filter(Boolean);
+    if (!inputs.length) return;
+    table.tHead.append(filterRow);
+
+    const apply = () => {
+        const terms = inputs.map(({ input, col }) => [col, input.value.trim().toLowerCase()]).filter(([, v]) => v);
+        rows.forEach((row) => {
+            row.hidden = !terms.every(([col, v]) => row.cells[col].textContent.toLowerCase().includes(v));
+        });
+    };
+    inputs.forEach(({ input }) => input.addEventListener('input', apply));
+});
+
+// Pop up form (halaman Absen sales): data-dialog-open membuka, data-dialog-close menutup, data-auto-open dibuka saat halaman dimuat (mis. setelah galat validasi).
+document.querySelectorAll('[data-dialog-open]').forEach((btn) =>
+    btn.addEventListener('click', () => document.getElementById(btn.dataset.dialogOpen)?.showModal()),
+);
+document.querySelectorAll('dialog [data-dialog-close]').forEach((btn) =>
+    btn.addEventListener('click', () => btn.closest('dialog').close()),
+);
+document.querySelectorAll('dialog[data-auto-open]').forEach((d) => d.showModal());

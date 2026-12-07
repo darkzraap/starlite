@@ -42,14 +42,14 @@ class AccessTest extends TestCase
     public function test_only_admin_can_open_management_pages(): void
     {
         $admin = User::factory()->role(Roles::ADMIN)->create();
-        foreach (['/', '/users', '/users/create', '/stations', '/stations/create', '/settings', '/import'] as $url) {
+        foreach (['/users', '/users/create', '/stations', '/stations/create', '/settings', '/import'] as $url) {
             $this->actingAs($admin)->get($url)->assertOk();
         }
 
         foreach ([Roles::SALES, Roles::PIC, Roles::SITE_MANAGER] as $role) {
             $user = User::factory()->role($role)->create();
             $home = $this->actingAs($user)->get('/');
-            $role === Roles::SALES ? $home->assertRedirect('/absen') : $home->assertOk();
+            $role === Roles::SALES ? $home->assertRedirect('/absen') : $home->assertRedirect('/attendance');
             foreach (['/users', '/stations', '/settings', '/import'] as $url) {
                 $this->actingAs($user)->get($url)->assertForbidden();
             }

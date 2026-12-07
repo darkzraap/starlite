@@ -12,6 +12,7 @@ use App\Support\Roles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -50,6 +51,18 @@ class UserController extends Controller
         return back()
             ->with('status', count($created).' akun PIC baru dibuat. Catat password-nya sekarang, tidak akan ditampilkan lagi.')
             ->with('pic_created', $created);
+    }
+
+    /** Password lama tersimpan sebagai hash dan tidak bisa dibaca. Reset membuat password acak baru yang tampil sekali. */
+    public function resetPassword(User $user): RedirectResponse
+    {
+        $this->guardSuperAdmin($user);
+        $plain = Str::lower(Str::random(10));
+        $user->forceFill(['password' => $plain])->save();
+
+        return back()
+            ->with('status', "Password {$user->username} direset. Catat sekarang, tidak akan ditampilkan lagi.")
+            ->with('pic_created', [['nama' => $user->name, 'username' => $user->username, 'password' => $plain]]);
     }
 
     public function create(): View

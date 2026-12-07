@@ -1,8 +1,14 @@
 @php
     use App\Support\GajiCalculator as G;
+    use App\Support\WhatsAppReport;
     $rp = fn ($n) => G::rupiah($n);
+    $sum = fn (string $key) => $pics->sum($key);
+    $totalSales = $sum('total');
+    $totalHadir = $sum('hadir');
+    $rateTotal = $totalSales ? (int) round($totalHadir / $totalSales * 100) : 0;
+    $rateClass = fn (int $r) => $r >= 80 ? 'text-hadir-green' : ($r >= 50 ? 'text-sky-action-deep' : 'text-belum-red');
 @endphp
-<x-layouts.app title="Statistik PIC" breadcrumb="Menu Utama">
+<x-layouts.app title="Statistik PIC" breadcrumb="Data Harian">
     <section class="ui-card" aria-labelledby="picTitle">
         <div class="ui-card-head flex-wrap">
             <div>
@@ -11,59 +17,89 @@
             </div>
             @include('attendance._date-filter')
         </div>
+
+        @if ($pics->isEmpty())
+            <p class="ui-card-body text-[11.5px] text-slate-muted">Belum ada data sales dan PIC.</p>
+        @else
+            <div class="ui-table-wrap">
+                <table class="ui-table">
+                    <thead>
+                        <tr>
+                            <th>PIC</th><th class="num">Sales</th><th class="num">Hadir</th><th class="num">Izin</th><th class="num">Belum</th>
+                            <th class="num">Tepat</th><th class="num">Telat</th><th class="num">Pulang</th><th class="num">Hadir %</th>
+                            <th class="num">HC hari ini</th><th class="num">HC bulan ini</th><th class="num">Total gaji</th><th><span class="sr-only">Aksi</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($pics as $i => $p)
+                            <tr>
+                                <td class="whitespace-nowrap font-semibold text-ink">{{ $p['pic'] }}</td>
+                                <td class="num">{{ $p['total'] }}</td>
+                                <td class="num font-semibold text-hadir-green">{{ $p['hadir'] }}</td>
+                                <td class="num {{ $p['izin'] ? 'font-semibold text-izin-violet' : 'text-slate-faint' }}">{{ $p['izin'] }}</td>
+                                <td class="num {{ $p['belum'] ? 'font-semibold text-belum-red' : 'text-slate-faint' }}">{{ $p['belum'] }}</td>
+                                <td class="num">{{ $p['tepat'] }}</td>
+                                <td class="num {{ $p['telat'] ? 'font-semibold text-telat-amber' : 'text-slate-faint' }}">{{ $p['telat'] }}</td>
+                                <td class="num">{{ $p['pulang'] }}</td>
+                                <td class="num font-bold {{ $rateClass($p['rate']) }}">{{ $p['rate'] }}%</td>
+                                <td class="num">{{ $p['hc_hari'] }}</td>
+                                <td class="num font-semibold text-ink">{{ $p['hc_bulan'] }}</td>
+                                <td class="num whitespace-nowrap font-semibold text-ink">{{ $rp($p['gaji']) }}</td>
+                                <td class="whitespace-nowrap text-right"><button type="button" class="ui-btn" data-dialog-open="picDetail{{ $i }}">Detail sales</button></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot>
+                        <tr class="bg-page-ground font-bold text-ink">
+                            <td class="border-t border-slate-edge px-3 py-2 text-[11.5px]">Semua PIC</td>
+                            @foreach (['total', 'hadir', 'izin', 'belum', 'tepat', 'telat', 'pulang'] as $key)
+                                <td class="num border-t border-slate-edge px-3 py-2 text-[11.5px] tabular-nums">{{ $sum($key) }}</td>
+                            @endforeach
+                            <td class="num border-t border-slate-edge px-3 py-2 text-[11.5px] tabular-nums {{ $rateClass($rateTotal) }}">{{ $rateTotal }}%</td>
+                            <td class="num border-t border-slate-edge px-3 py-2 text-[11.5px] tabular-nums">{{ $sum('hc_hari') }}</td>
+                            <td class="num border-t border-slate-edge px-3 py-2 text-[11.5px] tabular-nums">{{ $sum('hc_bulan') }}</td>
+                            <td class="num whitespace-nowrap border-t border-slate-edge px-3 py-2 text-[11.5px] tabular-nums">{{ $rp($sum('gaji')) }}</td>
+                            <td class="border-t border-slate-edge"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        @endif
     </section>
 
-    @if ($pics->isEmpty())
-        <section class="ui-card"><p class="ui-card-body text-[11.5px] text-slate-muted">Belum ada data sales dan PIC.</p></section>
-    @else
-        <div class="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-            @foreach ($pics as $p)
-                <section class="ui-card" aria-label="PIC {{ $p['pic'] }}">
-                    <div class="ui-card-head">
-                        <h3 class="ui-card-title truncate">{{ $p['pic'] === 'Tanpa PIC' ? 'Tanpa PIC' : 'PIC '.$p['pic'] }}</h3>
-                        <span class="text-[12.5px] font-bold tabular-nums {{ $p['rate'] >= 80 ? 'text-hadir-green' : ($p['rate'] >= 50 ? 'text-sky-action-deep' : 'text-belum-red') }}">{{ $p['rate'] }}%</span>
-                    </div>
-                    <div class="px-3 pt-2">
-                        <div class="h-1.5 overflow-hidden rounded-sm bg-slate-divider" role="img" aria-label="Kehadiran {{ $p['rate'] }} persen">
-                            <div class="h-full {{ $p['rate'] >= 80 ? 'bg-hadir-green' : ($p['rate'] >= 50 ? 'bg-sky-action' : 'bg-belum-red') }}" style="width: {{ $p['rate'] }}%"></div>
-                        </div>
-                    </div>
-                    <dl class="grid grid-cols-4 divide-x divide-slate-divider text-center">
-                        <div class="ui-stat"><dt class="ui-stat-label">Total</dt><dd class="ui-stat-value">{{ $p['total'] }}</dd></div>
-                        <div class="ui-stat"><dt class="ui-stat-label">Hadir</dt><dd class="ui-stat-value text-hadir-green">{{ $p['hadir'] }}</dd></div>
-                        <div class="ui-stat"><dt class="ui-stat-label">Izin</dt><dd class="ui-stat-value {{ $p['izin'] ? 'text-izin-violet' : '' }}">{{ $p['izin'] }}</dd></div>
-                        <div class="ui-stat"><dt class="ui-stat-label">Belum</dt><dd class="ui-stat-value {{ $p['belum'] ? 'text-belum-red' : '' }}">{{ $p['belum'] }}</dd></div>
-                    </dl>
-                    <p class="flex justify-between border-t border-slate-divider px-3 py-1.5 text-[10.5px] tabular-nums text-slate-muted">
-                        <span>Tepat <b class="text-slate-body">{{ $p['tepat'] }}</b> · Telat <b class="text-telat-amber">{{ $p['telat'] }}</b></span>
-                        <span>Pulang <b class="text-slate-body">{{ $p['pulang'] }}</b></span>
-                    </p>
-                    <dl class="grid grid-cols-3 divide-x divide-slate-divider border-t border-slate-divider text-center">
-                        <div class="ui-stat"><dt class="ui-stat-label">HC hari ini</dt><dd class="text-[13px] font-bold tabular-nums text-ink">{{ $p['hc_hari'] }}</dd></div>
-                        <div class="ui-stat"><dt class="ui-stat-label">HC bulan ini</dt><dd class="text-[13px] font-bold tabular-nums text-ink">{{ $p['hc_bulan'] }}</dd></div>
-                        <div class="ui-stat"><dt class="ui-stat-label">Total gaji</dt><dd class="text-[12px] font-bold tabular-nums text-hadir-green">{{ $rp($p['gaji']) }}</dd></div>
-                    </dl>
-                    <div class="max-h-48 overflow-y-auto border-t border-slate-divider">
-                        <table class="ui-table">
-                            <thead><tr><th>Sales</th><th class="num">Hari ini</th><th class="num">Bulan / target</th><th class="num">Gaji</th></tr></thead>
-                            <tbody>
-                                @foreach ($p['members'] as $m)
-                                    <tr>
-                                        <td class="max-w-[130px] truncate">{{ $m['nama'] }}</td>
-                                        <td class="num {{ $m['hc_hari'] ? 'font-semibold text-ink' : 'text-slate-faint' }}">{{ $m['hc_hari'] }}</td>
-                                        <td class="num whitespace-nowrap">
-                                            @if ($m['belum_bergabung'])-
-                                            @else<span class="font-semibold {{ $m['capai'] ? 'text-hadir-green' : 'text-ink' }}">{{ $m['hc_bulan'] }}</span><span class="text-slate-muted">/{{ $m['target'] }}</span>@if ($m['tier']) <span class="ui-badge ui-badge-izin">T{{ $m['tier'] }}</span>@endif
-                                            @endif
-                                        </td>
-                                        <td class="num whitespace-nowrap font-semibold text-ink">{{ $m['belum_bergabung'] ? '-' : $rp($m['total']) }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-            @endforeach
-        </div>
-    @endif
+    {{-- Pop up detail sales per PIC --}}
+    @foreach ($pics as $i => $p)
+        <dialog id="picDetail{{ $i }}" class="ui-sheet md:w-[min(680px,100vw)]" aria-labelledby="picDetailTitle{{ $i }}">
+            <div class="ui-sheet-head">
+                <div class="min-w-0">
+                    <h2 id="picDetailTitle{{ $i }}" class="ui-card-title truncate">{{ $p['pic'] === 'Tanpa PIC' ? 'Sales tanpa PIC' : 'Sales PIC '.$p['pic'] }}</h2>
+                    <p class="ui-card-sub">{{ $date->translatedFormat('d M Y') }} · HC bulan {{ $monthLabel }} · {{ $p['total'] }} sales</p>
+                </div>
+                <div class="flex shrink-0 gap-1.5">
+                    <button type="button" class="ui-btn ui-btn-primary ui-btn-touch" data-copy="{{ WhatsAppReport::picDetail($p, $date) }}">Salin ke WhatsApp</button>
+                    <button type="button" class="ui-btn ui-btn-touch" data-dialog-close>Tutup</button>
+                </div>
+            </div>
+            <div class="ui-table-wrap max-h-[60dvh]!">
+                <table class="ui-table">
+                    <thead><tr><th>Sales</th><th class="num">Hari ini</th><th class="num">Bulan ini</th><th class="num">Target</th><th class="num">Gaji</th></tr></thead>
+                    <tbody>
+                        @foreach ($p['members'] as $m)
+                            <tr>
+                                <td class="whitespace-nowrap font-semibold text-ink">{{ $m['nama'] }}</td>
+                                <td class="num {{ $m['hc_hari'] ? 'font-semibold text-ink' : 'text-slate-faint' }}">{{ $m['hc_hari'] }}</td>
+                                @if ($m['belum_bergabung'])
+                                    <td class="num text-slate-faint">-</td><td class="num text-slate-faint">-</td><td class="num text-slate-faint">-</td>
+                                @else
+                                    <td class="num font-semibold {{ $m['capai'] ? 'text-hadir-green' : 'text-ink' }}">{{ $m['hc_bulan'] }}@if ($m['tier']) <span class="ui-badge ui-badge-izin">T{{ $m['tier'] }}</span>@endif</td>
+                                    <td class="num">{{ $m['target'] }}</td>
+                                    <td class="num whitespace-nowrap font-semibold text-ink">{{ $rp($m['total']) }}</td>
+                                @endif
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </dialog>
+    @endforeach
 </x-layouts.app>

@@ -11,6 +11,7 @@ use App\Models\Setting;
 use App\Models\Station;
 use App\Services\AttendanceRejected;
 use App\Services\AttendanceService;
+use App\Services\LeaveService;
 use App\Support\Timezone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ use Illuminate\View\View;
 
 class ClockController extends Controller
 {
-    public function __construct(private AttendanceService $attendance) {}
+    public function __construct(private AttendanceService $attendance, private LeaveService $leaves) {}
 
     public function show(Request $request): View
     {
@@ -26,7 +27,7 @@ class ClockController extends Controller
         $zone = Timezone::forProvinsi($user->provinsi);
         $now = Timezone::nowFor($user->provinsi);
 
-        return view('clock.show', [
+        return view('clock.show', $this->leaves->dashboard($user) + [
             'user' => $user,
             'zone' => $zone,
             'now' => $now,

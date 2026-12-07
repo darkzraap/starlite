@@ -3,27 +3,25 @@
     $isSales = $me->hasRole(\App\Support\Roles::SALES);
     // 'can' = permission yang dibutuhkan, 'sales' = hanya untuk akun Sales.
     $nav = collect([
-        ['route' => 'clock.show', 'match' => 'clock.*', 'label' => 'Absen', 'short' => 'Absen', 'icon' => 'fa-camera', 'sales' => true, 'section' => 'Menu Utama'],
-        ['route' => 'izin.sales', 'match' => 'izin.sales', 'label' => 'Izin', 'short' => 'Izin', 'icon' => 'fa-envelope-open-text', 'sales' => true, 'section' => 'Menu Utama'],
-        ['route' => 'home', 'match' => 'home', 'label' => 'Ringkasan', 'short' => 'Ringkasan', 'icon' => 'fa-gauge-simple', 'can' => 'dashboard.view', 'section' => 'Menu Utama'],
-        ['route' => 'attendance.index', 'match' => 'attendance.index', 'label' => 'Attendance Harian', 'short' => 'Harian', 'icon' => 'fa-calendar-check', 'can' => 'dashboard.view', 'section' => 'Menu Utama'],
-        ['route' => 'attendance.missing', 'match' => 'attendance.missing', 'label' => 'Belum Clock-In', 'short' => 'Belum In', 'icon' => 'fa-user-clock', 'can' => 'dashboard.view', 'section' => 'Menu Utama'],
-        ['route' => 'manual.index', 'match' => 'manual.*', 'label' => 'Absen Manual', 'short' => 'Manual', 'icon' => 'fa-pen-to-square', 'can' => 'attendance.manual', 'section' => 'Menu Utama'],
-        ['route' => 'peta.index', 'match' => 'peta.*', 'label' => 'Peta Rute', 'short' => 'Peta', 'icon' => 'fa-map-location-dot', 'can' => 'dashboard.view', 'section' => 'Menu Utama'],
-        ['route' => 'rekap.index', 'match' => 'rekap.*', 'label' => 'Rekap Akumulasi', 'short' => 'Rekap', 'icon' => 'fa-table-list', 'can' => 'dashboard.view', 'section' => 'Menu Utama'],
-        ['route' => 'attendance.all', 'match' => 'attendance.all', 'label' => 'Semua Database', 'short' => 'Semua', 'icon' => 'fa-database', 'can' => 'dashboard.view', 'section' => 'Menu Utama'],
-        ['route' => 'izin.index', 'match' => 'izin.index', 'label' => 'Pengajuan Izin', 'short' => 'Izin', 'icon' => 'fa-envelope-open-text', 'can' => ['izin.approve', 'izin.view-all'], 'section' => 'Menu Utama'],
-        ['route' => 'gaji.index', 'match' => 'gaji.*', 'label' => 'Hitung Gaji', 'short' => 'Gaji', 'icon' => 'fa-money-bill-wave', 'can' => 'gaji.view', 'section' => 'Menu Utama'],
-        ['route' => 'pic-stats.index', 'match' => 'pic-stats.*', 'label' => 'Statistik PIC', 'short' => 'PIC', 'icon' => 'fa-people-group', 'can' => 'gaji.view', 'section' => 'Menu Utama'],
+        ['route' => 'attendance.index', 'match' => 'attendance.index', 'label' => 'Attendance Harian', 'short' => 'Harian', 'icon' => 'fa-calendar-check', 'can' => 'dashboard.view', 'section' => 'Data Harian'],
+        ['route' => 'attendance.missing', 'match' => 'attendance.missing', 'label' => 'Belum Clock-In', 'short' => 'Belum In', 'icon' => 'fa-user-clock', 'can' => 'dashboard.view', 'section' => 'Data Harian'],
+        ['route' => 'peta.index', 'match' => 'peta.*', 'label' => 'Peta Rute', 'short' => 'Peta', 'icon' => 'fa-map-location-dot', 'can' => 'dashboard.view', 'section' => 'Data Harian'],
+        ['route' => 'pic-stats.index', 'match' => 'pic-stats.*', 'label' => 'Statistik PIC', 'short' => 'PIC', 'icon' => 'fa-people-group', 'can' => 'gaji.view', 'section' => 'Data Harian'],
+        ['route' => 'izin.index', 'match' => 'izin.index', 'label' => 'Pengajuan Izin', 'short' => 'Izin', 'icon' => 'fa-envelope-open-text', 'can' => ['izin.approve', 'izin.view-all'], 'section' => 'Data Pengajuan Izin & Absensi Manual'],
+        ['route' => 'manual.index', 'match' => 'manual.*', 'label' => 'Absen Manual', 'short' => 'Manual', 'icon' => 'fa-pen-to-square', 'can' => 'attendance.manual', 'section' => 'Data Pengajuan Izin & Absensi Manual'],
+        ['route' => 'rekap.index', 'match' => 'rekap.*', 'label' => 'Rekap Akumulasi', 'short' => 'Rekap', 'icon' => 'fa-table-list', 'can' => 'dashboard.view', 'section' => 'Data Keseluruhan & Gaji Sales'],
+        ['route' => 'gaji.index', 'match' => 'gaji.*', 'label' => 'Hitung Gaji', 'short' => 'Gaji', 'icon' => 'fa-money-bill-wave', 'can' => 'gaji.view', 'section' => 'Data Keseluruhan & Gaji Sales'],
+        ['route' => 'attendance.all', 'match' => 'attendance.all', 'label' => 'Semua Database', 'short' => 'Semua', 'icon' => 'fa-database', 'can' => 'dashboard.view', 'section' => 'Data Keseluruhan & Gaji Sales'],
         ['route' => 'users.index', 'match' => 'users.*', 'label' => 'Akun', 'short' => 'Akun', 'icon' => 'fa-users', 'can' => 'users.manage', 'section' => 'Pengaturan & Kelola'],
+        ['route' => 'access.index', 'match' => 'access.*', 'label' => 'Hak Akses', 'short' => 'Akses', 'icon' => 'fa-user-shield', 'can' => 'access.manage', 'section' => 'Pengaturan & Kelola'],
         ['route' => 'stations.index', 'match' => 'stations.*', 'label' => 'Stasiun', 'short' => 'Stasiun', 'icon' => 'fa-train', 'can' => 'stations.manage', 'section' => 'Pengaturan & Kelola'],
         ['route' => 'settings.edit', 'match' => 'settings.*', 'label' => 'Jam Kerja', 'short' => 'Jam Kerja', 'icon' => 'fa-clock', 'can' => 'settings.manage', 'section' => 'Pengaturan & Kelola'],
         ['route' => 'import.index', 'match' => 'import.*', 'label' => 'Impor Data', 'short' => 'Impor', 'icon' => 'fa-file-import', 'can' => 'data.import', 'section' => 'Migrasi'],
     ])->filter(fn ($item) => isset($item['sales']) ? $isSales : $me->canAny((array) $item['can']));
-    // Bar bawah HP: empat menu terpenting dengan tombol Menu di tengah. Akun dengan menu sedikit cukup tombol Menu di header.
-    $bottom = $nav->sortBy(fn ($item) => array_search($item['route'], ['attendance.index', 'attendance.missing', 'users.index', 'import.index', 'home']))
-        ->filter(fn ($item) => in_array($item['route'], ['attendance.index', 'attendance.missing', 'users.index', 'import.index', 'home'], true))
-        ->take(4)->values();
+    // Bar bawah HP: menu terpenting dengan tombol Menu di tengah. Akun dengan menu sedikit cukup tombol Menu di header.
+    $bottomKeys = ['attendance.index', 'attendance.missing', 'izin.index', 'users.index', 'import.index'];
+    $bottom = $nav->filter(fn ($item) => in_array($item['route'], $bottomKeys, true))
+        ->sortBy(fn ($item) => array_search($item['route'], $bottomKeys))->take(4)->values();
     $hasBottomNav = $bottom->count() >= 3;
 @endphp
 <!DOCTYPE html>
@@ -33,6 +31,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'STARLITE' }} · STARLITE</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/starlitelogo.png') }}">
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -40,14 +39,19 @@
 <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[2000] ui-btn">Lewati ke konten</a>
 
 <div class="flex min-h-screen">
+    @unless ($isSales)
     <div id="sidebarBackdrop" class="hidden fixed inset-0 bg-ink/40 z-[1002] md:hidden" data-sheet-close></div>
 
     <aside id="appSidebar" class="md:sticky md:top-0 md:h-screen w-60 shrink-0 bg-surface border-r border-slate-edge flex flex-col" aria-label="Menu utama">
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="px-4 py-3 border-b border-slate-divider flex items-center justify-between">
-            <div>
-                <span class="block text-sm font-bold tracking-tight text-ink leading-tight">STARLITE</span>
-                <span class="block text-[10px] font-semibold text-slate-muted leading-tight">Field Ops &amp; Presensi</span>
+            <div class="flex min-w-0 items-center gap-2.5">
+                <img src="{{ asset('images/starlitelogo.png') }}" alt="" width="28" height="28" class="size-7 shrink-0 object-contain">
+                <img src="{{ asset('images/dads.png') }}" alt="DADS" width="23" height="28" class="h-7 w-auto shrink-0 object-contain">
+                <div class="border-l border-slate-divider pl-2.5">
+                    <span class="block text-sm font-bold tracking-tight text-ink leading-tight">STARLITE</span>
+                    <span class="block text-[10px] font-semibold text-slate-muted leading-tight">Field Ops &amp; Presensi</span>
+                </div>
             </div>
             <button type="button" class="md:hidden ui-btn" data-sheet-close aria-label="Tutup menu">Tutup</button>
             <button type="button" id="sidebarCollapseBtn" class="hidden md:inline-flex ui-btn !h-7 !px-2" data-sidebar-collapse="hide" aria-label="Sembunyikan sidebar" title="Sembunyikan sidebar">
@@ -55,10 +59,10 @@
             </button>
         </div>
 
-        <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
             @foreach ($nav->groupBy('section') as $section => $items)
-                <div>
-                    <p class="ui-nav-section">{{ $section }}</p>
+                <details class="nav-group" data-nav-group="{{ $section }}" open>
+                    <summary class="ui-nav-section">{{ $section }}</summary>
                     <div class="space-y-0.5">
                         @foreach ($items as $item)
                             <a href="{{ route($item['route']) }}" class="ui-nav-item" @if (request()->routeIs($item['match'])) aria-current="page" @endif>
@@ -67,7 +71,7 @@
                             </a>
                         @endforeach
                     </div>
-                </div>
+                </details>
             @endforeach
         </nav>
 
@@ -82,15 +86,21 @@
             </form>
         </div>
     </aside>
+    @endunless
 
     <div class="flex-1 min-w-0 flex flex-col">
         <header class="h-[3.25rem] bg-surface border-b border-slate-edge px-3 md:px-5 flex items-center gap-3 sticky top-0 z-[900]">
+            @if ($isSales)
+                <img src="{{ asset('images/starlitelogo.png') }}" alt="STARLITE" width="28" height="28" class="size-7 shrink-0 object-contain">
+                <img src="{{ asset('images/dads.png') }}" alt="DADS" width="23" height="28" class="h-7 w-auto shrink-0 object-contain">
+            @else
             <button type="button" id="sidebarShowBtn" class="ui-btn !h-7 !px-2" data-sidebar-collapse="show" aria-label="Tampilkan sidebar" title="Tampilkan sidebar">
                 <i class="fa-solid fa-bars text-[11px]" aria-hidden="true"></i>
             </button>
             @unless ($hasBottomNav)
                 <button type="button" class="md:hidden ui-btn ui-btn-touch" data-sheet-toggle aria-controls="appSidebar" aria-expanded="false">Menu</button>
             @endunless
+            @endif
             <div class="min-w-0 flex-1">
                 @isset($breadcrumb)
                     <p class="hidden md:block text-[10.5px] text-slate-muted leading-tight">{{ $breadcrumb }}</p>
@@ -98,9 +108,12 @@
                 <h1 class="text-[13px] font-bold text-ink truncate leading-tight">{{ $title ?? 'STARLITE' }}</h1>
             </div>
             {{ $actions ?? '' }}
+            @if ($isSales)
+                <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit" class="ui-btn ui-btn-touch">Keluar</button></form>
+            @endif
         </header>
 
-        <main id="main" class="flex-1 w-full max-w-[1600px] mx-auto p-3 md:px-5 md:py-4 space-y-3">
+        <main id="main" class="flex-1 w-full {{ $isSales ? 'max-w-xl' : 'max-w-[1600px]' }} mx-auto p-3 md:px-5 md:py-4 space-y-3">
             @include('partials.flash')
             {{ $slot }}
         </main>

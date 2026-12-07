@@ -37,7 +37,7 @@ class SuperAdminTest extends TestCase
     {
         $this->post('/login', ['username' => 'OWNER@example.test', 'password' => 'rahasia-panjang-1'])->assertRedirect('/');
 
-        foreach (['/', '/users', '/stations', '/settings', '/import', '/attendance', '/attendance/belum'] as $url) {
+        foreach (['/users', '/hak-akses', '/stations', '/settings', '/import', '/attendance', '/attendance/belum'] as $url) {
             $this->get($url)->assertOk();
         }
     }

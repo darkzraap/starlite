@@ -40,7 +40,7 @@ class LeaveTest extends TestCase
 
     public function test_sales_submits_a_date_range(): void
     {
-        $this->submit()->assertRedirect('/izin')->assertSessionHas('status');
+        $this->submit()->assertRedirect('/absen')->assertSessionHas('status');
 
         $leave = LeaveRequest::query()->sole();
         $this->assertSame(['2026-12-09', '2026-12-10', '2026-12-11'], $leave->tanggal_izin);

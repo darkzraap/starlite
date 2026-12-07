@@ -9,7 +9,7 @@
         <div class="ui-note ui-note-telat space-y-1.5" role="status">
             <p class="font-semibold">Catat sekarang: password hanya tampil sekali.</p>
             <table class="text-[11.5px] tabular-nums">
-                <thead><tr class="text-left text-slate-muted"><th class="pr-4 font-semibold">PIC</th><th class="pr-4 font-semibold">Username</th><th class="font-semibold">Password</th></tr></thead>
+                <thead><tr class="text-left text-slate-muted"><th class="pr-4 font-semibold">Nama</th><th class="pr-4 font-semibold">Username</th><th class="font-semibold">Password</th></tr></thead>
                 <tbody>@foreach ($creds as $c)<tr><td class="pr-4">{{ $c['nama'] }}</td><td class="pr-4 mono">{{ $c['username'] }}</td><td class="mono">{{ $c['password'] }}</td></tr>@endforeach</tbody>
             </table>
             <button type="button" class="ui-btn" data-copy="{{ collect($creds)->map(fn ($c) => "{$c['nama']}: {$c['username']} / {$c['password']}")->implode("\n") }}">Salin semua</button>
@@ -74,6 +74,7 @@
                                         <span class="text-[10.5px] text-slate-muted">Diatur lewat .env</span>
                                     @else
                                     <a href="{{ route('users.edit', $user) }}" class="ui-btn">Ubah</a>
+                                    <button type="button" class="ui-btn" data-confirm-action="{{ route('users.reset-password', $user) }}" data-confirm-method="POST" data-confirm-title="Reset password {{ $user->name }}?" data-confirm="Password lama diganti password acak baru yang tampil sekali di halaman ini." data-confirm-ok="Reset password">Reset password</button>
                                     @unless ($user->is(auth()->user()))
                                         <button type="button" class="ui-btn ui-btn-danger"
                                                 data-confirm-action="{{ route('users.destroy', $user) }}"

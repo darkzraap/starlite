@@ -22,6 +22,10 @@ class RolesSeeder extends Seeder
             Role::findOrCreate($roleName, 'web')->syncPermissions($permissions);
         }
 
+        foreach (Roles::EXTRA as $permission) {
+            Permission::findOrCreate($permission, 'web');
+        }
+
         // Super Admin tidak perlu permission eksplisit: Gate::before meloloskan semuanya.
         Role::findOrCreate(Roles::SUPER_ADMIN, 'web');
     }

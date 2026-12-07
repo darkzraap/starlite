@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccessController;
 use App\Http\Controllers\Admin\ManualAttendanceController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendancePhotoController;
@@ -38,7 +39,7 @@ Route::middleware('auth')->group(function () {
 
     // Sales: pengajuan izin
     Route::middleware('role:Sales')->prefix('izin')->name('izin.')->group(function () {
-        Route::get('/', [LeaveController::class, 'index'])->name('sales');
+        Route::get('/', fn () => redirect()->route('clock.show'))->name('sales');
         Route::post('/', [LeaveController::class, 'store'])->name('store');
         Route::delete('/{leave}', [LeaveController::class, 'cancel'])->name('cancel')->whereNumber('leave');
     });
@@ -73,8 +74,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/statistik-pic', [PicStatsController::class, 'index'])->middleware('permission:gaji.view')->name('pic-stats.index');
 
     Route::middleware('permission:users.manage')->group(function () {
+        Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password')->whereNumber('user');
         Route::post('/users/akun-pic', [UserController::class, 'generatePicAccounts'])->name('users.pic-accounts');
         Route::resource('users', UserController::class)->except('show');
+    });
+
+    Route::middleware('permission:access.manage')->prefix('hak-akses')->name('access.')->group(function () {
+        Route::get('/', [AccessController::class, 'index'])->name('index');
+        Route::get('/{user}', [AccessController::class, 'edit'])->name('edit')->whereNumber('user');
+        Route::put('/{user}', [AccessController::class, 'update'])->name('update')->whereNumber('user');
     });
 
     Route::middleware('permission:stations.manage')->group(function () {

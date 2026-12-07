@@ -45,7 +45,9 @@ class PicStatsTest extends TestCase
         $admin = User::factory()->role(Roles::ADMIN)->create();
 
         $this->actingAs($admin)->get('/statistik-pic')->assertOk()
-            ->assertSeeInOrder(['PIC Arya', 'PIC Sinta', 'Tanpa PIC'])
+            ->assertSeeInOrder(['Arya', 'Sinta', 'Tanpa PIC'])
+            ->assertSee('Detail sales')
+            ->assertSee('STATISTIK PIC ARYA', false)
             ->assertSee('Budi Santoso')
             ->assertSee('Yoga Pratama');
     }

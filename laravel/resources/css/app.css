@@ -118,20 +118,38 @@
     /* Tabel data: kepala lengket 32px, sel 8px x 12px */
     .ui-table-wrap { @apply relative max-h-[calc(100vh-230px)] overflow-auto; }
     .ui-table { @apply w-full border-separate border-spacing-0; }
-    .ui-table th { @apply sticky top-0 z-[2] h-8 border-b border-slate-edge bg-surface px-3 text-left text-[10px] font-bold tracking-[.05em] whitespace-nowrap text-slate-muted uppercase; }
-    .ui-table td { @apply border-b border-slate-divider px-3 py-2 align-top text-[11.5px] text-slate-body; }
+    .ui-table th { @apply sticky top-0 z-[2] h-8 border-r border-b border-slate-edge bg-surface px-3 text-left text-[10px] font-bold tracking-[.05em] whitespace-nowrap text-slate-muted uppercase; }
+    .ui-table td { @apply border-r border-b border-slate-edge px-3 py-2 align-top text-[11.5px] text-slate-body; }
     .ui-table tbody tr { @apply transition-colors duration-[120ms] hover:bg-page-ground; }
-    .ui-table tr:last-child td { @apply border-b-0; }
+    .ui-table th:last-child, .ui-table td:last-child { @apply border-r-0; }
     .ui-table .num { @apply text-right tabular-nums; }
+    .ui-table .ui-filter-row th { @apply top-8 h-auto bg-page-ground px-1.5 py-[3px] font-normal normal-case; }
+    .ui-filter-input { @apply h-6 w-full min-w-14 rounded-[5px] border border-slate-edge-strong bg-surface px-1.5 text-[11px] font-medium tracking-normal text-ink normal-case outline-none placeholder:text-slate-faint focus:border-sky-action focus:ring-2 focus:ring-sky-action/12; }
 
     /* Navigasi sidebar: aktif = latar biru pucat + garis indikator 2px kiri (DESIGN.md) */
     .ui-nav-item { @apply flex w-full items-center gap-2.5 rounded-[7px] px-2.5 py-[7px] text-[12px] font-medium text-slate-body transition-colors duration-[120ms] hover:bg-slate-divider hover:text-ink; }
     .ui-nav-item i { @apply w-4 text-center text-[13px] text-slate-muted; }
     .ui-nav-item[aria-current='page'] { @apply bg-sky-wash font-bold text-sky-action-deep shadow-[inset_2px_0_0_var(--color-sky-action)]; }
     .ui-nav-item[aria-current='page'] i { @apply text-sky-action; }
-    .ui-nav-section { @apply mb-1.5 px-2.5 text-[10px] font-semibold tracking-[.04em] text-slate-muted uppercase; }
+    .ui-nav-section { @apply mb-1 flex cursor-pointer list-none items-center justify-between rounded-md px-2.5 py-1 text-[8px] font-semibold tracking-[.04em] text-slate-muted uppercase select-none hover:text-ink; }
+    .ui-nav-section::-webkit-details-marker { display: none; }
+    .ui-nav-section::after { content: '\25BE'; @apply text-[11px] transition-transform duration-[120ms]; }
+    .nav-group:not([open]) > .ui-nav-section::after { @apply -rotate-90; }
 
     /* Dialog konfirmasi: lapisan melayang, boleh berbayang */
+    /* Sheet sales: form pop up. Di HP naik dari bawah selebar layar, di laptop berada di tengah. */
+    .ui-sheet { @apply m-auto! max-h-[94dvh] w-[min(480px,100vw)] overflow-y-auto overscroll-contain rounded-[10px] border border-slate-edge bg-surface p-0 text-slate-body backdrop:bg-ink/40 max-md:mb-0! max-md:w-full max-md:max-w-none max-md:rounded-b-none max-md:rounded-t-[14px]; }
+    .ui-sheet-head { @apply sticky top-0 z-[3] flex items-start justify-between gap-3 border-b border-slate-divider bg-surface px-3 py-[9px]; }
+    /* Tombol aksi besar halaman Absen */
+    .ui-action { @apply flex min-h-[112px] w-full flex-col items-start justify-between rounded-[10px] border p-3.5 text-left transition-colors duration-[120ms] disabled:opacity-50; }
+    .ui-action i { @apply text-[20px]; }
+    .ui-action-label { @apply text-[15px] leading-tight font-bold; }
+    .ui-action-sub { @apply -mt-2 text-[10.5px] leading-tight font-semibold opacity-85; }
+    .ui-action-in { @apply border-sky-action bg-sky-action text-white hover:bg-sky-action-deep; }
+    .ui-action-out { @apply border-ink bg-ink text-white hover:bg-ink-raised; }
+    .ui-action-izin { @apply border-slate-edge bg-surface text-ink hover:border-izin-edge hover:bg-izin-wash; }
+    .ui-action-izin i { @apply text-izin-violet; }
+    .ui-action-done { @apply border-hadir-edge bg-hadir-wash text-hadir-green; }
     .ui-dialog { @apply m-auto w-[min(420px,calc(100vw-24px))] rounded-[10px] border border-slate-edge p-0 shadow-[0_20px_40px_-12px_rgb(15_23_42/.25)] backdrop:bg-ink/40; }
 
     /* Bar navigasi bawah (HP) */
@@ -150,7 +168,7 @@
     body.has-bottom-nav main { @apply max-md:pb-[76px]; }
     #appSidebar { @apply max-md:invisible max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:z-[1003] max-md:h-auto max-md:max-h-[80vh] max-md:w-full max-md:translate-y-[105%] max-md:rounded-t-[14px] max-md:border-t max-md:border-r-0 max-md:border-slate-edge max-md:pb-[env(safe-area-inset-bottom)] max-md:shadow-[0_-12px_32px_-12px_rgb(15_23_42/.25)] max-md:transition-[transform,visibility] max-md:duration-[220ms]; }
     #appSidebar.sheet-open { @apply max-md:visible max-md:translate-y-0; }
-    body.sidebar-collapsed #appSidebar { @apply md:hidden; }
+    body.sidebar-collapsed #appSidebar { @apply md:hidden!; }
     #sidebarShowBtn { @apply hidden; }
     body.sidebar-collapsed #sidebarShowBtn { @apply md:inline-flex; }
     #sidebarBackdrop { @apply md:hidden!; }

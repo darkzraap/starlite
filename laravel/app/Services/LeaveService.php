@@ -214,4 +214,19 @@ class LeaveService
 
         return trim((string) $previous) !== '' ? trim($previous)."\n".$entry : $entry;
     }
+
+    /** Data kartu izin di halaman Absen sales: riwayat pengajuan dan batas tanggal yang diterima. */
+    public function dashboard(User $user): array
+    {
+        $today = Timezone::nowFor($user->provinsi)->startOfDay();
+
+        return [
+            'izinRequests' => LeaveRequest::query()->whereRaw('LOWER(username) = ?', [strtolower($user->username)])
+                ->orderByDesc('diajukan_pada')->orderByDesc('id')->get(),
+            'izinToday' => $today,
+            'hasPic' => PicMatcher::split($user->pic) !== [],
+            'izinMin' => $today->subDays(self::PAST_DAYS)->toDateString(),
+            'izinMax' => $today->addDays(self::FUTURE_DAYS)->toDateString(),
+        ];
+    }
 }

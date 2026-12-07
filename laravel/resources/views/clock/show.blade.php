@@ -4,15 +4,17 @@
     $stage = ! $today ? 'in' : (! $today->jam_out ? 'out' : 'done');
     $outOpen = $now->format('H:i') >= $minClockOut;
     $userStations = collect(explode(',', (string) $user->stasiun))->map(fn ($s) => trim($s))->filter();
+    $izinPending = $izinRequests->where('status', 'Pending')->count();
+    $openForm = old('_form');
 @endphp
-<x-layouts.app title="Absen" breadcrumb="Menu Utama">
-    <div class="mx-auto w-full max-w-xl space-y-3">
-        {{-- Identitas, jam lokal, dan aturan jam kerja --}}
+<x-layouts.app title="{{ $user->name }}" breadcrumb="Menu Utama">
+    <div class="space-y-3">
+        {{-- Jam lokal dan aturan jam kerja --}}
         <section class="ui-card" aria-labelledby="profilTitle">
             <div class="ui-card-head">
                 <div class="min-w-0">
-                    <h2 id="profilTitle" class="ui-card-title truncate">{{ $user->name }}</h2>
-                    <p class="ui-card-sub truncate">{{ $user->stasiun ?: 'Stasiun belum diisi' }} · {{ $user->provinsi ?: 'Provinsi belum diisi' }}</p>
+                    <h2 id="profilTitle" class="ui-card-title truncate">{{ $user->stasiun ?: 'Stasiun belum diisi' }}</h2>
+                    <p class="ui-card-sub truncate">{{ $user->provinsi ?: 'Provinsi belum diisi' }} · {{ $now->translatedFormat('l, d M Y') }}</p>
                 </div>
                 <div class="shrink-0 text-right">
                     <p class="ui-stat-label">Jam {{ $zone['label'] }}</p>
@@ -25,12 +27,37 @@
             </dl>
         </section>
 
+        {{-- Tombol aksi: form terbuka sebagai pop up --}}
+        <div class="grid grid-cols-2 gap-3">
+            @if ($stage === 'in')
+                <button type="button" class="ui-action ui-action-in" data-dialog-open="clockInDialog">
+                    <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
+                    <span class="ui-action-label">Clock-In</span>
+                    <span class="ui-action-sub">Batas {{ $maxClockIn }} {{ $zone['label'] }}</span>
+                </button>
+            @elseif ($stage === 'out')
+                <button type="button" class="ui-action ui-action-out" data-dialog-open="clockOutDialog">
+                    <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+                    <span class="ui-action-label">Clock-Out</span>
+                    <span class="ui-action-sub">{{ $outOpen ? 'Sudah bisa dikirim' : 'Dibuka '.$minClockOut.' '.$zone['label'] }}</span>
+                </button>
+            @else
+                <div class="ui-action ui-action-done" role="status">
+                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                    <span class="ui-action-label">Presensi lengkap</span>
+                    <span class="ui-action-sub">Pulang {{ $hm($today->jam_out) }} {{ $zone['label'] }}</span>
+                </div>
+            @endif
+            <button type="button" class="ui-action ui-action-izin" data-dialog-open="izinDialog">
+                <i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i>
+                <span class="ui-action-label">Ajukan Izin</span>
+                <span class="ui-action-sub">{{ $izinPending ? $izinPending.' menunggu PIC' : ($hasPic ? 'Ke PIC '.$user->pic : 'PIC belum ada') }}</span>
+            </button>
+        </div>
+
         {{-- Status hari ini --}}
         <section class="ui-card" aria-labelledby="hariIniTitle">
-            <div class="ui-card-head">
-                <h2 id="hariIniTitle" class="ui-card-title">Presensi hari ini</h2>
-                <span class="text-[11px] font-semibold tabular-nums text-slate-muted">{{ $now->translatedFormat('l, d M Y') }}</span>
-            </div>
+            <div class="ui-card-head"><h2 id="hariIniTitle" class="ui-card-title">Presensi hari ini</h2></div>
             <dl class="grid grid-cols-2 divide-x divide-slate-divider">
                 <div class="ui-stat gap-1">
                     <dt class="ui-stat-label">Clock-in</dt>
@@ -61,14 +88,80 @@
             </dl>
         </section>
 
-        @if ($stage === 'in')
-            <form method="POST" action="{{ route('clock.in') }}" enctype="multipart/form-data" class="ui-card" data-clock-form data-lock-submit novalidate>
+        @if ($stage !== 'in')
+            @include('clock.partials.plan', ['record' => $today])
+        @endif
+        @if ($stage === 'out')
+            @include('clock.partials.tracker', ['record' => $today, 'track' => $track])
+        @endif
+
+        {{-- Pengajuan izin saya --}}
+        <section class="ui-card" aria-labelledby="riwayatIzinTitle">
+            <div class="ui-card-head"><h2 id="riwayatIzinTitle" class="ui-card-title">Pengajuan izin saya</h2></div>
+            @if ($izinRequests->isEmpty())
+                <p class="ui-card-body text-[11.5px] text-slate-muted">Belum ada pengajuan izin.</p>
+            @else
+                <ul class="divide-y divide-slate-divider">
+                    @foreach ($izinRequests as $r)
+                        <li class="space-y-1 px-3 py-2.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                @include('partials.leave-status', ['status' => $r->status])
+                                <span class="ui-badge ui-badge-izin">{{ $r->jenis }}</span>
+                                <span class="text-[11.5px] font-semibold tabular-nums text-ink">{{ $r->jumlah_hari }} hari</span>
+                                @if ($r->status === 'Pending')
+                                    <button type="button" class="ui-btn ui-btn-danger ui-btn-touch ml-auto" data-confirm="Pengajuan izin {{ $r->jumlah_hari }} hari ini akan dibatalkan." data-confirm-title="Batalkan pengajuan?" data-confirm-ok="Batalkan" data-confirm-action="{{ route('izin.cancel', $r) }}">Batalkan</button>
+                                @endif
+                            </div>
+                            <p class="text-[11.5px] tabular-nums text-slate-body">{{ implode(', ', array_map(fn ($d) => \Carbon\CarbonImmutable::parse($d)->translatedFormat('d M'), $r->tanggal_izin ?? [])) }}</p>
+                            <p class="text-[11.5px] text-slate-muted">{{ $r->keterangan }}</p>
+                            @if ($r->diproses_oleh)
+                                <p class="text-[10.5px] text-slate-muted">{{ $r->diproses_oleh }}{{ $r->catatan ? ': '.$r->catatan : '' }}</p>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+
+        {{-- Riwayat absen --}}
+        <section class="ui-card" aria-labelledby="riwayatTitle">
+            <div class="ui-card-head"><h2 id="riwayatTitle" class="ui-card-title">Riwayat 31 hari terakhir</h2></div>
+            @if ($history->isEmpty())
+                <p class="ui-card-body text-[11.5px] text-slate-muted">Belum ada riwayat absen.</p>
+            @else
+                <div class="ui-table-wrap">
+                    <table class="ui-table" data-no-filter>
+                        <thead><tr><th>Tanggal</th><th class="num">Masuk</th><th>Status</th><th class="num">Pulang</th><th class="num">WO</th><th class="num">HC</th></tr></thead>
+                        <tbody>
+                            @foreach ($history as $a)
+                                <tr>
+                                    <td class="whitespace-nowrap tabular-nums">{{ $a->tanggal->translatedFormat('D, d M') }}</td>
+                                    <td class="num">{{ $a->jam_in ? substr($a->jam_in, 0, 5) : '-' }}</td>
+                                    <td>@include('partials.attendance-status', ['a' => $a])</td>
+                                    <td class="num">{{ $a->jam_out ? substr($a->jam_out, 0, 5) : '-' }}</td>
+                                    <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
+                                    <td class="num">{{ $a->aktual_hc ?? '-' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
+    </div>
+
+    {{-- Pop up: Clock-in --}}
+    @if ($stage === 'in')
+        <dialog id="clockInDialog" class="ui-sheet" aria-labelledby="clockInTitle" @if ($openForm === 'in') data-auto-open @endif>
+            <form method="POST" action="{{ route('clock.in') }}" enctype="multipart/form-data" data-clock-form data-lock-submit novalidate>
                 @csrf
-                <div class="ui-card-head">
+                <input type="hidden" name="_form" value="in">
+                <div class="ui-sheet-head">
                     <div>
-                        <h2 class="ui-card-title">Clock-in</h2>
+                        <h2 id="clockInTitle" class="ui-card-title">Clock-in</h2>
                         <p class="ui-card-sub">Isi rencana hari ini, ambil foto selfie, lalu kirim</p>
                     </div>
+                    <button type="button" class="ui-btn ui-btn-touch" data-dialog-close>Tutup</button>
                 </div>
                 <div class="ui-card-body space-y-3">
                     @include('clock.partials.stations', ['name' => 'stasiun_in', 'legend' => 'Stasiun bertugas', 'checked' => old('stasiun_in', $userStations->all())])
@@ -95,17 +188,21 @@
                     </button>
                 </div>
             </form>
-        @elseif ($stage === 'out')
-            @include('clock.partials.plan', ['record' => $today])
-            @include('clock.partials.tracker', ['record' => $today, 'track' => $track])
+        </dialog>
+    @endif
 
-            <form method="POST" action="{{ route('clock.out') }}" enctype="multipart/form-data" class="ui-card" data-clock-form data-lock-submit novalidate>
+    {{-- Pop up: Clock-out --}}
+    @if ($stage === 'out')
+        <dialog id="clockOutDialog" class="ui-sheet" aria-labelledby="clockOutTitle" @if ($openForm === 'out') data-auto-open @endif>
+            <form method="POST" action="{{ route('clock.out') }}" enctype="multipart/form-data" data-clock-form data-lock-submit novalidate>
                 @csrf
-                <div class="ui-card-head">
+                <input type="hidden" name="_form" value="out">
+                <div class="ui-sheet-head">
                     <div>
-                        <h2 class="ui-card-title">Clock-out</h2>
+                        <h2 id="clockOutTitle" class="ui-card-title">Clock-out</h2>
                         <p class="ui-card-sub">Isi capaian hari ini, ambil foto selfie, lalu kirim</p>
                     </div>
+                    <button type="button" class="ui-btn ui-btn-touch" data-dialog-close>Tutup</button>
                 </div>
                 <div class="ui-card-body space-y-3">
                     @unless ($outOpen)
@@ -142,36 +239,54 @@
                     </button>
                 </div>
             </form>
-        @else
-            @include('clock.partials.plan', ['record' => $today])
-        @endif
+        </dialog>
+    @endif
 
-        {{-- Riwayat --}}
-        <section class="ui-card" aria-labelledby="riwayatTitle">
-            <div class="ui-card-head">
-                <h2 id="riwayatTitle" class="ui-card-title">Riwayat 31 hari terakhir</h2>
+    {{-- Pop up: Ajukan izin --}}
+    <dialog id="izinDialog" class="ui-sheet" aria-labelledby="izinTitle" @if ($openForm === 'izin') data-auto-open @endif>
+        <div class="ui-sheet-head">
+            <div>
+                <h2 id="izinTitle" class="ui-card-title">Ajukan izin</h2>
+                <p class="ui-card-sub">Dikirim ke PIC {{ $hasPic ? $user->pic : '(belum ditetapkan)' }}</p>
             </div>
-            @if ($history->isEmpty())
-                <p class="ui-card-body text-[11.5px] text-slate-muted">Belum ada riwayat absen.</p>
-            @else
-                <div class="ui-table-wrap">
-                    <table class="ui-table">
-                        <thead><tr><th>Tanggal</th><th class="num">Masuk</th><th>Status</th><th class="num">Pulang</th><th class="num">WO</th><th class="num">HC</th></tr></thead>
-                        <tbody>
-                            @foreach ($history as $a)
-                                <tr>
-                                    <td class="whitespace-nowrap tabular-nums">{{ $a->tanggal->translatedFormat('D, d M') }}</td>
-                                    <td class="num">{{ $a->jam_in ? substr($a->jam_in, 0, 5) : '-' }}</td>
-                                    <td>@include('partials.attendance-status', ['a' => $a])</td>
-                                    <td class="num">{{ $a->jam_out ? substr($a->jam_out, 0, 5) : '-' }}</td>
-                                    <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
-                                    <td class="num">{{ $a->aktual_hc ?? '-' }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+            <button type="button" class="ui-btn ui-btn-touch" data-dialog-close>Tutup</button>
+        </div>
+        @if (! $hasPic)
+            <div class="ui-card-body"><div class="ui-note ui-note-telat"><p>Kamu belum memiliki PIC. Hubungi Admin untuk menetapkan PIC sebelum mengajukan izin.</p></div></div>
+        @else
+            <form method="POST" action="{{ route('izin.store') }}" class="ui-card-body space-y-3" data-lock-submit novalidate>
+                @csrf
+                <input type="hidden" name="_form" value="izin">
+                <div>
+                    <label for="jenis" class="ui-label">Jenis izin</label>
+                    <select id="jenis" name="jenis" class="ui-input" required>
+                        @foreach (\App\Models\LeaveRequest::JENIS as $j)
+                            <option value="{{ $j }}" @selected(old('jenis', 'Izin Pribadi') === $j)>{{ $j }}</option>
+                        @endforeach
+                    </select>
+                    @include('partials.field-error', ['name' => 'jenis'])
                 </div>
-            @endif
-        </section>
-    </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="dari" class="ui-label">Tanggal mulai</label>
+                        <input id="dari" name="dari" type="date" min="{{ $izinMin }}" max="{{ $izinMax }}" value="{{ old('dari', $izinToday->toDateString()) }}" class="ui-input tabular-nums" required @error('dari') aria-invalid="true" @enderror>
+                        @include('partials.field-error', ['name' => 'dari'])
+                    </div>
+                    <div>
+                        <label for="sampai" class="ui-label">Tanggal selesai</label>
+                        <input id="sampai" name="sampai" type="date" min="{{ $izinMin }}" max="{{ $izinMax }}" value="{{ old('sampai') }}" class="ui-input tabular-nums" @error('sampai') aria-invalid="true" @enderror>
+                        @include('partials.field-error', ['name' => 'sampai'])
+                    </div>
+                </div>
+                <p class="ui-help mt-0!">Tanggal selesai dikosongkan jika hanya satu hari.</p>
+                <div>
+                    <label for="keterangan" class="ui-label">Keterangan</label>
+                    <textarea id="keterangan" name="keterangan" rows="3" maxlength="500" class="ui-input h-auto py-1.5" placeholder="Alasan izin, minimal 5 karakter" required @error('keterangan') aria-invalid="true" @enderror>{{ old('keterangan') }}</textarea>
+                    @include('partials.field-error', ['name' => 'keterangan'])
+                </div>
+                <p class="ui-help mt-0!">Tanggal yang diterima: {{ \Carbon\CarbonImmutable::parse($izinMin)->translatedFormat('d M Y') }} sampai {{ \Carbon\CarbonImmutable::parse($izinMax)->translatedFormat('d M Y') }}, maksimal {{ \App\Services\LeaveService::MAX_DAYS }} hari per pengajuan.</p>
+                <button type="submit" class="ui-btn ui-btn-primary h-12! w-full text-[13px]!" data-busy-label="Mengirim...">Kirim pengajuan</button>
+            </form>
+        @endif
+    </dialog>
 </x-layouts.app>
