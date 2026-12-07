@@ -124,6 +124,11 @@
     .ui-table th:last-child, .ui-table td:last-child { @apply border-r-0; }
     .ui-table .num { @apply text-right tabular-nums; }
     .ui-table .ui-filter-row th { @apply top-8 h-auto bg-page-ground px-1.5 py-[3px] font-normal normal-case; }
+    /* Kepala dua baris: nama kelompok di atas, nama kolom di bawah. */
+    .ui-table .ui-th-group { @apply bg-page-ground text-center text-ink; }
+    .ui-table-grouped thead tr:nth-child(2) th { @apply top-8; }
+    .ui-table-grouped thead tr:nth-child(2) th:last-child { @apply border-r; }
+    .ui-table-grouped .ui-filter-row th { @apply top-16; }
     .ui-filter-input { @apply h-6 w-full min-w-14 rounded-[5px] border border-slate-edge-strong bg-surface px-1.5 text-[11px] font-medium tracking-normal text-ink normal-case outline-none placeholder:text-slate-faint focus:border-sky-action focus:ring-2 focus:ring-sky-action/12; }
 
     /* Navigasi sidebar: aktif = latar biru pucat + garis indikator 2px kiri (DESIGN.md) */

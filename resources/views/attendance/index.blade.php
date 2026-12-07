@@ -53,14 +53,25 @@
             </p>
         @else
             <div class="ui-table-wrap">
-                <table class="ui-table">
+                <table class="ui-table ui-table-grouped">
                     <thead>
                         <tr>
-                            <th>Sales</th><th>Stasiun</th><th>PIC</th>
-                            <th class="num">Masuk</th><th>Status</th><th class="num">Pulang</th>
-                            <th class="num">Target visit</th><th class="num">Target HC</th>
-                            <th class="num">WO</th><th class="num">HC</th><th class="num">Pending</th>
-                            <th>Foto</th><th>Lokasi</th>
+                            <th rowspan="2">Sales</th><th rowspan="2">PIC</th>
+                            <th rowspan="2" class="num">Masuk</th><th rowspan="2">Status</th><th rowspan="2" class="num">Pulang</th>
+                            <th colspan="4" scope="colgroup" class="ui-th-group">Plan</th>
+                            <th colspan="5" scope="colgroup" class="ui-th-group">Aktual</th>
+                            <th rowspan="2">Foto</th><th rowspan="2">Lokasi</th>
+                        </tr>
+                        <tr>
+                            <th data-filter-label="Stasiun plan">Stasiun</th>
+                            <th data-filter-label="Rencana wilayah plan">Rencana wilayah</th>
+                            <th data-filter-label="Target visit" class="num">Target visit</th>
+                            <th data-filter-label="Target HC" class="num">Target HC</th>
+                            <th data-filter-label="Stasiun aktual">Stasiun</th>
+                            <th data-filter-label="Wilayah aktual">Wilayah</th>
+                            <th data-filter-label="WO aktual" class="num">WO</th>
+                            <th data-filter-label="HC aktual" class="num">HC</th>
+                            <th data-filter-label="Pending WO" class="num">Pending</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -70,13 +81,16 @@
                                     <span class="block font-semibold text-ink">{{ $a->nama_sales }}</span>
                                     <span class="mono text-slate-muted">{{ $a->username }}</span>
                                 </td>
-                                <td class="min-w-[140px]">{{ $a->stasiun_in ?: $a->stasiun }}</td>
                                 <td class="whitespace-nowrap">{{ $picByUsername[strtolower($a->username)] ?: '-' }}</td>
                                 <td class="num font-mono">{{ $a->jam_in ? substr($a->jam_in, 0, 5) : '-' }}</td>
                                 <td class="whitespace-nowrap">@include('partials.attendance-status', ['a' => $a])</td>
                                 <td class="num font-mono">{{ $a->jam_out ? substr($a->jam_out, 0, 5) : '-' }}</td>
+                                <td class="min-w-[140px]">{{ $a->stasiun_in ?: $a->stasiun ?: '-' }}</td>
+                                <td class="min-w-[160px]">{{ $a->visit_kemana_in ?: '-' }}</td>
                                 <td class="num">{{ $a->target_visit ?? '-' }}</td>
                                 <td class="num">{{ $a->target_closing_hc ?? '-' }}</td>
+                                <td class="min-w-[140px]">{{ $a->stasiun_out ?: '-' }}</td>
+                                <td class="min-w-[160px]">{{ $a->visit_kemana_out ?: '-' }}</td>
                                 <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
                                 <td class="num">{{ $a->aktual_hc ?? '-' }}</td>
                                 <td class="num">{{ $a->pending_wo ?? '-' }}</td>

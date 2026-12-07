@@ -113,17 +113,26 @@ document.querySelectorAll('details[data-nav-group]').forEach((group) => {
 
 // Filter per kolom untuk semua tabel data: baris input di bawah kepala kolom, memfilter baris yang sedang dimuat.
 document.querySelectorAll('table.ui-table').forEach((table) => {
-    const headRow = table.tHead?.rows[0];
     const body = table.tBodies[0];
-    if (!headRow || !body || table.dataset.noFilter !== undefined) return;
-    const rows = [...body.rows].filter((r) => r.cells.length === headRow.cells.length);
+    if (!table.tHead?.rows.length || !body || table.dataset.noFilter !== undefined) return;
+
+    // Kepala kolom paling bawah untuk tiap kolom, supaya colspan dan rowspan tetap sejajar dengan isi tabel.
+    const columns = [];
+    [...table.tHead.rows].forEach((tr, r) => {
+        let col = 0;
+        [...tr.cells].forEach((th) => {
+            while (columns[col]?.until > r) col++;
+            for (let i = 0; i < th.colSpan; i++) columns[col++] = { th, until: r + th.rowSpan };
+        });
+    });
+    const rows = [...body.rows].filter((r) => r.cells.length === columns.length);
     if (rows.length < 2) return;
 
     const filterRow = document.createElement('tr');
     filterRow.className = 'ui-filter-row';
-    const inputs = [...headRow.cells].map((th, col) => {
+    const inputs = columns.map(({ th }, col) => {
         const cell = document.createElement('th');
-        const label = th.textContent.trim();
+        const label = th.dataset.filterLabel || th.textContent.trim();
         if (th.querySelector('.sr-only') || label === '') {
             filterRow.append(cell);
             return null;
