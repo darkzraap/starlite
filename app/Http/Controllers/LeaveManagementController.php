@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\LeaveRequest;
 use App\Services\LeaveRejected;
 use App\Services\LeaveService;
+use App\Support\ColumnFilter;
 use App\Support\Pagination;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -34,6 +36,18 @@ class LeaveManagementController extends Controller
                 mb_strtolower($search),
             )))
             ->values();
+
+        $rows = ColumnFilter::collection($rows, [
+            'sales' => fn (LeaveRequest $l) => $l->nama_sales.' '.$l->username,
+            'pic' => fn (LeaveRequest $l) => $l->pic,
+            'jenis' => fn (LeaveRequest $l) => $l->jenis,
+            // Tanggal tampil sebagai "07 Des"; tanggal asli (2026-12-07) ikut dicari.
+            'tanggal' => fn (LeaveRequest $l) => collect($l->tanggal_izin ?? [])
+                ->flatMap(fn ($d) => [$d, CarbonImmutable::parse($d)->translatedFormat('d M'), CarbonImmutable::parse($d)->format('d/m/Y')])->all(),
+            'hari' => fn (LeaveRequest $l) => $l->jumlah_hari,
+            'keterangan' => fn (LeaveRequest $l) => $l->keterangan.' '.$l->diproses_oleh.' '.$l->catatan,
+            'status' => fn (LeaveRequest $l) => self::FILTERS[$l->status] ?? 'Menunggu',
+        ]);
 
         return view('izin.index', [
             'rows' => Pagination::of($rows),

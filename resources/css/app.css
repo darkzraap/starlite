@@ -32,6 +32,11 @@
     --color-telat-amber: #b45309;
     --color-telat-wash: #fffbeb;
     --color-telat-edge: #fde68a;
+    /* Khusus titik ODP Maps: versi cerah supaya terbaca di atas ubin peta. Tidak dipakai di luar peta. */
+    --color-map-terisi: #ef4444;
+    --color-map-kosong: #22c55e;
+    --color-map-isolir: #facc15;
+    --color-map-dismantle: #3b82f6;
     --color-izin-violet: #6d28d9;
     --color-izin-wash: #f5f3ff;
     --color-izin-edge: #ddd6fe;
@@ -125,6 +130,20 @@
     /* Baris yang sedang diubah langsung di tabel: sel jadi isian ringkas. */
     .ui-table tr.ui-row-editing, .ui-table tr.ui-row-editing:hover { @apply bg-sky-wash; }
     .ui-table tr.ui-row-editing td { @apply px-1.5 py-1.5 align-middle; }
+    /* Kolom aksi menempel di tepi kanan saat tabel lebar digeser. Garis kiri miliknya sendiri, jadi garis kanan sel sebelumnya dilepas. */
+    .ui-table .ui-col-end { @apply sticky right-0 z-[1] border-l border-slate-edge bg-surface; }
+    .ui-table th.ui-col-end { @apply z-[3]; }
+    .ui-table :is(th, td):has(+ .ui-col-end) { @apply border-r-0; }
+    /* Kolom yang di-freeze menempel di kiri; posisi left diisi freeze.js. Garis tegas di kolom terakhir menandai batas freeze. */
+    .ui-table .ui-col-pin { @apply sticky z-[1] bg-surface; }
+    .ui-table th.ui-col-pin { @apply z-[3]; }
+    .ui-table .ui-col-pin-last { @apply border-r-slate-edge-strong; }
+    .ui-table tbody tr:hover :is(.ui-col-end, .ui-col-pin) { @apply bg-page-ground; }
+    .ui-table tr.ui-row-editing :is(.ui-col-end, .ui-col-pin) { @apply bg-sky-wash; }
+    /* Panel pilihan kolom freeze, melayang di bawah tombolnya. */
+    .ui-freeze-panel { @apply absolute top-full right-0 max-sm:right-auto max-sm:left-0 z-20 mt-1 max-h-80 w-56 overflow-y-auto rounded-lg border border-slate-edge bg-surface p-1; }
+    .ui-freeze-item { @apply flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[12px] text-slate-body hover:bg-page-ground max-md:min-h-11; }
+    .ui-btn-on { @apply border-ink bg-ink text-white hover:border-ink hover:bg-ink-raised; }
     .ui-cell-input { @apply h-[26px] min-w-0 px-1.5 text-[11.5px] max-md:h-[34px] max-md:text-[14px]; }
     .ui-table tr.ui-row-errors td { @apply bg-belum-wash px-3 py-1.5 text-[11px] text-belum-red; }
     .ui-table .num { @apply text-right tabular-nums; }
@@ -140,6 +159,9 @@
     .ui-thumb img { @apply size-9 rounded border border-slate-edge bg-page-ground object-cover; }
     .ui-thumb:hover img { @apply border-sky-action; }
     .ui-thumb[data-failed] img { @apply hidden; }
+    /* Bar di atas tabel yang punya filter kolom: keterangan di kiri, Cari dan Reset di pojok kanan. */
+    .ui-filter-bar { @apply flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-slate-divider px-3 py-1.5; }
+    .ui-filter-note { @apply min-w-0 text-[10.5px] text-slate-muted; }
     .ui-filter-input { @apply h-6 w-full min-w-14 rounded-[5px] border border-slate-edge-strong bg-surface px-1.5 text-[11px] font-medium tracking-normal text-ink normal-case outline-none placeholder:text-slate-faint focus:border-sky-action focus:ring-2 focus:ring-sky-action/12; }
 
     /* Navigasi sidebar: aktif = latar biru pucat + garis indikator 2px kiri (DESIGN.md) */
@@ -147,6 +169,10 @@
     .ui-nav-item i { @apply w-4 text-center text-[13px] text-slate-muted; }
     .ui-nav-item[aria-current='page'] { @apply bg-sky-wash font-bold text-sky-action-deep shadow-[inset_2px_0_0_var(--color-sky-action)]; }
     .ui-nav-item[aria-current='page'] i { @apply text-sky-action; }
+    /* Angka kecil merah di kanan atas label menu dan ikon bar bawah, seperti pangkat (permintaan pengguna). */
+    .ui-nav-count { @apply ml-0.5 align-super text-[9.5px] leading-none font-bold text-alert-red tabular-nums; }
+    .bn-item { @apply relative; }
+    .bn-count { @apply absolute top-0.5 left-1/2 ml-2 text-[10px] leading-none font-bold text-alert-red tabular-nums; }
     .ui-nav-section { @apply mb-1 flex cursor-pointer list-none items-center justify-between rounded-md px-2.5 py-1 text-[8px] font-semibold tracking-[.04em] text-slate-muted uppercase select-none hover:text-ink; }
     .ui-nav-section::-webkit-details-marker { display: none; }
     .ui-nav-section::after { content: '\25BE'; @apply text-[11px] transition-transform duration-[120ms]; }
@@ -185,6 +211,13 @@
     #mobileBottomNav { @apply fixed inset-x-0 bottom-0 z-[1001] hidden items-end border-t border-slate-edge bg-surface px-1.5 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))]; }
     body.has-bottom-nav #mobileBottomNav { @apply max-md:grid; }
     body.has-bottom-nav main { @apply max-md:pb-[76px]; }
+    /* ODP Maps: peta mengisi seluruh area konten di bawah header; di HP berhenti di atas bar navigasi bawah. */
+    .ui-fullmap { @apply fixed top-[3.25rem] right-0 bottom-0 left-0 z-[1] md:left-60; }
+    body.sidebar-collapsed .ui-fullmap, body.no-sidebar .ui-fullmap { @apply md:left-0; }
+    body.has-bottom-nav .ui-fullmap { @apply max-md:bottom-[calc(53px+env(safe-area-inset-bottom))]; }
+    /* Panel yang melayang di atas peta: lapisan mengambang, jadi boleh berbayang tipis supaya terbaca di atas ubin peta. */
+    .ui-map-float { @apply absolute z-10 rounded-[10px] border border-slate-edge bg-surface shadow-[0_8px_24px_-12px_rgb(15_23_42/.35)]; }
+    .ui-map-check { @apply flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-slate-edge bg-surface px-2 text-[11.5px] font-semibold text-slate-body transition-colors duration-[120ms] select-none hover:border-slate-edge-strong has-checked:border-slate-edge-strong has-checked:bg-page-ground has-checked:text-ink max-md:h-11 max-md:text-[12.5px]; }
     #appSidebar { @apply max-md:invisible max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:z-[1003] max-md:h-auto max-md:max-h-[80vh] max-md:w-full max-md:translate-y-[105%] max-md:rounded-t-[14px] max-md:border-t max-md:border-r-0 max-md:border-slate-edge max-md:pb-[env(safe-area-inset-bottom)] max-md:shadow-[0_-12px_32px_-12px_rgb(15_23_42/.25)] max-md:transition-[transform,visibility] max-md:duration-[220ms]; }
     #appSidebar.sheet-open { @apply max-md:visible max-md:translate-y-0; }
     body.sidebar-collapsed #appSidebar { @apply md:hidden!; }

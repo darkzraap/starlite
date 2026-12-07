@@ -21,6 +21,12 @@
                 @include('partials.field-error', ['name' => 'min_clock_out'])
                 <p class="ui-help">Sales belum bisa clock-out sebelum jam ini.</p>
             </div>
+            <div>
+                <label for="odp_radius" class="ui-label">Jarak maksimal evidence ODP (meter)</label>
+                <input id="odp_radius" name="odp_radius" type="number" inputmode="numeric" min="10" max="1000" class="ui-input tabular" value="{{ old('odp_radius', $odpRadius) }}" required @error('odp_radius') aria-invalid="true" @enderror>
+                @include('partials.field-error', ['name' => 'odp_radius'])
+                <p class="ui-help">Evidence ditolak bila posisi sales lebih jauh dari ini ke titik ODP.</p>
+            </div>
         </div>
         <div class="px-3 pb-3 flex justify-end">
             <button type="submit" class="ui-btn ui-btn-primary ui-btn-touch">Simpan jam kerja</button>

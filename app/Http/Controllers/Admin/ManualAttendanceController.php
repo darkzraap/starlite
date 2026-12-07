@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\User;
 use App\Services\AttendanceRejected;
 use App\Services\ManualAttendanceService;
+use App\Support\ColumnFilter;
 use App\Support\Pagination;
 use App\Support\Roles;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +25,14 @@ class ManualAttendanceController extends Controller
             'sales' => User::query()->whereHas('roles', fn ($q) => $q->where('name', Roles::SALES))->orderBy('name')->get(['id', 'name', 'username', 'stasiun']),
             'recent' => Attendance::query()
                 ->where(fn ($q) => $q->where('koordinat_in', 'like', 'MANUAL%')->orWhere('koordinat_out', 'like', 'MANUAL%'))
-                ->orderByDesc('updated_at')->orderByDesc('id')->paginate(Pagination::PER_PAGE),
+                ->tap(fn ($q) => ColumnFilter::query($q, [
+                    'tanggal' => ColumnFilter::date('tanggal'),
+                    'sales' => ['nama_sales', 'username'],
+                    'masuk' => 'jam_in',
+                    'pulang' => 'jam_out',
+                    'keterangan' => ['koordinat_in', 'koordinat_out'],
+                ]))
+                ->orderByDesc('updated_at')->orderByDesc('id')->paginate(Pagination::PER_PAGE)->withQueryString(),
             'today' => now('Asia/Jakarta')->toDateString(),
         ]);
     }
@@ -46,7 +54,8 @@ class ManualAttendanceController extends Controller
             'aktual_hc' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'pending_wo' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'cid' => ['nullable', 'string', 'max:2000'],
-        ], [], ['user_id' => 'sales', 'alasan' => 'alasan input manual', 'jam' => 'jam', 'tanggal' => 'tanggal']);
+            'odp' => ['nullable', 'string', 'max:3000'],
+        ], [], ['odp' => 'kode ODP', 'user_id' => 'sales', 'alasan' => 'alasan input manual', 'jam' => 'jam', 'tanggal' => 'tanggal']);
 
         $sales = User::query()->findOrFail($data['user_id']);
         if (! $sales->hasRole(Roles::SALES)) {

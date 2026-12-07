@@ -47,20 +47,21 @@
     </section>
 
     <section class="ui-card" aria-label="Rekap per sales">
-        @if ($rows->isEmpty())
+        @if ($rows->isEmpty() && ! \App\Support\ColumnFilter::active())
             <p class="ui-card-body text-[11.5px] text-slate-muted">Tidak ada sales yang cocok dengan filter ini.</p>
         @else
             <div class="ui-table-wrap">
                 <table class="ui-table">
                     <thead>
                         <tr>
-                            <th>Sales</th><th>Kontrak</th><th>Stasiun</th>
-                            <th class="num">Belum in</th><th class="num">Izin</th><th class="num">Hadir</th><th class="num">Tepat</th><th class="num">Telat</th>
-                            <th class="num">Belum out</th><th class="num">Lengkap</th><th class="num">Km</th>
-                            <th class="num">Visit</th><th class="num">WO</th><th class="num">Target HC</th><th class="num">HC</th>
+                            <th data-filter="sales">Sales</th><th data-filter="kontrak">Kontrak</th><th data-filter="stasiun">Stasiun</th>
+                            <th data-filter="belum_in" class="num">Belum in</th><th data-filter="izin" class="num">Izin</th><th data-filter="hadir" class="num">Hadir</th><th data-filter="tepat" class="num">Tepat</th><th data-filter="telat" class="num">Telat</th>
+                            <th data-filter="belum_out" class="num">Belum out</th><th data-filter="lengkap" class="num">Lengkap</th><th data-filter="km" class="num">Km</th>
+                            <th data-filter="visit" class="num">Visit</th><th data-filter="odp_plan" class="num">ODP plan</th><th data-filter="odp_aktual" class="num">ODP evidence</th><th data-filter="wo" class="num">WO</th><th data-filter="target_hc" class="num">Target HC</th><th data-filter="hc" class="num">HC</th>
                         </tr>
                     </thead>
                     <tbody>
+                        @include('partials.filter-empty', ['rows' => $rows, 'colspan' => 17])
                         @foreach ($rows as $r)
                             @php $u = $r['user']; @endphp
                             <tr>
@@ -76,6 +77,8 @@
                                 <td class="num">{{ $r['lengkap'] }}</td>
                                 <td class="num">{{ $km($r['km']) }}<span class="block text-[10px] text-slate-muted">rata {{ $km($r['km_avg']) }}</span></td>
                                 <td class="num">{{ $r['target_visit'] }}</td>
+                                <td class="num">{{ $r['odp_plan'] }}</td>
+                                <td class="num {{ $r['odp_aktual'] < $r['odp_plan'] ? 'font-semibold text-telat-amber' : '' }}">{{ $r['odp_aktual'] }}</td>
                                 <td class="num">{{ $r['wo'] }}<span class="block text-[10px] text-slate-muted">pending {{ $r['pending_wo'] }}</span></td>
                                 <td class="num">{{ $r['target_hc'] }}</td>
                                 <td class="num font-semibold {{ $r['target_hc'] && $r['hc'] >= $r['target_hc'] ? 'text-hadir-green' : 'text-ink' }}">{{ $r['hc'] }}</td>

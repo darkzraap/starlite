@@ -14,6 +14,8 @@ class ClockInRequest extends FormRequest
             'target_visit' => ['required', 'integer', 'min:0', 'max:999'],
             'target_closing_hc' => ['nullable', 'integer', 'min:0', 'max:999'],
             'visit_kemana_in' => ['required', 'string', 'max:500'],
+            'odp_ids' => ['nullable', 'array', 'max:100'],
+            'odp_ids.*' => ['integer', 'distinct'],
             ...LocationRules::rules(),
         ];
     }
@@ -25,6 +27,7 @@ class ClockInRequest extends FormRequest
             'target_visit' => 'target kunjungan',
             'target_closing_hc' => 'target closing HC',
             'visit_kemana_in' => 'rencana wilayah kunjungan',
+            'odp_ids' => 'rencana kunjungan ODP',
             ...LocationRules::attributes(),
         ];
     }

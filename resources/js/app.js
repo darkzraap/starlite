@@ -85,6 +85,15 @@ if (document.querySelector('[data-gps-tracker]')) {
 if (document.querySelector('[data-odp-table]')) {
     import('./odp-edit.js');
 }
+if (document.getElementById('odpMap')) {
+    import('./odp-map.js');
+}
+if (document.querySelector('[data-freeze-panel]')) {
+    import('./freeze.js');
+}
+if (document.querySelector('[data-odp-picker], [data-odp-evidence-form]')) {
+    import('./odp-picker.js');
+}
 
 // Tombol dengan data-copy menyalin teksnya ke clipboard (untuk ditempel ke WhatsApp).
 document.querySelectorAll('[data-copy]').forEach((btn) =>
@@ -114,10 +123,22 @@ document.querySelectorAll('details[data-nav-group]').forEach((group) => {
     });
 });
 
-// Filter per kolom untuk semua tabel data: baris input di bawah kepala kolom, memfilter baris yang sedang dimuat.
+// Filter per kolom (di server): kolom dengan data-filter="kunci" mendapat isian di bawah kepalanya.
+// Enter atau tombol Cari memuat ulang halaman dengan ?f[kunci]=teks, jadi hasilnya berlaku untuk semua halaman tabel.
+const FILTER_PREFIX = 'f[';
+const currentFilters = () => [...new URL(location.href).searchParams].filter(([name]) => name.startsWith(FILTER_PREFIX));
+
+function goWithFilters(filters) {
+    const url = new URL(location.href);
+    [...url.searchParams.keys()].filter((name) => name.startsWith(FILTER_PREFIX) || name === 'page').forEach((name) => url.searchParams.delete(name));
+    filters.forEach(([key, value]) => url.searchParams.set(`${FILTER_PREFIX}${key}]`, value));
+    const loadingDialog = document.getElementById('pageLoading');
+    if (loadingDialog && !loadingDialog.open) loadingDialog.showModal();
+    location.assign(url);
+}
+
 document.querySelectorAll('table.ui-table').forEach((table) => {
-    const body = table.tBodies[0];
-    if (!table.tHead?.rows.length || !body || table.dataset.noFilter !== undefined) return;
+    if (!table.tHead?.querySelector('th[data-filter]')) return;
 
     // Kepala kolom paling bawah untuk tiap kolom, supaya colspan dan rowspan tetap sejajar dengan isi tabel.
     const columns = [];
@@ -128,38 +149,77 @@ document.querySelectorAll('table.ui-table').forEach((table) => {
             for (let i = 0; i < th.colSpan; i++) columns[col++] = { th, until: r + th.rowSpan };
         });
     });
-    const rows = [...body.rows].filter((r) => r.cells.length === columns.length);
-    if (rows.length < 2) return;
 
+    const active = new Map(currentFilters().map(([name, value]) => [name.slice(FILTER_PREFIX.length, -1), value]));
     const filterRow = document.createElement('tr');
     filterRow.className = 'ui-filter-row';
-    const inputs = columns.map(({ th }, col) => {
+    const inputs = columns.map(({ th }) => {
         const cell = document.createElement('th');
-        const label = th.dataset.filterLabel || th.textContent.trim();
-        if (th.querySelector('.sr-only') || label === '') {
-            filterRow.append(cell);
-            return null;
-        }
+        if (th.classList.contains('ui-col-end')) cell.classList.add('ui-col-end');
+        filterRow.append(cell);
+        const key = th.dataset.filter;
+        if (!key) return null;
         const input = document.createElement('input');
         input.type = 'search';
         input.className = 'ui-filter-input';
-        // Di tabel berhalaman, filter kolom hanya menyaring baris halaman yang terbuka.
-        input.placeholder = table.closest('.ui-card')?.querySelector('[data-pagination]') ? 'Di halaman ini' : 'Filter';
-        input.setAttribute('aria-label', 'Filter kolom ' + label);
+        input.placeholder = 'Filter';
+        input.value = active.get(key) ?? '';
+        input.setAttribute('aria-label', 'Filter kolom ' + (th.dataset.filterLabel || th.textContent.trim()));
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                apply();
+            }
+        });
         cell.append(input);
-        filterRow.append(cell);
-        return { input, col };
+        return { key, input };
     }).filter(Boolean);
-    if (!inputs.length) return;
     table.tHead.append(filterRow);
 
-    const apply = () => {
-        const terms = inputs.map(({ input, col }) => [col, input.value.trim().toLowerCase()]).filter(([, v]) => v);
-        rows.forEach((row) => {
-            row.hidden = !terms.every(([col, v]) => row.cells[col].textContent.toLowerCase().includes(v));
+    const apply = () => goWithFilters(inputs.map(({ key, input }) => [key, input.value.trim()]).filter(([, value]) => value));
+
+    // Bar di atas tabel: keterangan, jumlah filter aktif, tombol Cari dan Reset di pojok kanan.
+    const bar = document.createElement('div');
+    bar.className = 'ui-filter-bar';
+    const note = document.createElement('p');
+    note.className = 'ui-filter-note';
+    note.textContent = active.size
+        ? `${active.size} filter kolom aktif, berlaku untuk semua halaman.`
+        : 'Filter per kolom berlaku untuk semua halaman. Ketik lalu tekan Enter atau Cari.';
+    const search = document.createElement('button');
+    search.type = 'button';
+    search.className = 'ui-btn ui-btn-primary ui-btn-touch';
+    search.textContent = 'Cari';
+    search.addEventListener('click', apply);
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'ui-btn ui-btn-touch';
+    reset.textContent = 'Reset';
+    reset.disabled = active.size === 0;
+    reset.addEventListener('click', () => goWithFilters([]));
+    const actions = document.createElement('div');
+    actions.className = 'flex shrink-0 gap-1.5';
+    actions.append(search, reset);
+    bar.append(note, actions);
+    (table.closest('.ui-table-wrap') ?? table).before(bar);
+});
+
+// Form GET lain di halaman yang sama (cari, tanggal, status) membawa filter kolom yang sedang aktif.
+document.querySelectorAll('form[method="GET" i], form:not([method])').forEach((form) => {
+    const target = new URL(form.action || location.href, location.href);
+    if (target.pathname !== location.pathname) return;
+    form.addEventListener('submit', () => {
+        form.querySelectorAll('input[data-carried-filter]').forEach((input) => input.remove());
+        currentFilters().forEach(([name, value]) => {
+            if (form.elements.namedItem(name)) return;
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            input.dataset.carriedFilter = '';
+            form.append(input);
         });
-    };
-    inputs.forEach(({ input }) => input.addEventListener('input', apply));
+    });
 });
 
 // Foto absen: thumbnail dibuka besar di pop up. Thumbnail yang gagal dimuat tetap berperilaku sebagai tautan biasa.

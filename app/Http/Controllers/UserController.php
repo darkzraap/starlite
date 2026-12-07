@@ -8,6 +8,7 @@ use App\Models\Station;
 use App\Models\User;
 use App\Services\AccountDeletionService;
 use App\Services\PicAccountService;
+use App\Support\ColumnFilter;
 use App\Support\Pagination;
 use App\Support\Roles;
 use Illuminate\Http\RedirectResponse;
@@ -33,6 +34,11 @@ class UserController extends Controller
                 ->orWhere('stasiun', 'like', "%{$search}%")
                 ->orWhere('pic', 'like', "%{$search}%")))
             ->when($role, fn ($q) => $q->whereHas('roles', fn ($r) => $r->where('name', $role)))
+            ->tap(fn ($q) => ColumnFilter::query($q, [
+                'nama' => 'name', 'username' => 'username', 'status' => 'status', 'stasiun' => 'stasiun',
+                'provinsi' => 'provinsi', 'pic' => 'pic',
+                'role' => fn ($q, $term) => $q->whereHas('roles', fn ($r) => $r->where('name', 'like', ColumnFilter::like($term))),
+            ]))
             ->orderBy('name')
             ->paginate(Pagination::PER_PAGE)
             ->withQueryString();

@@ -14,6 +14,7 @@ use App\Models\LeaveRequest;
 use App\Models\Setting;
 use App\Models\Station;
 use App\Models\User;
+use App\Support\ColumnFilter;
 use App\Support\Pagination;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,11 +38,32 @@ class ImportController extends Controller
 
     public function index(Request $request): View
     {
+        $targetLabels = array_map(fn (ImportTarget $t) => $t->label(), $this->registry->all());
+        $runs = ImportRun::query()->with('user')
+            ->tap(fn ($q) => ColumnFilter::query($q, [
+                'waktu' => ColumnFilter::date('created_at'),
+                'data' => ColumnFilter::labels(array_combine(
+                    array_values($targetLabels),
+                    array_map(fn (string $key) => fn ($q) => $q->where('target', $key), array_keys($targetLabels)),
+                )),
+                'file' => 'filename',
+                'mode' => ColumnFilter::labels([
+                    'Tambah dan perbarui' => fn ($q) => $q->where('mode', ImportService::MODE_UPSERT),
+                    'Tambah saja' => fn ($q) => $q->where('mode', '!=', ImportService::MODE_UPSERT),
+                ]),
+                'total' => 'total_rows', 'baru' => 'created_rows', 'diperbarui' => 'updated_rows',
+                'dilewati' => 'skipped_rows', 'gagal' => 'failed_rows',
+                'oleh' => fn ($q, $term) => $q->whereHas('user', fn ($u) => $u->where('name', 'like', ColumnFilter::like($term))),
+            ]))
+            ->latest()->latest('id')->paginate(Pagination::PER_PAGE)->withQueryString();
+
         return view('import.index', [
             'targets' => array_filter($this->registry->all(), fn (ImportTarget $t) => $t->listed()),
+            // Riwayat juga memuat impor yang tidak ada di daftar pilihan (mis. ODP dari halaman stasiun).
+            'targetLabels' => $targetLabels,
             'selected' => $request->old('target', $request->query('target', 'users')),
             'modes' => ImportService::MODES,
-            'runs' => ImportRun::query()->with('user')->latest()->latest('id')->paginate(Pagination::PER_PAGE),
+            'runs' => $runs,
             'result' => ImportRun::query()->find(session('import_result')),
             'existing' => [
                 'users' => User::query()->count(),
@@ -113,7 +135,14 @@ class ImportController extends Controller
         $limit = ImportService::PREVIEW_LIMIT;
         $positions = $header['index'];
 
-        $counts = $this->service->analyze($target, $file, $meta['mode'], function ($line, $attributes, $action, $row) use (&$rows, $limit, $show, $target) {
+        $actionLabels = ['create' => 'Baru', 'update' => 'Diperbarui', 'skip' => 'Dilewati', 'error' => 'Gagal'];
+        $filters = ['baris' => fn (array $r) => $r['line'], 'hasil' => fn (array $r) => $actionLabels[$r['action']] ?? $r['action'], 'keterangan' => fn (array $r) => [...$r['errors'], ...$r['warnings']]];
+        foreach ($target->previewColumns() as $i => $column) {
+            $filters['c'.$i] = fn (array $r) => $r['cells'][$column];
+        }
+        $filtering = ColumnFilter::active($request);
+
+        $counts = $this->service->analyze($target, $file, $meta['mode'], function ($line, $attributes, $action, $row) use (&$rows, $limit, $show, $target, $filters, $filtering) {
             $matches = match ($show) {
                 'error' => $action === 'error',
                 'warning' => $action !== 'error' && $row->warnings !== [],
@@ -126,7 +155,11 @@ class ImportController extends Controller
             foreach ($target->previewColumns() as $column) {
                 $cells[$column] = $row->raw($column);
             }
-            $rows[] = ['line' => $line, 'action' => $action, 'cells' => $cells, 'errors' => $row->errors, 'warnings' => $row->warnings];
+            $item = ['line' => $line, 'action' => $action, 'cells' => $cells, 'errors' => $row->errors, 'warnings' => $row->warnings];
+            if ($filtering && ColumnFilter::collection(collect([$item]), $filters)->isEmpty()) {
+                return;
+            }
+            $rows[] = $item;
         });
 
         return view('import.preview', [

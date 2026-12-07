@@ -16,7 +16,7 @@
             </div>
         </form>
 
-        @if ($stations->isEmpty())
+        @if ($stations->isEmpty() && ! \App\Support\ColumnFilter::active())
             <div class="ui-card-body text-[11.5px] text-slate-muted">
                 @if ($search !== '')
                     Tidak ada stasiun yang cocok dengan "{{ $search }}".
@@ -27,8 +27,9 @@
         @else
             <div class="ui-table-wrap">
                 <table class="ui-table">
-                    <thead><tr><th>Stasiun</th><th>Kota</th><th>ID</th><th class="num">Sales</th><th>Diubah</th><th><span class="sr-only">Aksi</span></th></tr></thead>
+                    <thead><tr><th data-filter="nama">Stasiun</th><th data-filter="kota">Kota</th><th data-filter="id">ID</th><th class="num">Sales</th><th>Diubah</th><th><span class="sr-only">Aksi</span></th></tr></thead>
                     <tbody>
+                        @include('partials.filter-empty', ['rows' => $stations, 'colspan' => 6])
                         @foreach ($stations as $station)
                             <tr>
                                 <td class="font-semibold text-ink">{{ $station->nama }}</td>

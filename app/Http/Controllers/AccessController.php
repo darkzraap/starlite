@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\ColumnFilter;
 use App\Support\Pagination;
 use App\Support\Roles;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,6 +25,15 @@ class AccessController extends Controller
             ->with(['roles', 'permissions'])
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('username', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%")->orWhere('pic', 'like', "%{$search}%")))
+            ->tap(fn ($q) => ColumnFilter::query($q, [
+                'nama' => 'name', 'username' => 'username',
+                'role' => fn ($q, $term) => $q->whereHas('roles', fn ($r) => $r->where('name', 'like', ColumnFilter::like($term))),
+                // Kolom ini menampilkan label izin, jadi isian dicocokkan ke label lalu ke nama permission-nya.
+                'akses' => function ($q, $term) {
+                    $names = collect(Roles::GRANTABLE)->filter(fn ($info, $name) => str_contains(mb_strtolower($info[0].' '.$name), mb_strtolower($term)))->keys();
+                    $q->whereHas('permissions', fn ($p) => $p->whereIn('name', $names->all() ?: ['']));
+                },
+            ]))
             ->orderBy('name')->paginate(Pagination::PER_PAGE)->withQueryString();
 
         return view('access.index', compact('users', 'search'));

@@ -12,13 +12,14 @@
             </div>
         </form>
 
-        @if ($users->isEmpty())
+        @if ($users->isEmpty() && ! \App\Support\ColumnFilter::active())
             <p class="ui-card-body text-[11.5px] text-slate-muted">Tidak ada akun yang cocok.</p>
         @else
             <div class="ui-table-wrap">
                 <table class="ui-table">
-                    <thead><tr><th>Nama</th><th>Username</th><th>Role</th><th class="num">Jumlah</th><th>Akses tambahan</th><th><span class="sr-only">Aksi</span></th></tr></thead>
+                    <thead><tr><th data-filter="nama">Nama</th><th data-filter="username">Username</th><th data-filter="role">Role</th><th class="num">Jumlah</th><th data-filter="akses">Akses tambahan</th><th><span class="sr-only">Aksi</span></th></tr></thead>
                     <tbody>
+                        @include('partials.filter-empty', ['rows' => $users, 'colspan' => 6])
                         @foreach ($users as $u)
                             @php $extra = $u->getDirectPermissions(); @endphp
                             <tr>

@@ -5,13 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\Odp;
 use App\Models\OdpPort;
 use App\Models\Station;
+use App\Support\ColumnFilter;
 use App\Support\OdpTemplate;
 use App\Support\Pagination;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use ZipArchive;
 
 /** Database ODP Track per stasiun: satu baris per port, diisi lewat impor Excel di halaman stasiunnya. */
 class OdpController extends Controller
@@ -35,6 +38,7 @@ class OdpController extends Controller
                 $like = '%'.addcslashes($search, '\\%_').'%';
                 $w->where('nama', 'like', $like)->orWhere('kota', 'like', $like);
             }))
+            ->tap(fn ($q) => ColumnFilter::query($q, ['stasiun' => 'nama', 'kota' => 'kota']))
             ->orderByDesc('odps_count')->orderBy('kota')->orderBy('nama')
             ->paginate(Pagination::PER_PAGE)
             ->withQueryString();
@@ -68,7 +72,13 @@ class OdpController extends Controller
                 foreach (['odps.kode', 'odps.odc', 'odps.kecamatan', 'odps.kelurahan', 'odp_ports.id_pelanggan', 'odp_ports.sn_ont'] as $column) {
                     $w->orWhere($column, 'like', $like);
                 }
-            }));
+            }))
+            ->tap(fn ($q) => ColumnFilter::query($q, [
+                'kode' => 'odps.kode', 'odc' => 'odps.odc', 'port' => 'odp_ports.port', 'status_port' => 'odp_ports.status',
+                'id_pelanggan' => 'odp_ports.id_pelanggan', 'sn_ont' => 'odp_ports.sn_ont', 'remark' => 'odp_ports.remark',
+                'status_odp' => 'odps.status', 'kota' => 'odps.kota', 'kecamatan' => 'odps.kecamatan', 'kelurahan' => 'odps.kelurahan',
+                'latitude' => 'odps.latitude', 'longitude' => 'odps.longitude', 'keterangan' => 'odps.keterangan', 'link_maps' => 'odps.link_maps',
+            ]));
 
         $counts = (clone $query)->selectRaw('odp_ports.status, COUNT(*) as total')->groupBy('odp_ports.status')->pluck('total', 'status');
 
@@ -97,6 +107,44 @@ class OdpController extends Controller
     public function template(Station $station): BinaryFileResponse
     {
         return $this->excel($station, export: false);
+    }
+
+    /** Template semua stasiun dalam satu ZIP. Tiap file tetap terkunci ke stasiunnya sendiri. */
+    public function templates(): BinaryFileResponse|RedirectResponse
+    {
+        $stations = Station::query()->orderBy('kota')->orderBy('nama')->get();
+        if ($stations->isEmpty()) {
+            return redirect()->route('odp.index')->with('error', 'Belum ada stasiun untuk dibuatkan template.');
+        }
+
+        $zipPath = tempnam(sys_get_temp_dir(), 'odpzip');
+        $zip = new ZipArchive;
+        $zip->open($zipPath, ZipArchive::OVERWRITE);
+
+        $parts = [];
+        $names = [];
+        foreach ($stations as $station) {
+            $part = tempnam(sys_get_temp_dir(), 'odp');
+            (new OdpTemplate)->save($station, $part);
+            $parts[] = $part;
+
+            // Nama berbeda bisa jadi slug yang sama (mis. "Stasiun A" dan "Stasiun-A"), jadi yang kedua diberi ID stasiun.
+            $name = OdpTemplate::filename($station);
+            if (isset($names[$name])) {
+                $name = str_replace('.xlsx', "-{$station->id}.xlsx", $name);
+            }
+            $names[$name] = true;
+            $zip->addFile($part, $name);
+        }
+        $zip->close();
+
+        foreach ($parts as $part) {
+            @unlink($part);
+        }
+
+        $filename = 'template-odp-semua-stasiun-'.CarbonImmutable::now('Asia/Jakarta')->format('Ymd-Hi').'.zip';
+
+        return response()->download($zipPath, $filename, ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
     }
 
     /** Data port stasiun ini apa adanya. Formatnya sama dengan template, jadi bisa diimpor ulang. */

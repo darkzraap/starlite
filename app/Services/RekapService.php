@@ -24,6 +24,7 @@ class RekapService
         $usernames = $sales->map(fn (User $s) => strtolower($s->username))->all();
 
         $logs = Attendance::query()
+            ->with('odpVisits')
             ->when($from, fn ($q) => $q->whereDate('tanggal', '>=', $from))
             ->when($to, fn ($q) => $q->whereDate('tanggal', '<=', $to))
             ->get()
@@ -82,6 +83,8 @@ class RekapService
                 'wo' => (int) $mine->sum('aktual_wo'),
                 'hc' => (int) $mine->sum('aktual_hc'),
                 'pending_wo' => (int) $mine->sum('pending_wo'),
+                'odp_plan' => $mine->sum(fn (Attendance $a) => $a->odpPlan()->count()),
+                'odp_aktual' => $mine->sum(fn (Attendance $a) => $a->odpDone()->count()),
                 'km' => $totalKm,
                 'km_avg' => $hadir ? $totalKm / $hadir : 0,
             ];

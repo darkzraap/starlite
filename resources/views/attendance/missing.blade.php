@@ -15,13 +15,14 @@
 
         @if ($salesCount === 0)
             <p class="ui-card-body text-[11.5px] text-slate-muted">Belum ada akun sales{{ $scoped ? ' dengan PIC '.auth()->user()->picName() : '' }}.</p>
-        @elseif ($missing->isEmpty())
+        @elseif ($missing->isEmpty() && ! \App\Support\ColumnFilter::active())
             <div class="ui-card-body"><div class="ui-note ui-note-hadir"><p>Semua sales sudah clock-in pada tanggal ini.</p></div></div>
         @else
             <div class="ui-table-wrap">
                 <table class="ui-table">
-                    <thead><tr><th>Sales</th><th>Stasiun</th><th>Provinsi</th><th>PIC</th><th>Status</th></tr></thead>
+                    <thead><tr><th data-filter="sales">Sales</th><th data-filter="stasiun">Stasiun</th><th data-filter="provinsi">Provinsi</th><th data-filter="pic">PIC</th><th data-filter="status">Status</th></tr></thead>
                     <tbody>
+                        @include('partials.filter-empty', ['rows' => $missing, 'colspan' => 5])
                         @foreach ($missing as ['user' => $s, 'leave' => $leave])
                             <tr>
                                 <td class="whitespace-nowrap">

@@ -5,7 +5,7 @@
 @endphp
 <x-layouts.app title="Absen Manual" breadcrumb="Menu Utama">
     <div class="ui-note ui-note-telat" role="note">
-        <p>Untuk sales yang terkendala HP. Data ditandai "MANUAL" beserta alasan dan nama admin, tanpa foto dan peta.</p>
+        <p>Untuk sales yang terkendala HP. Data ditandai "MANUAL" beserta alasan dan nama admin, tanpa foto dan peta. Clock-out manual tidak menunggu evidence ODP.</p>
     </div>
 
     <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -44,6 +44,12 @@
                         <label for="visit_{{ $type }}" class="ui-label">{{ $type === 'IN' ? 'Rencana wilayah kunjungan' : 'Realisasi wilayah kunjungan' }}</label>
                         <input id="visit_{{ $type }}" name="visit_kemana" value="{{ $o($f, 'visit_kemana') }}" class="ui-input">
                     </div>
+                    <div>
+                        <label for="odp_{{ $type }}" class="ui-label">{{ $type === 'IN' ? 'Rencana kunjungan ODP' : 'ODP yang dikunjungi' }}</label>
+                        <textarea id="odp_{{ $type }}" name="odp" rows="2" class="ui-input mono h-auto py-1.5" placeholder="Kode ODP, pisahkan dengan koma atau baris baru">{{ $o($f, 'odp') }}</textarea>
+                        @if ($err($bag, 'odp'))<p class="ui-error">{{ $err($bag, 'odp') }}</p>@endif
+                        <p class="ui-help">{{ $type === 'IN' ? 'Dicatat sebagai plan, tanpa foto.' : 'Dicatat sebagai kunjungan aktual tanpa foto dan tanpa cek jarak. Plan yang belum ber-evidence dan tidak ditulis dianggap tidak dikunjungi. Kosongkan bila daftar kunjungan tidak berubah.' }}</p>
+                    </div>
                     @if ($type === 'IN')
                         <div class="grid grid-cols-2 gap-3">
                             <div><label for="tv" class="ui-label">Target kunjungan</label><input id="tv" name="target_visit" type="number" min="0" value="{{ $o($f, 'target_visit') }}" class="ui-input tabular-nums"></div>
@@ -73,13 +79,14 @@
 
     <section class="ui-card" aria-labelledby="riwayatManual">
         <div class="ui-card-head"><h2 id="riwayatManual" class="ui-card-title">Riwayat absen manual</h2><span class="ui-card-sub">terbaru di atas</span></div>
-        @if ($recent->isEmpty())
+        @if ($recent->isEmpty() && ! \App\Support\ColumnFilter::active())
             <p class="ui-card-body text-[11.5px] text-slate-muted">Belum ada absen manual.</p>
         @else
             <div class="ui-table-wrap">
                 <table class="ui-table">
-                    <thead><tr><th>Tanggal</th><th>Sales</th><th class="num">Masuk</th><th class="num">Pulang</th><th>Keterangan</th></tr></thead>
+                    <thead><tr><th data-filter="tanggal" data-filter-label="Tanggal (contoh 07/12/2026)">Tanggal</th><th data-filter="sales">Sales</th><th data-filter="masuk" class="num">Clock-in</th><th data-filter="pulang" class="num">Clock-out</th><th data-filter="keterangan">Keterangan</th></tr></thead>
                     <tbody>
+                        @include('partials.filter-empty', ['rows' => $recent, 'colspan' => 5])
                         @foreach ($recent as $a)
                             <tr>
                                 <td class="whitespace-nowrap tabular-nums">{{ $a->tanggal->translatedFormat('d M Y') }}</td>
@@ -87,8 +94,8 @@
                                 <td class="num font-mono">{{ $a->jam_in ? substr($a->jam_in, 0, 5) : '-' }}</td>
                                 <td class="num font-mono">{{ $a->jam_out ? substr($a->jam_out, 0, 5) : '-' }}</td>
                                 <td class="min-w-[220px] text-[11px] text-slate-body">
-                                    @if (str_starts_with((string) $a->koordinat_in, 'MANUAL'))<span class="block">Masuk: {{ $a->koordinat_in }}</span>@endif
-                                    @if (str_starts_with((string) $a->koordinat_out, 'MANUAL'))<span class="block">Pulang: {{ $a->koordinat_out }}</span>@endif
+                                    @if (str_starts_with((string) $a->koordinat_in, 'MANUAL'))<span class="block">Clock-in: {{ $a->koordinat_in }}</span>@endif
+                                    @if (str_starts_with((string) $a->koordinat_out, 'MANUAL'))<span class="block">Clock-out: {{ $a->koordinat_out }}</span>@endif
                                 </td>
                             </tr>
                         @endforeach

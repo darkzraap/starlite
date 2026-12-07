@@ -12,6 +12,7 @@ use App\Models\Station;
 use App\Services\AttendanceRejected;
 use App\Services\AttendanceService;
 use App\Services\LeaveService;
+use App\Services\OdpVisitService;
 use App\Support\Timezone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,6 +37,15 @@ class ClockController extends Controller
         $month = $months->contains($request->query('bulan')) ? $request->query('bulan') : $now->format('Y-m');
         $monthRows = $byMonth->get($month, collect());
 
+        $today = $this->attendance->today($user)?->load('odpVisits.odp:id,latitude,longitude');
+        $odpMissing = collect();
+        if ($today && ! $today->jam_out) {
+            $odpMissing = $today->odpActive()->reject->hasEvidence()->pluck('kode');
+            if ($today->odpActive()->isEmpty() && $today->odpPlan()->isNotEmpty()) {
+                $odpMissing = collect(['minimal 1 ODP']);
+            }
+        }
+
         return view('clock.show', $this->leaves->dashboard($user) + [
             'months' => $months,
             'month' => $month,
@@ -44,14 +54,16 @@ class ClockController extends Controller
             'user' => $user,
             'zone' => $zone,
             'now' => $now,
-            'today' => $today = $this->attendance->today($user),
+            'today' => $today,
+            'odpMissing' => $odpMissing,
+            'radius' => OdpVisitService::radius(),
             'track' => $today ? GpsTrack::query()->where('attendance_legacy_id', $today->legacy_id)->first() : null,
             'maxClockIn' => Setting::value(Setting::MAX_CLOCK_IN),
             'minClockOut' => Setting::value(Setting::MIN_CLOCK_OUT),
             'stations' => Station::query()->orderBy('kota')->orderBy('nama')->get(['kota', 'nama']),
             'history' => Attendance::query()
                 ->whereRaw('LOWER(username) = ?', [strtolower($user->username)])
-                ->orderByDesc('tanggal')->limit(31)->get(),
+                ->with('odpVisits')->orderByDesc('tanggal')->limit(31)->get(),
         ]);
     }
 

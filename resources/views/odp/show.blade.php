@@ -72,30 +72,43 @@
                     <a href="{{ route('odp.show', [$station, ...array_filter(['status' => $name, 'q' => $search])]) }}" class="ui-pill {{ $status === $name ? 'ui-pill-active' : '' }}" @if ($status === $name) aria-current="true" @endif>{{ $name }} <span class="ui-pill-count">{{ $fmt($counts[$name] ?? 0) }}</span></a>
                 @endforeach
             </div>
-            <div class="flex w-full items-center gap-1.5 sm:w-auto">
+            <div class="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap">
                 @if ($status)<input type="hidden" name="status" value="{{ $status }}">@endif
                 <label for="q" class="sr-only">Cari</label>
-                <input id="q" name="q" type="search" value="{{ $search }}" class="ui-input sm:w-72" placeholder="Cari ODP, ODC, pelanggan, SN">
+                <input id="q" name="q" type="search" value="{{ $search }}" class="ui-input max-sm:basis-full sm:w-72" placeholder="Cari ODP, ODC, pelanggan, SN">
                 <button type="submit" class="ui-btn ui-btn-touch">Cari</button>
+                @if ($rows->isNotEmpty() || $canEdit)
+                    <div class="relative shrink-0">
+                        <button type="button" class="ui-btn ui-btn-touch" aria-controls="odpFreeze" aria-expanded="false">
+                            Freeze kolom <span class="tabular-nums" data-freeze-count></span>
+                        </button>
+                        <div id="odpFreeze" class="ui-freeze-panel" data-freeze-panel="odpTable" aria-label="Pilih kolom yang di-freeze" hidden>
+                            <p class="px-2 pt-1 pb-1.5 text-[10.5px] text-slate-muted">Kolom yang dicentang tetap terlihat di kiri saat tabel digeser.</p>
+                            <div data-freeze-list></div>
+                            <button type="button" class="ui-btn mt-1 w-full" data-freeze-clear>Lepas semua</button>
+                        </div>
+                    </div>
+                @endif
                 @if ($canEdit)
                     <button type="button" class="ui-btn ui-btn-primary ui-btn-touch shrink-0" data-odp-add>Tambah port</button>
                 @endif
             </div>
         </form>
 
-        @if ($rows->isEmpty() && ! $canEdit)
+        @if ($rows->isEmpty() && ! $canEdit && ! \App\Support\ColumnFilter::active())
             <p class="ui-card-body text-[11.5px] text-slate-muted">{{ $search !== '' || $status ? 'Tidak ada port yang cocok dengan filter ini.' : 'Belum ada data ODP di stasiun ini.' }}</p>
         @else
             <div class="ui-table-wrap">
-                <table class="ui-table"
+                <table id="odpTable" class="ui-table" data-freeze="odp"
                        @if ($canEdit) data-odp-table data-store-url="{{ route('odp.ports.store', $station) }}" data-statuses='@json(\App\Models\OdpPort::STATUSES)' @endif>
                     <thead>
                         <tr>
                             <th class="num">No</th>
-                            @if ($canEdit)<th><span class="sr-only">Aksi</span></th>@endif
-                            <th>Kode ODP</th><th>ODC</th><th class="num">Port</th><th>Status Port</th>
-                            <th>ID Pelanggan</th><th>SN ONT</th><th>Remark</th><th>Status ODP</th><th>Kota/Kabupaten</th><th>Kecamatan</th><th>Kelurahan</th>
-                            <th class="num">Latitude</th><th class="num">Longitude</th><th>Keterangan ODP</th><th>Link Maps</th>
+                            <th data-filter="kode">Kode ODP</th><th data-filter="odc">ODC</th><th data-filter="port" class="num">Port</th><th data-filter="status_port">Status Port</th>
+                            <th data-filter="id_pelanggan">ID Pelanggan</th><th data-filter="sn_ont">SN ONT</th><th data-filter="remark">Remark</th><th data-filter="status_odp">Status ODP</th>
+                            <th data-filter="kota">Kota/Kabupaten</th><th data-filter="kecamatan">Kecamatan</th><th data-filter="kelurahan">Kelurahan</th>
+                            <th data-filter="latitude" class="num">Latitude</th><th data-filter="longitude" class="num">Longitude</th><th data-filter="keterangan">Keterangan ODP</th><th data-filter="link_maps">Link Maps</th>
+                            @if ($canEdit)<th class="ui-col-end"><span class="sr-only">Aksi</span></th>@endif
                         </tr>
                     </thead>
                     <tbody>
@@ -111,14 +124,6 @@
                             @endphp
                             <tr @if ($canEdit) data-odp-row data-update-url="{{ route('odp.ports.update', [$station, $row]) }}" data-values='@json($values)' @endif>
                                 <td class="num text-slate-muted">{{ $rows->firstItem() + $loop->index }}</td>
-                                @if ($canEdit)
-                                    <td class="whitespace-nowrap" data-odp-actions>
-                                        <button type="button" class="ui-btn" data-odp-edit>Ubah</button>
-                                        <button type="button" class="ui-btn ui-btn-danger"
-                                                data-confirm="Port {{ $row->port }} di ODP {{ $odp->kode }} akan dihapus. Kalau ini port terakhir, ODP-nya ikut terhapus."
-                                                data-confirm-title="Hapus port ini?" data-confirm-action="{{ route('odp.ports.destroy', [$station, $row]) }}">Hapus</button>
-                                    </td>
-                                @endif
                                 <td class="whitespace-nowrap font-semibold text-ink" data-field="kode"><span class="mono">{{ $odp->kode }}</span></td>
                                 <td class="whitespace-nowrap" data-field="odc"><span class="mono">{{ $odp->odc }}</span></td>
                                 <td class="num" data-field="port">{{ $row->port }}</td>
@@ -136,10 +141,18 @@
                                 <td class="whitespace-nowrap" data-field="link_maps">
                                     @if ($odp->mapsUrl())<a href="{{ $odp->mapsUrl() }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Buka peta</a>@else - @endif
                                 </td>
+                                @if ($canEdit)
+                                    <td class="ui-col-end whitespace-nowrap" data-odp-actions>
+                                        <button type="button" class="ui-btn" data-odp-edit>Ubah</button>
+                                        <button type="button" class="ui-btn ui-btn-danger"
+                                                data-confirm="Port {{ $row->port }} di ODP {{ $odp->kode }} akan dihapus. Kalau ini port terakhir, ODP-nya ikut terhapus."
+                                                data-confirm-title="Hapus port ini?" data-confirm-action="{{ route('odp.ports.destroy', [$station, $row]) }}">Hapus</button>
+                                    </td>
+                                @endif
                             </tr>
                         @empty
                             <tr data-odp-empty>
-                                <td colspan="17" class="py-4 text-center text-slate-muted">{{ $search !== '' || $status ? 'Tidak ada port yang cocok dengan filter ini.' : 'Belum ada data ODP di stasiun ini. Klik Tambah port, atau impor template Excel.' }}</td>
+                                <td colspan="17" class="py-4 text-center text-slate-muted">{{ $search !== '' || $status || \App\Support\ColumnFilter::active() ? 'Tidak ada port yang cocok dengan filter ini.' : 'Belum ada data ODP di stasiun ini. Klik Tambah port, atau impor template Excel.' }}</td>
                             </tr>
                         @endforelse
                     </tbody>

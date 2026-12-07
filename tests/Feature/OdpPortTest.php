@@ -71,6 +71,23 @@ class OdpPortTest extends TestCase
         $this->assertSame(['ODP-2'], Odp::query()->pluck('kode')->all());
     }
 
+    public function test_odp_track_is_admin_only_while_odp_maps_stays_open(): void
+    {
+        foreach ([Roles::PIC, Roles::SITE_MANAGER, Roles::SALES] as $role) {
+            $user = User::factory()->role($role)->create();
+            $this->actingAs($user)->get('/odp')->assertForbidden();
+            $this->get("/odp/{$this->station->id}")->assertForbidden();
+            $this->get("/odp/{$this->station->id}/export")->assertForbidden();
+            $this->get('/odp-maps')->assertOk();
+        }
+
+        $pic = User::factory()->role(Roles::PIC)->create();
+        // href utuh, karena alamat /odp adalah awalan dari /odp-maps.
+        $track = 'href="'.route('odp.index').'"';
+        $this->actingAs($pic)->get('/attendance')->assertOk()->assertDontSee($track, false)->assertSee(route('odp-maps.index'));
+        $this->actingAs($this->admin)->get('/attendance')->assertOk()->assertSee($track, false);
+    }
+
     public function test_port_of_another_station_cannot_be_touched_and_viewers_cannot_edit(): void
     {
         $this->save(['kode' => 'ODP-1', 'odc' => 'ODC-1', 'port' => '1', 'status_port' => 'Kosong']);
@@ -82,7 +99,7 @@ class OdpPortTest extends TestCase
 
         $viewer = User::factory()->role(Roles::PIC)->create();
         $this->actingAs($viewer)->patchJson("/odp/{$this->station->id}/ports/{$port->id}", ['values' => []])->assertForbidden();
-        $this->get("/odp/{$this->station->id}")->assertOk()->assertDontSee('data-odp-table', false);
+        $this->delete("/odp/{$this->station->id}/ports/{$port->id}")->assertForbidden();
     }
 
     private function save(array $values, ?OdpPort $port = null): TestResponse

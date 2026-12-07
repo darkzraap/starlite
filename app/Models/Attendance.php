@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 #[Fillable([
     'legacy_id', 'user_id', 'tanggal', 'username', 'nama_sales', 'status_sales', 'provinsi', 'stasiun',
@@ -30,5 +32,28 @@ class Attendance extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function odpVisits(): HasMany
+    {
+        return $this->hasMany(AttendanceOdp::class)->orderBy('id');
+    }
+
+    /** @return Collection<int, AttendanceOdp> ODP yang dipilih saat clock-in, termasuk yang kemudian dihapus. */
+    public function odpPlan(): Collection
+    {
+        return $this->odpVisits->where('planned', true)->values();
+    }
+
+    /** @return Collection<int, AttendanceOdp> daftar kunjungan saat ini: plan yang tidak dihapus ditambah ODP tambahan. */
+    public function odpActive(): Collection
+    {
+        return $this->odpVisits->filter(fn (AttendanceOdp $v) => $v->isActive())->values();
+    }
+
+    /** @return Collection<int, AttendanceOdp> nilai aktual: kunjungan yang evidence-nya sudah terkirim. */
+    public function odpDone(): Collection
+    {
+        return $this->odpActive()->filter(fn (AttendanceOdp $v) => $v->hasEvidence())->values();
     }
 }

@@ -2,7 +2,8 @@
     use App\Support\GajiCalculator as G;
     use App\Support\WhatsAppReport;
     $rp = fn ($n) => G::rupiah($n);
-    $sum = fn (string $key) => $allPics->sum($key);
+    // Baris total mengikuti filter kolom; jumlah PIC di kepala kartu tetap semua PIC.
+    $sum = fn (string $key) => $filteredPics->sum($key);
     $totalSales = $sum('total');
     $totalHadir = $sum('hadir');
     $rateTotal = $totalSales ? (int) round($totalHadir / $totalSales * 100) : 0;
@@ -18,19 +19,20 @@
             @include('attendance._date-filter')
         </div>
 
-        @if ($pics->isEmpty())
+        @if ($pics->isEmpty() && ! \App\Support\ColumnFilter::active())
             <p class="ui-card-body text-[11.5px] text-slate-muted">Belum ada data sales dan PIC.</p>
         @else
             <div class="ui-table-wrap">
                 <table class="ui-table">
                     <thead>
                         <tr>
-                            <th>PIC</th><th class="num">Sales</th><th class="num">Hadir</th><th class="num">Izin</th><th class="num">Belum</th>
-                            <th class="num">Tepat</th><th class="num">Telat</th><th class="num">Pulang</th><th class="num">Hadir %</th>
-                            <th class="num">HC hari ini</th><th class="num">HC bulan ini</th><th class="num">Total gaji</th><th><span class="sr-only">Aksi</span></th>
+                            <th data-filter="pic">PIC</th><th data-filter="sales" class="num">Sales</th><th data-filter="hadir" class="num">Hadir</th><th data-filter="izin" class="num">Izin</th><th data-filter="belum" class="num">Belum</th>
+                            <th data-filter="tepat" class="num">Tepat</th><th data-filter="telat" class="num">Telat</th><th data-filter="pulang" class="num">Clock-out</th><th data-filter="hadir_pct" class="num">Hadir %</th>
+                            <th data-filter="hc_hari" class="num">HC hari ini</th><th data-filter="hc_bulan" class="num">HC bulan ini</th><th data-filter="gaji" class="num">Total gaji</th><th><span class="sr-only">Aksi</span></th>
                         </tr>
                     </thead>
                     <tbody>
+                        @include('partials.filter-empty', ['rows' => $pics, 'colspan' => 13])
                         @foreach ($pics as $i => $p)
                             <tr>
                                 <td class="whitespace-nowrap font-semibold text-ink">{{ $p['pic'] }}</td>
@@ -51,7 +53,7 @@
                     </tbody>
                     <tfoot>
                         <tr class="bg-page-ground font-bold text-ink">
-                            <td class="border-t border-slate-edge px-3 py-2 text-[11.5px]">Semua PIC</td>
+                            <td class="border-t border-slate-edge px-3 py-2 text-[11.5px]">{{ \App\Support\ColumnFilter::active() ? 'Total hasil filter' : 'Semua PIC' }}</td>
                             @foreach (['total', 'hadir', 'izin', 'belum', 'tepat', 'telat', 'pulang'] as $key)
                                 <td class="num border-t border-slate-edge px-3 py-2 text-[11.5px] tabular-nums">{{ $sum($key) }}</td>
                             @endforeach

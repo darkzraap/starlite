@@ -1,7 +1,7 @@
 @php
     $me = auth()->user();
     $isSales = $me->hasRole(\App\Support\Roles::SALES);
-    // 'can' = permission yang dibutuhkan, 'sales' = hanya untuk akun Sales.
+    // 'can' = permission yang dibutuhkan, 'sales' = hanya untuk akun Sales, 'all' = semua akun (Sales membukanya dari tombol di header).
     $nav = collect([
         ['route' => 'attendance.index', 'match' => 'attendance.index', 'label' => 'Attendance Harian', 'short' => 'Harian', 'icon' => 'fa-calendar-check', 'can' => 'dashboard.view', 'section' => 'Data Harian'],
         ['route' => 'attendance.missing', 'match' => 'attendance.missing', 'label' => 'Belum Clock-In', 'short' => 'Belum In', 'icon' => 'fa-user-clock', 'can' => 'dashboard.view', 'section' => 'Data Harian'],
@@ -12,18 +12,27 @@
         ['route' => 'rekap.index', 'match' => 'rekap.*', 'label' => 'Rekap Akumulasi', 'short' => 'Rekap', 'icon' => 'fa-table-list', 'can' => 'dashboard.view', 'section' => 'Data Keseluruhan & Gaji Sales'],
         ['route' => 'gaji.index', 'match' => 'gaji.*', 'label' => 'Hitung Gaji', 'short' => 'Gaji', 'icon' => 'fa-money-bill-wave', 'can' => 'gaji.view', 'section' => 'Data Keseluruhan & Gaji Sales'],
         ['route' => 'attendance.all', 'match' => 'attendance.all', 'label' => 'Semua Database', 'short' => 'Semua', 'icon' => 'fa-database', 'can' => 'dashboard.view', 'section' => 'Data Keseluruhan & Gaji Sales'],
-        ['route' => 'odp.index', 'match' => 'odp.*', 'label' => 'ODP Track', 'short' => 'ODP', 'icon' => 'fa-network-wired', 'can' => 'dashboard.view', 'section' => 'Jaringan'],
+        ['route' => 'odp.index', 'match' => 'odp.*', 'label' => 'ODP Track', 'short' => 'ODP', 'icon' => 'fa-network-wired', 'can' => 'data.import', 'section' => 'Jaringan'],
+        ['route' => 'odp-maps.index', 'match' => 'odp-maps.*', 'label' => 'ODP Maps', 'short' => 'Maps', 'icon' => 'fa-map-pin', 'can' => [], 'all' => true, 'section' => 'Jaringan'],
         ['route' => 'users.index', 'match' => 'users.*', 'label' => 'Akun', 'short' => 'Akun', 'icon' => 'fa-users', 'can' => 'users.manage', 'section' => 'Pengaturan & Kelola'],
         ['route' => 'access.index', 'match' => 'access.*', 'label' => 'Hak Akses', 'short' => 'Akses', 'icon' => 'fa-user-shield', 'can' => 'access.manage', 'section' => 'Pengaturan & Kelola'],
         ['route' => 'stations.index', 'match' => 'stations.*', 'label' => 'Stasiun', 'short' => 'Stasiun', 'icon' => 'fa-train', 'can' => 'stations.manage', 'section' => 'Pengaturan & Kelola'],
         ['route' => 'settings.edit', 'match' => 'settings.*', 'label' => 'Jam Kerja', 'short' => 'Jam Kerja', 'icon' => 'fa-clock', 'can' => 'settings.manage', 'section' => 'Pengaturan & Kelola'],
         ['route' => 'import.index', 'match' => 'import.*', 'label' => 'Impor Data', 'short' => 'Impor', 'icon' => 'fa-file-import', 'can' => 'data.import', 'section' => 'Migrasi'],
-    ])->filter(fn ($item) => isset($item['sales']) ? $isSales : $me->canAny((array) $item['can']));
-    // Bar bawah HP: menu terpenting dengan tombol Menu di tengah. Akun dengan menu sedikit cukup tombol Menu di header.
-    $bottomKeys = ['attendance.index', 'attendance.missing', 'izin.index', 'users.index', 'import.index'];
-    $bottom = $nav->filter(fn ($item) => in_array($item['route'], $bottomKeys, true))
-        ->sortBy(fn ($item) => array_search($item['route'], $bottomKeys))->take(4)->values();
-    $hasBottomNav = $bottom->count() >= 3;
+    ])->filter(fn ($item) => match (true) {
+        isset($item['all']) => true,
+        isset($item['sales']) => $isSales,
+        default => $me->canAny((array) $item['can']),
+    });
+    // Bar bawah HP: empat slot tetap dengan tombol Menu di tengah. Menu yang tidak boleh dibuka akun ini
+    // jadi slot kosong, supaya tombol Menu tetap di tengah. Akun dengan menu sedikit cukup tombol Menu di header.
+    $bottomKeys = ['attendance.index', 'attendance.missing', 'izin.index', 'users.index'];
+    $byRoute = $nav->keyBy('route');
+    $bottom = collect($bottomKeys)->map(fn ($key) => $byRoute->get($key));
+    $hasBottomNav = $bottom->filter()->count() >= 3;
+    // Angka kecil merah di kanan atas menu (permintaan pengguna): sudah clock-in, belum clock-in, izin menunggu keputusan.
+    $navCounts = $isSales ? [] : app(\App\Support\NavCounts::class)->for($me);
+    $countHint = ['attendance.index' => 'sales sudah clock-in hari ini', 'attendance.missing' => 'sales belum clock-in hari ini', 'izin.index' => 'izin menunggu keputusan'];
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -36,7 +45,7 @@
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen {{ $hasBottomNav ? 'has-bottom-nav' : '' }}">
+<body class="min-h-screen {{ $hasBottomNav ? 'has-bottom-nav' : '' }} {{ $isSales ? 'no-sidebar' : '' }}">
 <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[2000] ui-btn">Lewati ke konten</a>
 
 <div class="flex min-h-screen">
@@ -68,7 +77,7 @@
                         @foreach ($items as $item)
                             <a href="{{ route($item['route']) }}" class="ui-nav-item" @if (request()->routeIs($item['match'])) aria-current="page" @endif>
                                 <i class="fa-solid {{ $item['icon'] }}" aria-hidden="true"></i>
-                                <span>{{ $item['label'] }}</span>
+                                <span>{{ $item['label'] }}@isset($navCounts[$item['route']])<sup class="ui-nav-count" title="{{ $navCounts[$item['route']] }} {{ $countHint[$item['route']] }}">{{ number_format($navCounts[$item['route']], 0, ',', '.') }}<span class="sr-only"> {{ $countHint[$item['route']] }}</span></sup>@endisset</span>
                             </a>
                         @endforeach
                     </div>
@@ -110,6 +119,12 @@
             </div>
             {{ $actions ?? '' }}
             @if ($isSales)
+                {{-- Sales tidak punya sidebar: ODP Maps dibuka dari sini, dan dari peta kembali ke halaman absen. --}}
+                @if (request()->routeIs('odp-maps.*'))
+                    <a href="{{ route('clock.show') }}" class="ui-btn ui-btn-touch">Absen</a>
+                @else
+                    <a href="{{ route('odp-maps.index') }}" class="ui-btn ui-btn-touch">ODP Maps</a>
+                @endif
                 <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit" class="ui-btn ui-btn-touch">Keluar</button></form>
             @endif
         </header>
@@ -122,7 +137,7 @@
 </div>
 
 @if ($hasBottomNav)
-    <nav id="mobileBottomNav" class="{{ $bottom->count() === 4 ? 'grid-cols-5' : 'grid-cols-4' }}" aria-label="Navigasi bawah">
+    <nav id="mobileBottomNav" class="grid-cols-5" aria-label="Navigasi bawah">
         @foreach ($bottom as $i => $item)
             @if ($i === 2)
                 <button type="button" class="bn-menu" data-sheet-toggle aria-controls="appSidebar" aria-expanded="false">
@@ -130,10 +145,20 @@
                     Menu
                 </button>
             @endif
-            <a href="{{ route($item['route']) }}" class="bn-item" @if (request()->routeIs($item['match'])) aria-current="page" @endif>
-                <i class="fa-solid {{ $item['icon'] }}" aria-hidden="true"></i>
-                {{ $item['short'] }}
-            </a>
+            @if ($item)
+                <a href="{{ route($item['route']) }}" class="bn-item" @if (request()->routeIs($item['match'])) aria-current="page" @endif>
+                    <i class="fa-solid {{ $item['icon'] }}" aria-hidden="true"></i>
+                    {{ $item['short'] }}
+                    @isset($navCounts[$item['route']])
+                        @php $n = $navCounts[$item['route']]; @endphp
+                        <span class="bn-count">
+                            {{ $n > 99 ? '99+' : $n }}<span class="sr-only"> {{ $countHint[$item['route']] }}</span>
+                        </span>
+                    @endisset
+                </a>
+            @else
+                <span aria-hidden="true"></span>
+            @endif
         @endforeach
     </nav>
 @endif

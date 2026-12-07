@@ -39,13 +39,13 @@
                 <button type="button" class="ui-action ui-action-out" data-dialog-open="clockOutDialog">
                     <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
                     <span class="ui-action-label">Clock-Out</span>
-                    <span class="ui-action-sub">{{ $outOpen ? 'Sudah bisa dikirim' : 'Dibuka '.$minClockOut.' '.$zone['label'] }}</span>
+                    <span class="ui-action-sub">{{ $odpMissing->isNotEmpty() ? 'Kirim evidence ODP dulu' : ($outOpen ? 'Sudah bisa dikirim' : 'Dibuka '.$minClockOut.' '.$zone['label']) }}</span>
                 </button>
             @else
                 <div class="ui-action ui-action-done" role="status">
                     <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
                     <span class="ui-action-label">Presensi lengkap</span>
-                    <span class="ui-action-sub">Pulang {{ $hm($today->jam_out) }} {{ $zone['label'] }}</span>
+                    <span class="ui-action-sub">Clock-out {{ $hm($today->jam_out) }} {{ $zone['label'] }}</span>
                 </div>
             @endif
             <button type="button" class="ui-action ui-action-izin" data-dialog-open="izinDialog">
@@ -112,6 +112,9 @@
         @if ($stage !== 'in')
             @include('clock.partials.plan', ['record' => $today])
         @endif
+        @if ($stage !== 'in')
+            @include('clock.partials.odp-visits', ['record' => $today])
+        @endif
         @if ($stage === 'out')
             @include('clock.partials.tracker', ['record' => $today, 'track' => $track])
         @endif
@@ -154,13 +157,13 @@
                     <table class="ui-table ui-table-grouped" data-no-filter>
                         <thead>
                             <tr>
-                                <th rowspan="2">Tanggal</th><th rowspan="2" class="num">Masuk</th><th rowspan="2">Status</th><th rowspan="2" class="num">Pulang</th>
-                                <th colspan="4" scope="colgroup" class="ui-th-group ui-th-plan">Plan</th>
-                                <th colspan="5" scope="colgroup" class="ui-th-group ui-th-aktual">Aktual</th>
+                                <th rowspan="2">Tanggal</th><th rowspan="2" class="num">Clock-in</th><th rowspan="2">Status</th><th rowspan="2" class="num">Clock-out</th>
+                                <th colspan="5" scope="colgroup" class="ui-th-group ui-th-plan">Plan</th>
+                                <th colspan="6" scope="colgroup" class="ui-th-group ui-th-aktual">Aktual</th>
                             </tr>
                             <tr>
-                                <th class="ui-th-plan">Stasiun</th><th class="ui-th-plan">Rencana wilayah</th><th class="num ui-th-plan">Target visit</th><th class="num ui-th-plan">Target HC</th>
-                                <th class="ui-th-aktual">Stasiun</th><th class="ui-th-aktual">Wilayah</th><th class="num ui-th-aktual">WO</th><th class="num ui-th-aktual">HC</th><th class="num ui-th-aktual">Pending</th>
+                                <th class="ui-th-plan">Stasiun</th><th class="ui-th-plan">Rencana wilayah</th><th class="ui-th-plan">ODP</th><th class="num ui-th-plan">Target visit</th><th class="num ui-th-plan">Target HC</th>
+                                <th class="ui-th-aktual">Stasiun</th><th class="ui-th-aktual">Wilayah</th><th class="ui-th-aktual">ODP</th><th class="num ui-th-aktual">WO</th><th class="num ui-th-aktual">HC</th><th class="num ui-th-aktual">Pending</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -172,10 +175,12 @@
                                     <td class="num">{{ $a->jam_out ? substr($a->jam_out, 0, 5) : '-' }}</td>
                                     <td class="min-w-[130px]">{{ $a->stasiun_in ?: $a->stasiun ?: '-' }}</td>
                                     <td class="min-w-[150px]">{{ $a->visit_kemana_in ?: '-' }}</td>
+                                    <td class="min-w-[120px]">@include('attendance._odp-list', ['visits' => $a->odpPlan(), 'photos' => false])</td>
                                     <td class="num">{{ $a->target_visit ?? '-' }}</td>
                                     <td class="num">{{ $a->target_closing_hc ?? '-' }}</td>
                                     <td class="min-w-[130px]">{{ $a->stasiun_out ?: '-' }}</td>
                                     <td class="min-w-[150px]">{{ $a->visit_kemana_out ?: '-' }}</td>
+                                    <td class="min-w-[120px]">@include('attendance._odp-list', ['visits' => $a->odpDone(), 'photos' => false])</td>
                                     <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
                                     <td class="num">{{ $a->aktual_hc ?? '-' }}</td>
                                     <td class="num">{{ $a->pending_wo ?? '-' }}</td>
@@ -220,6 +225,7 @@
                         <input id="visit_kemana_in" name="visit_kemana_in" class="ui-input" value="{{ old('visit_kemana_in') }}" placeholder="Contoh: Rangkah, Ploso, Tambak Sari" required @error('visit_kemana_in') aria-invalid="true" @enderror>
                         @include('partials.field-error', ['name' => 'visit_kemana_in'])
                     </div>
+                    @include('clock.partials.odp-picker', ['pickerId' => 'odpPlan', 'legend' => 'Rencana kunjungan ODP', 'stationsFrom' => 'stasiun_in[]', 'selected' => old('odp_ids', []), 'required' => true])
                     @include('clock.partials.capture')
                     <button type="submit" class="ui-btn ui-btn-primary h-12! w-full text-[13px]!" data-busy-label="Mengirim clock-in..." data-requires-capture disabled>
                         <i class="fa-solid fa-camera" aria-hidden="true"></i> Clock-in sekarang
@@ -232,7 +238,7 @@
     {{-- Pop up: Clock-out --}}
     @if ($stage === 'out')
         <dialog id="clockOutDialog" class="ui-sheet" aria-labelledby="clockOutTitle" @if ($openForm === 'out') data-auto-open @endif>
-            <form method="POST" action="{{ route('clock.out') }}" enctype="multipart/form-data" data-clock-form data-lock-submit novalidate>
+            <form method="POST" action="{{ route('clock.out') }}" enctype="multipart/form-data" data-clock-form data-lock-submit novalidate @if ($odpMissing->isNotEmpty()) data-blocked @endif>
                 @csrf
                 <input type="hidden" name="_form" value="out">
                 <div class="ui-sheet-head">
@@ -243,6 +249,11 @@
                     <button type="button" class="ui-btn ui-btn-touch" data-dialog-close>Tutup</button>
                 </div>
                 <div class="ui-card-body space-y-3">
+                    @if ($odpMissing->isNotEmpty())
+                        <div class="ui-note ui-note-belum" role="alert">
+                            <p>Clock-out terkunci sampai evidence ODP lengkap. Belum ada evidence: <span class="mono font-semibold">{{ $odpMissing->implode(', ') }}</span>. Kirim lewat kartu Kunjungan ODP.</p>
+                        </div>
+                    @endif
                     @unless ($outOpen)
                         <div class="ui-note ui-note-telat" role="status">
                             <p>Clock-out dibuka mulai pukul <span class="font-semibold tabular-nums">{{ $minClockOut }} {{ $zone['label'] }}</span>. Formulir bisa diisi dulu, tombol kirim aktif setelah jam itu.</p>
@@ -327,4 +338,6 @@
             </form>
         @endif
     </dialog>
+
+    @include('attendance._photo-dialog')
 </x-layouts.app>

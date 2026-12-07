@@ -2,6 +2,14 @@
     $fmt = fn ($n) => number_format($n, 0, ',', '.');
 @endphp
 <x-layouts.app title="ODP Track" breadcrumb="Jaringan">
+    @can('data.import')
+        @if ($totals['all_stations'] > 0)
+            <x-slot:actions>
+                <a href="{{ route('odp.templates') }}" class="ui-btn" data-no-loading
+                   title="Satu file Excel per stasiun. Tiap file hanya bisa diimpor di halaman stasiunnya.">Unduh semua template (ZIP)</a>
+            </x-slot:actions>
+        @endif
+    @endcan
     @php $unlocatedTotal = $totals['odp'] - $totals['located']; @endphp
     <section class="ui-card" aria-labelledby="summaryTitle">
         <div class="ui-card-head">
@@ -37,19 +45,20 @@
             </div>
         </form>
 
-        @if ($stations->isEmpty())
+        @if ($stations->isEmpty() && ! \App\Support\ColumnFilter::active())
             <p class="ui-card-body text-[11.5px] text-slate-muted">{{ $search !== '' ? 'Tidak ada stasiun yang cocok.' : 'Belum ada stasiun. Tambahkan dulu di menu Stasiun.' }}</p>
         @else
             <div class="ui-table-wrap">
                 <table class="ui-table">
                     <thead>
                         <tr>
-                            <th>Stasiun</th><th>Kota</th><th class="num">ODC</th><th class="num">ODP</th><th class="num">Ada koordinat</th><th class="num">Tanpa koordinat</th>
+                            <th data-filter="stasiun">Stasiun</th><th data-filter="kota">Kota</th><th class="num">ODC</th><th class="num">ODP</th><th class="num">Ada koordinat</th><th class="num">Tanpa koordinat</th>
                             @foreach (\App\Models\OdpPort::STATUSES as $name)<th class="num">{{ $name }}</th>@endforeach
                             <th class="num">Total port</th><th><span class="sr-only">Aksi</span></th>
                         </tr>
                     </thead>
                     <tbody>
+                        @include('partials.filter-empty', ['rows' => $stations, 'colspan' => 12])
                         @foreach ($stations as $station)
                             @php $byStatus = $ports[$station->id] ?? collect(); @endphp
                             <tr>

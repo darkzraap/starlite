@@ -29,7 +29,7 @@ final class WhatsAppReport
             .'- Tepat waktu: *'.$rows->where('status_in', 'On Time')->count()."*\n"
             .'- Terlambat: *'.$rows->where('status_in', 'Late')->count()."*\n"
             ."- Clock-out: *{$out}*\n"
-            .'- Belum pulang: *'.($rows->count() - $out)."*\n"
+            .'- Belum clock-out: *'.($rows->count() - $out)."*\n"
             .self::RULE."\n\n";
 
         if ($rows->isEmpty()) {
@@ -50,7 +50,8 @@ final class WhatsAppReport
                     .'   Clock-out : '.self::hm($a->jam_out).' - '.($a->jam_out ? 'Sudah clock-out' : 'Belum clock-out')."\n"
                     .'   Durasi    : '.self::duration($a)."\n"
                     ."   WO : target *{$val($a->target_visit)}* | realisasi *{$val($a->aktual_wo)}* | pending *{$val($a->pending_wo)}*\n"
-                    ."   HC : target *{$val($a->target_closing_hc)}* | realisasi *{$val($a->aktual_hc)}*\n\n";
+                    ."   HC : target *{$val($a->target_closing_hc)}* | realisasi *{$val($a->aktual_hc)}*\n"
+                    .'   ODP : plan *'.$a->odpPlan()->count().'* | evidence *'.$a->odpDone()->count()."*\n\n";
             }
         }
 
@@ -147,7 +148,8 @@ final class WhatsAppReport
         return $time ? substr($time, 0, 5) : '--:--';
     }
 
-    private static function duration(Attendance $a): string
+    /** Lama kerja dari clock-in sampai clock-out, mis. "8 jam 15 menit". */
+    public static function duration(Attendance $a): string
     {
         if (! $a->jam_in || ! $a->jam_out) {
             return '-';

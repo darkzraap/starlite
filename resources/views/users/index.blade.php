@@ -32,7 +32,7 @@
             </div>
         </form>
 
-        @if ($users->isEmpty())
+        @if ($users->isEmpty() && ! \App\Support\ColumnFilter::active())
             <div class="ui-card-body text-[11.5px] text-slate-muted">
                 @if ($search !== '' || $role)
                     Tidak ada akun yang cocok dengan filter ini.
@@ -45,10 +45,12 @@
                 <table class="ui-table">
                     <thead>
                         <tr>
-                            <th>Nama</th><th>Username</th><th>Role</th><th>Status</th><th>Stasiun</th><th>Provinsi</th><th>PIC</th><th class="num">Absensi</th><th><span class="sr-only">Aksi</span></th>
+                            <th data-filter="nama">Nama</th><th data-filter="username">Username</th><th data-filter="role">Role</th><th data-filter="status">Status</th>
+                            <th data-filter="stasiun">Stasiun</th><th data-filter="provinsi">Provinsi</th><th data-filter="pic">PIC</th><th class="num">Absensi</th><th><span class="sr-only">Aksi</span></th>
                         </tr>
                     </thead>
                     <tbody>
+                        @include('partials.filter-empty', ['rows' => $users, 'colspan' => 9])
                         @foreach ($users as $user)
                             @php $roleName = $user->roles->first()?->name; @endphp
                             <tr>

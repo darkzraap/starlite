@@ -157,6 +157,16 @@ class ImportTest extends TestCase
         $this->assertSame(0, Attendance::query()->count());
     }
 
+    public function test_history_lists_odp_imports_that_are_not_in_the_target_picker(): void
+    {
+        ImportRun::query()->create([
+            'user_id' => $this->admin->id, 'target' => 'odp', 'filename' => 'template-odp.xlsx', 'mode' => 'upsert',
+            'total_rows' => 8, 'created_rows' => 8, 'updated_rows' => 0, 'skipped_rows' => 0, 'failed_rows' => 0,
+        ]);
+
+        $this->actingAs($this->admin)->get('/import')->assertOk()->assertSee('ODP Track')->assertSee('template-odp.xlsx');
+    }
+
     public function test_template_download_and_cancel(): void
     {
         $response = $this->actingAs($this->admin)->get('/import/template/users');

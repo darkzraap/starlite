@@ -17,15 +17,16 @@
             </div>
         </form>
 
-        @if ($rows->isEmpty())
+        @if ($rows->isEmpty() && ! \App\Support\ColumnFilter::active())
             <p class="ui-card-body text-[11.5px] text-slate-muted">{{ $search !== '' || $status ? 'Tidak ada pengajuan yang cocok dengan filter ini.' : 'Belum ada pengajuan izin.' }}</p>
         @else
             <div class="ui-table-wrap max-md:hidden">
                 <table class="ui-table">
                     <thead>
-                        <tr><th>Sales</th><th>PIC</th><th>Jenis</th><th>Tanggal</th><th class="num">Hari</th><th>Keterangan</th><th>Status</th>@if ($canApprove)<th><span class="sr-only">Aksi</span></th>@endif</tr>
+                        <tr><th data-filter="sales">Sales</th><th data-filter="pic">PIC</th><th data-filter="jenis">Jenis</th><th data-filter="tanggal">Tanggal</th><th data-filter="hari" class="num">Hari</th><th data-filter="keterangan">Keterangan</th><th data-filter="status">Status</th>@if ($canApprove)<th><span class="sr-only">Aksi</span></th>@endif</tr>
                     </thead>
                     <tbody>
+                        @include('partials.filter-empty', ['rows' => $rows, 'colspan' => $canApprove ? 8 : 7])
                         @foreach ($rows as $l)
                             <tr>
                                 <td class="whitespace-nowrap">

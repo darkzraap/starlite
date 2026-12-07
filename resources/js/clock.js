@@ -49,11 +49,15 @@ document.querySelectorAll('[data-clock-form]').forEach((form) => {
         if (!submit || submit.dataset.sending) return;
         // GPS terputus mengunci clock-out sampai disambung ulang (aturan aplikasi lama).
         const gpsOk = !document.body.dataset.gpsDisconnected;
-        const ready = photoInput.files.length > 0 && lat.value !== '' && isOpen() && gpsOk;
+        // data-blocked: syarat lain belum terpenuhi (evidence ODP belum lengkap, atau terlalu jauh dari ODP).
+        // data-odp-missing: ada titik ODP tetapi belum ada yang dipilih.
+        const odpOk = form.dataset.blocked === undefined && !form.querySelector('[data-odp-missing]');
+        const ready = photoInput.files.length > 0 && lat.value !== '' && isOpen() && gpsOk && odpOk;
         submit.disabled = !ready;
     }
     if (opensAt) setInterval(refresh, 15000);
     window.addEventListener('gps-state', refresh);
+    form.addEventListener('capture-refresh', refresh);
     form.addEventListener('submit', () => (submit.dataset.sending = '1'));
 
     photoInput?.addEventListener('change', async () => {
@@ -96,6 +100,7 @@ document.querySelectorAll('[data-clock-form]').forEach((form) => {
                 lat.value = pos.coords.latitude.toFixed(6);
                 lng.value = pos.coords.longitude.toFixed(6);
                 setGeo('ok', `Lokasi terbaca (akurasi ${Math.round(pos.coords.accuracy)} m)`, `${lat.value}, ${lng.value}`);
+                form.dispatchEvent(new CustomEvent('geo-ready'));
                 refresh();
             },
             (err) => {
@@ -106,11 +111,13 @@ document.querySelectorAll('[data-clock-form]').forEach((form) => {
                 setGeo('error', 'Lokasi belum terbaca.', reason);
                 refresh();
             },
-            { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 },
+            // Form evidence ODP butuh posisi saat ini, bukan posisi yang tersimpan.
+            { enableHighAccuracy: true, timeout: 20000, maximumAge: form.dataset.freshLocation !== undefined ? 0 : 30000 },
         );
     }
     geoRetry?.addEventListener('click', readLocation);
-    readLocation();
+    // Form evidence ODP membaca lokasi saat pop up dibuka, bukan saat halaman dimuat.
+    if (form.dataset.freshLocation === undefined) readLocation();
 
     // Kolom Customer ID mengikuti angka Realisasi WO (aturan aplikasi lama).
     const woInput = form.querySelector('[data-cid-count]');

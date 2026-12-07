@@ -18,8 +18,10 @@ class ManualAttendanceService
 {
     public const PREFIX = 'MANUAL';
 
+    public function __construct(private OdpVisitService $visits) {}
+
     /**
-     * @param  array{tanggal: string, jam: string, alasan: string, stasiun?: ?string, target_visit?: ?int, target_closing_hc?: ?int, visit_kemana?: ?string}  $data
+     * @param  array{tanggal: string, jam: string, alasan: string, stasiun?: ?string, target_visit?: ?int, target_closing_hc?: ?int, visit_kemana?: ?string, odp?: ?string}  $data
      */
     public function clockIn(User $admin, User $sales, array $data): Attendance
     {
@@ -30,11 +32,12 @@ class ManualAttendanceService
             throw new AttendanceRejected("{$sales->name} sudah memiliki data clock-in pada {$date}.");
         }
 
+        $odps = $this->visits->findCodes(self::codes($data['odp'] ?? null));
         $time = $this->time($data['jam']);
         [$maxH, $maxM] = array_map('intval', explode(':', Setting::value(Setting::MAX_CLOCK_IN)));
         [$h, $m] = array_map('intval', explode(':', $time));
 
-        return Attendance::query()->create([
+        $record = Attendance::query()->create([
             'legacy_id' => 'ABS-'.str_replace('-', '', $date).str_replace(':', '', $time).'M',
             'user_id' => $sales->id,
             'tanggal' => $date,
@@ -51,10 +54,13 @@ class ManualAttendanceService
             'visit_kemana_in' => trim((string) ($data['visit_kemana'] ?? '')) ?: null,
             'target_closing_hc' => $data['target_closing_hc'] ?? null,
         ]);
+        $this->visits->createPlan($record, $odps->values(), manual: true);
+
+        return $record;
     }
 
     /**
-     * @param  array{tanggal: string, jam: string, alasan: string, stasiun?: ?string, visit_kemana?: ?string, aktual_wo?: ?int, aktual_hc?: ?int, pending_wo?: ?int, cid?: ?string}  $data
+     * @param  array{tanggal: string, jam: string, alasan: string, stasiun?: ?string, visit_kemana?: ?string, aktual_wo?: ?int, aktual_hc?: ?int, pending_wo?: ?int, cid?: ?string, odp?: ?string}  $data
      */
     public function clockOut(User $admin, User $sales, array $data): Attendance
     {
@@ -76,7 +82,9 @@ class ManualAttendanceService
 
         $cids = collect(preg_split('/[,\n]/', (string) ($data['cid'] ?? '')))->map(fn ($c) => trim($c))->filter()->implode(', ');
 
-        DB::transaction(function () use ($record, $admin, $data, $time, $cids) {
+        $odps = $this->visits->findCodes(self::codes($data['odp'] ?? null));
+
+        DB::transaction(function () use ($record, $admin, $data, $time, $cids, $odps) {
             $record->update([
                 'jam_out' => $time,
                 'status_out' => 'Completed',
@@ -91,9 +99,16 @@ class ManualAttendanceService
                 'cid_list' => $cids ?: null,
             ]);
             GpsTrack::query()->where('attendance_legacy_id', $record->legacy_id)->update(['status_koneksi' => 'COMPLETED']);
+            $this->visits->recordManualActual($record, $odps);
         });
 
         return $record;
+    }
+
+    /** @return list<string> kode ODP dari isian yang dipisah koma, spasi, atau baris baru */
+    private static function codes(?string $text): array
+    {
+        return array_values(array_filter(array_map('trim', preg_split('/[\s,;]+/', (string) $text))));
     }
 
     private function find(User $sales, string $date): ?Attendance

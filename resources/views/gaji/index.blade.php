@@ -38,18 +38,19 @@
     @else
         <section class="ui-card" aria-labelledby="rekapTitle">
             <div class="ui-card-head"><h2 id="rekapTitle" class="ui-card-title">Hitungan per sales</h2></div>
-            @if ($results->isEmpty())
+            @if ($results->isEmpty() && ! \App\Support\ColumnFilter::active())
                 <p class="ui-card-body text-[11.5px] text-slate-muted">Belum ada akun sales.</p>
             @else
                 <div class="ui-table-wrap">
                     <table class="ui-table">
                         <thead>
                             <tr>
-                                <th>Sales</th><th>Tanggal masuk</th><th class="num">Target</th><th class="num">Realisasi HC</th><th>Status</th>
-                                <th class="num">Gaji dasar</th><th class="num">Tier</th><th>Reward</th><th class="num">Total</th><th><span class="sr-only">Aksi</span></th>
+                                <th data-filter="sales">Sales</th><th data-filter="masuk">Tanggal masuk</th><th data-filter="target" class="num">Target</th><th data-filter="hc" class="num">Realisasi HC</th><th data-filter="status">Status</th>
+                                <th data-filter="dasar" class="num">Gaji dasar</th><th data-filter="tier" class="num">Tier</th><th data-filter="reward">Reward</th><th data-filter="total" class="num">Total</th><th><span class="sr-only">Aksi</span></th>
                             </tr>
                         </thead>
                         <tbody>
+                            @include('partials.filter-empty', ['rows' => $results, 'colspan' => 10])
                             @foreach ($results as $r)
                                 @php $u = $r['user']; @endphp
                                 <tr class="{{ $r['belum_bergabung'] ? 'opacity-60' : '' }}">
@@ -81,14 +82,14 @@
                         </tbody>
                         <tfoot>
                             <tr class="font-semibold text-ink">
-                                <td colspan="2">Total {{ $fmt($summary['sales']) }} sales</td>
+                                <td colspan="2">Total {{ $fmt($tableSummary['sales']) }} sales</td>
                                 <td></td>
-                                <td class="num">{{ $fmt($summary['hc']) }}</td>
-                                <td>{{ $summary['capai'] }} capai</td>
-                                <td class="num">{{ $rp($summary['gaji_dasar']) }}</td>
-                                <td class="num">{{ $rp($summary['gaji_tier']) }}</td>
-                                <td>{{ $summary['tier'][3] ? $summary['tier'][3].' barang' : '-' }}</td>
-                                <td class="num whitespace-nowrap">{{ $rp($summary['total']) }}</td>
+                                <td class="num">{{ $fmt($tableSummary['hc']) }}</td>
+                                <td>{{ $tableSummary['capai'] }} capai</td>
+                                <td class="num">{{ $rp($tableSummary['gaji_dasar']) }}</td>
+                                <td class="num">{{ $rp($tableSummary['gaji_tier']) }}</td>
+                                <td>{{ $tableSummary['tier'][3] ? $tableSummary['tier'][3].' barang' : '-' }}</td>
+                                <td class="num whitespace-nowrap">{{ $rp($tableSummary['total']) }}</td>
                                 <td></td>
                             </tr>
                         </tfoot>

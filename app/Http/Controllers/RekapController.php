@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\RekapService;
+use App\Support\ColumnFilter;
 use App\Support\Pagination;
 use App\Support\SalesScope;
 use Carbon\CarbonImmutable;
@@ -41,7 +42,27 @@ class RekapController extends Controller
 
         return view('rekap.index', [
             'from' => $from, 'to' => $to, 'all' => $all, 'search' => $search, 'status' => $status,
-            'rows' => Pagination::of($rows), 'days' => $result['days'],
+            // Filter kolom hanya menyaring tabel; kartu total tetap mengikuti periode dan pencarian.
+            'rows' => Pagination::of(ColumnFilter::collection($rows, [
+                'sales' => fn (array $r) => $r['user']->name.' '.$r['user']->username,
+                'kontrak' => fn (array $r) => $r['user']->status ?: '-',
+                'stasiun' => fn (array $r) => $r['user']->stasiun.' '.$r['user']->provinsi,
+                'izin' => fn (array $r) => $r['izin'],
+                'km' => fn (array $r) => number_format($r['km'], 2, ',', '.'),
+                'belum_in' => fn (array $r) => $r['belum_in'],
+                'hadir' => fn (array $r) => $r['hadir'],
+                'tepat' => fn (array $r) => $r['tepat'],
+                'telat' => fn (array $r) => $r['telat'],
+                'belum_out' => fn (array $r) => $r['belum_out'],
+                'lengkap' => fn (array $r) => $r['lengkap'],
+                'visit' => fn (array $r) => $r['target_visit'],
+                'odp_plan' => fn (array $r) => $r['odp_plan'],
+                'odp_aktual' => fn (array $r) => $r['odp_aktual'],
+                'wo' => fn (array $r) => $r['wo'],
+                'target_hc' => fn (array $r) => $r['target_hc'],
+                'hc' => fn (array $r) => $r['hc'],
+            ])),
+            'days' => $result['days'],
             'totals' => [
                 'hadir' => $rows->sum('hadir'), 'telat' => $rows->sum('telat'), 'izin' => $rows->sum('izin'),
                 'belum_in' => $rows->sum('belum_in'), 'hc' => $rows->sum('hc'), 'target_hc' => $rows->sum('target_hc'),

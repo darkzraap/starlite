@@ -8,6 +8,9 @@
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
                 <button type="button" class="ui-btn ui-btn-touch" data-copy="{{ $waText }}">Salin ke WhatsApp</button>
+                {{-- Isi Excel mengikuti tanggal, status, pencarian, dan filter kolom yang sedang dipakai. --}}
+                <a href="{{ route('attendance.export', ['date' => $date->toDateString()] + request()->except('page', 'date')) }}" class="ui-btn ui-btn-touch" data-no-loading
+                   title="Unduh Excel sesuai tanggal dan filter yang sedang dipakai">Unduh Excel</a>
                 @include('attendance._date-filter')
             </div>
         </div>
@@ -41,7 +44,7 @@
             </div>
         </form>
 
-        @if ($rows->isEmpty())
+        @if ($rows->isEmpty() && ! \App\Support\ColumnFilter::active())
             <p class="ui-card-body text-[11.5px] text-slate-muted">
                 @if ($search !== '' || $filter !== 'semua')
                     Tidak ada absensi yang cocok dengan filter ini.
@@ -56,25 +59,28 @@
                 <table class="ui-table ui-table-grouped">
                     <thead>
                         <tr>
-                            <th rowspan="2">Sales</th><th rowspan="2">PIC</th>
-                            <th rowspan="2" class="num">Masuk</th><th rowspan="2">Status</th><th rowspan="2" class="num">Pulang</th>
-                            <th colspan="4" scope="colgroup" class="ui-th-group ui-th-plan">Plan</th>
-                            <th colspan="5" scope="colgroup" class="ui-th-group ui-th-aktual">Aktual</th>
+                            <th rowspan="2" data-filter="sales">Sales</th><th rowspan="2" data-filter="pic">PIC</th>
+                            <th rowspan="2" data-filter="masuk" class="num">Clock-in</th><th rowspan="2" data-filter="status">Status</th><th rowspan="2" data-filter="pulang" class="num">Clock-out</th>
+                            <th colspan="5" scope="colgroup" class="ui-th-group ui-th-plan">Plan</th>
+                            <th colspan="6" scope="colgroup" class="ui-th-group ui-th-aktual">Aktual</th>
                             <th rowspan="2">Foto</th><th rowspan="2">Lokasi</th>
                         </tr>
                         <tr>
-                            <th data-filter-label="Stasiun plan" class="ui-th-plan">Stasiun</th>
-                            <th data-filter-label="Rencana wilayah plan" class="ui-th-plan">Rencana wilayah</th>
-                            <th data-filter-label="Target visit" class="num ui-th-plan">Target visit</th>
-                            <th data-filter-label="Target HC" class="num ui-th-plan">Target HC</th>
-                            <th data-filter-label="Stasiun aktual" class="ui-th-aktual">Stasiun</th>
-                            <th data-filter-label="Wilayah aktual" class="ui-th-aktual">Wilayah</th>
-                            <th data-filter-label="WO aktual" class="num ui-th-aktual">WO</th>
-                            <th data-filter-label="HC aktual" class="num ui-th-aktual">HC</th>
-                            <th data-filter-label="Pending WO" class="num ui-th-aktual">Pending</th>
+                            <th data-filter="stasiun_plan" data-filter-label="Stasiun plan" class="ui-th-plan">Stasiun</th>
+                            <th data-filter="wilayah_plan" data-filter-label="Rencana wilayah plan" class="ui-th-plan">Rencana wilayah</th>
+                            <th data-filter="odp_plan" data-filter-label="Kode ODP plan" class="ui-th-plan">ODP</th>
+                            <th data-filter="target_visit" data-filter-label="Target visit" class="num ui-th-plan">Target visit</th>
+                            <th data-filter="target_hc" data-filter-label="Target HC" class="num ui-th-plan">Target HC</th>
+                            <th data-filter="stasiun_aktual" data-filter-label="Stasiun aktual" class="ui-th-aktual">Stasiun</th>
+                            <th data-filter="wilayah_aktual" data-filter-label="Wilayah aktual" class="ui-th-aktual">Wilayah</th>
+                            <th data-filter="odp_aktual" data-filter-label="Kode ODP dengan evidence" class="ui-th-aktual">ODP evidence</th>
+                            <th data-filter="wo" data-filter-label="WO aktual" class="num ui-th-aktual">WO</th>
+                            <th data-filter="hc" data-filter-label="HC aktual" class="num ui-th-aktual">HC</th>
+                            <th data-filter="pending" data-filter-label="Pending WO" class="num ui-th-aktual">Pending</th>
                         </tr>
                     </thead>
                     <tbody>
+                        @include('partials.filter-empty', ['rows' => $rows, 'colspan' => 18])
                         @foreach ($rows as $a)
                             <tr>
                                 <td class="whitespace-nowrap">
@@ -87,10 +93,12 @@
                                 <td class="num font-mono">{{ $a->jam_out ? substr($a->jam_out, 0, 5) : '-' }}</td>
                                 <td class="min-w-[140px]">{{ $a->stasiun_in ?: $a->stasiun ?: '-' }}</td>
                                 <td class="min-w-[160px]">{{ $a->visit_kemana_in ?: '-' }}</td>
+                                <td class="min-w-[130px]">@include('attendance._odp-list', ['visits' => $a->odpPlan(), 'photos' => false])</td>
                                 <td class="num">{{ $a->target_visit ?? '-' }}</td>
                                 <td class="num">{{ $a->target_closing_hc ?? '-' }}</td>
                                 <td class="min-w-[140px]">{{ $a->stasiun_out ?: '-' }}</td>
                                 <td class="min-w-[160px]">{{ $a->visit_kemana_out ?: '-' }}</td>
+                                <td class="min-w-[130px]">@include('attendance._odp-list', ['visits' => $a->odpDone(), 'photos' => true])</td>
                                 <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
                                 <td class="num">{{ $a->aktual_hc ?? '-' }}</td>
                                 <td class="num">{{ $a->pending_wo ?? '-' }}</td>
@@ -100,8 +108,8 @@
                                     @unless ($a->foto_in || $a->foto_out)-@endunless
                                 </td>
                                 <td class="whitespace-nowrap">
-                                    @if ($a->maps_in)<a href="{{ $a->maps_in }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Masuk</a>@endif
-                                    @if ($a->maps_out)<span class="text-slate-faint" aria-hidden="true">·</span> <a href="{{ $a->maps_out }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Pulang</a>@endif
+                                    @if ($a->maps_in)<a href="{{ $a->maps_in }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Clock-in</a>@endif
+                                    @if ($a->maps_out)<span class="text-slate-faint" aria-hidden="true">·</span> <a href="{{ $a->maps_out }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Clock-out</a>@endif
                                     @unless ($a->maps_in || $a->maps_out)
                                         <span class="text-slate-muted">{{ str_starts_with((string) $a->koordinat_in, 'MANUAL') ? 'Input manual' : '-' }}</span>
                                     @endunless

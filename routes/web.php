@@ -11,12 +11,14 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\LeaveManagementController;
 use App\Http\Controllers\OdpController;
+use App\Http\Controllers\OdpMapController;
 use App\Http\Controllers\OdpPortController;
 use App\Http\Controllers\PicStatsController;
 use App\Http\Controllers\RekapController;
 use App\Http\Controllers\Sales\ClockController;
 use App\Http\Controllers\Sales\GpsController;
 use App\Http\Controllers\Sales\LeaveController;
+use App\Http\Controllers\Sales\OdpVisitController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StationController;
 use App\Http\Controllers\UserController;
@@ -37,6 +39,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/in', [ClockController::class, 'clockIn'])->name('in');
         Route::post('/out', [ClockController::class, 'clockOut'])->name('out');
         Route::post('/gps', [GpsController::class, 'sync'])->middleware('throttle:90,1')->name('gps');
+        Route::get('/odp', [OdpVisitController::class, 'options'])->name('odps');
+        Route::post('/odp', [OdpVisitController::class, 'store'])->name('odp.store');
+        Route::post('/odp/{visit}/evidence', [OdpVisitController::class, 'evidence'])->whereNumber('visit')->name('odp.evidence');
+        Route::delete('/odp/{visit}', [OdpVisitController::class, 'destroy'])->whereNumber('visit')->name('odp.destroy');
     });
 
     // Sales: pengajuan izin
@@ -58,14 +64,19 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [AttendanceController::class, 'index'])->name('index');
         Route::get('/belum', [AttendanceController::class, 'missing'])->name('missing');
         Route::get('/semua', [AttendanceController::class, 'all'])->name('all');
+        Route::get('/export', [AttendanceController::class, 'export'])->name('export');
     });
     Route::get('/peta', [GpsMapController::class, 'index'])->middleware('permission:dashboard.view')->name('peta.index');
     Route::middleware('permission:attendance.manual')->prefix('attendance/manual')->name('manual.')->group(function () {
         Route::get('/', [ManualAttendanceController::class, 'index'])->name('index');
         Route::post('/', [ManualAttendanceController::class, 'store'])->name('store');
     });
-    Route::prefix('odp')->name('odp.')->middleware('permission:dashboard.view')->group(function () {
+    // Terbuka untuk semua akun yang login, termasuk Sales.
+    Route::get('/odp-maps', [OdpMapController::class, 'index'])->name('odp-maps.index');
+    // ODP Track hanya untuk pemegang izin Impor data (bawaan: Admin). Peta ODP terbuka untuk semua.
+    Route::prefix('odp')->name('odp.')->middleware('permission:data.import')->group(function () {
         Route::get('/', [OdpController::class, 'index'])->name('index');
+        Route::get('/templates', [OdpController::class, 'templates'])->middleware('permission:data.import')->name('templates');
         Route::get('/{station}', [OdpController::class, 'show'])->whereNumber('station')->name('show');
         Route::get('/{station}/template', [OdpController::class, 'template'])->whereNumber('station')
             ->middleware('permission:data.import')->name('template');
@@ -82,6 +93,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/rekap', [RekapController::class, 'index'])->middleware('permission:dashboard.view')->name('rekap.index');
     Route::get('/attendance/{attendance}/foto/{type}', AttendancePhotoController::class)
         ->whereIn('type', ['in', 'out'])->name('attendance.photo');
+    Route::get('/attendance/odp/{visit}/foto', [AttendancePhotoController::class, 'odp'])->whereNumber('visit')->name('attendance.odp-photo');
 
     Route::middleware('permission:gaji.view')->prefix('gaji')->name('gaji.')->group(function () {
         Route::get('/', [GajiController::class, 'index'])->name('index');

@@ -123,6 +123,31 @@ class OdpImportTest extends TestCase
         $this->assertSame(['0812345678901234', null], OdpPort::query()->orderBy('port')->pluck('id_pelanggan')->all());
     }
 
+    public function test_all_templates_are_zipped_one_file_per_station(): void
+    {
+        Station::query()->create(['legacy_id' => 'STN-3', 'kota' => 'Garut', 'nama' => 'Stasiun-Bandung']);
+        $this->import(['1;ODP-1;ODC-1;1;Terisi;0812345678901234;;;;']);
+
+        $response = $this->actingAs($this->admin)->get('/odp/templates')->assertOk()->assertDownload();
+        $zip = new ZipArchive;
+        $zip->open($response->baseResponse->getFile()->getPathname());
+        $names = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $names[] = $zip->getNameIndex($i);
+        }
+        $bandung = (string) $zip->getFromName('template-odp-stasiun-bandung.xlsx');
+        $zip->close();
+
+        $this->assertCount(3, $names);
+        $this->assertContains('template-odp-stasiun-cimahi.xlsx', $names);
+        $this->assertContains('template-odp-stasiun-bandung-3.xlsx', $names);
+
+        $path = tempnam(sys_get_temp_dir(), 'xlsx').'.xlsx';
+        file_put_contents($path, $bandung);
+        $this->assertStringContainsString('0812345678901234', $this->part($path, 'xl/worksheets/sheet1.xml'));
+        $this->assertStringContainsString("Stasiun ID {$this->station->id}", $this->part($path, 'xl/worksheets/sheet1.xml').$this->part($path, 'xl/sharedStrings.xml'));
+    }
+
     public function test_template_of_another_station_is_refused(): void
     {
         $path = $this->downloadTemplate($this->other);

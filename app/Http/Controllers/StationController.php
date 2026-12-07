@@ -6,6 +6,7 @@ use App\Http\Requests\StationRequest;
 use App\Models\Odp;
 use App\Models\Station;
 use App\Models\User;
+use App\Support\ColumnFilter;
 use App\Support\Pagination;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class StationController extends Controller
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('nama', 'like', "%{$search}%")
                 ->orWhere('kota', 'like', "%{$search}%")))
+            ->tap(fn ($q) => ColumnFilter::query($q, ['nama' => 'nama', 'kota' => 'kota', 'id' => 'legacy_id']))
             ->orderBy('kota')->orderBy('nama')
             ->paginate(Pagination::PER_PAGE)
             ->withQueryString();

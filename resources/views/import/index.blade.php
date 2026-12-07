@@ -98,19 +98,20 @@
                 <p class="ui-card-sub">Terbaru di atas</p>
             </div>
         </div>
-        @if ($runs->isEmpty())
+        @if ($runs->isEmpty() && ! \App\Support\ColumnFilter::active())
             <p class="ui-card-body text-[11.5px] text-slate-muted">Belum ada impor.</p>
         @else
             <div class="ui-table-wrap !max-h-[420px]">
                 <table class="ui-table">
                     <thead>
-                        <tr><th>Waktu</th><th>Data</th><th>File</th><th>Mode</th><th class="num">Total</th><th class="num">Baru</th><th class="num">Diperbarui</th><th class="num">Dilewati</th><th class="num">Gagal</th><th>Oleh</th></tr>
+                        <tr><th data-filter="waktu">Waktu</th><th data-filter="data">Data</th><th data-filter="file">File</th><th data-filter="mode">Mode</th><th data-filter="total" class="num">Total</th><th data-filter="baru" class="num">Baru</th><th data-filter="diperbarui" class="num">Diperbarui</th><th data-filter="dilewati" class="num">Dilewati</th><th data-filter="gagal" class="num">Gagal</th><th data-filter="oleh">Oleh</th></tr>
                     </thead>
                     <tbody>
+                        @include('partials.filter-empty', ['rows' => $runs, 'colspan' => 10])
                         @foreach ($runs as $run)
                             <tr>
                                 <td class="tabular whitespace-nowrap">{{ $run->created_at->format('d/m/Y H:i') }}</td>
-                                <td class="whitespace-nowrap">{{ $targets[$run->target]?->label() ?? $run->target }}</td>
+                                <td class="whitespace-nowrap">{{ $targetLabels[$run->target] ?? $run->target }}</td>
                                 <td class="max-w-[220px] truncate"><span class="mono" title="{{ $run->filename }}">{{ $run->filename }}</span></td>
                                 <td class="whitespace-nowrap">{{ $run->mode === 'upsert' ? 'Tambah dan perbarui' : 'Tambah saja' }}</td>
                                 <td class="num">{{ number_format($run->total_rows, 0, ',', '.') }}</td>

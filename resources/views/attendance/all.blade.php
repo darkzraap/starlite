@@ -15,15 +15,15 @@
                 <span class="text-slate-muted" aria-hidden="true">s/d</span>
                 <label for="sampai" class="sr-only">Sampai tanggal</label>
                 <input id="sampai" name="sampai" type="date" value="{{ $to }}" class="ui-input w-auto! tabular-nums">
-                <label for="masuk" class="sr-only">Status masuk</label>
+                <label for="masuk" class="sr-only">Status clock-in</label>
                 <select id="masuk" name="masuk" class="ui-input w-auto!">
-                    <option value="">Semua masuk</option>
+                    <option value="">Semua clock-in</option>
                     <option value="On Time" @selected($statusIn === 'On Time')>Tepat waktu</option>
                     <option value="Late" @selected($statusIn === 'Late')>Terlambat</option>
                 </select>
-                <label for="pulang" class="sr-only">Status pulang</label>
+                <label for="pulang" class="sr-only">Status clock-out</label>
                 <select id="pulang" name="pulang" class="ui-input w-auto!">
-                    <option value="">Semua pulang</option>
+                    <option value="">Semua clock-out</option>
                     <option value="selesai" @selected($out === 'selesai')>Sudah clock-out</option>
                     <option value="belum" @selected($out === 'belum')>Belum clock-out</option>
                 </select>
@@ -34,20 +34,22 @@
             </div>
         </form>
 
-        @if ($rows->isEmpty())
+        @if ($rows->isEmpty() && ! \App\Support\ColumnFilter::active())
             <p class="ui-card-body text-[11.5px] text-slate-muted">{{ $keep ? 'Tidak ada absensi yang cocok dengan filter ini.' : 'Belum ada data absensi.' }}</p>
         @else
             <div class="ui-table-wrap">
                 <table class="ui-table">
                     <thead>
                         <tr>
-                            <th>Tanggal</th><th>Sales</th><th>Provinsi</th><th>Stasiun dan wilayah</th>
-                            <th class="num">Masuk</th><th>Status</th><th class="num">Pulang</th>
-                            <th class="num">Target HC</th><th class="num">WO</th><th class="num">HC</th>
+                            <th data-filter="tanggal" data-filter-label="Tanggal (contoh 07/12/2026)">Tanggal</th><th data-filter="sales">Sales</th><th data-filter="provinsi">Provinsi</th><th data-filter="stasiun">Stasiun dan wilayah</th>
+                            <th data-filter="masuk" class="num">Clock-in</th><th data-filter="status">Status</th><th data-filter="pulang" class="num">Clock-out</th>
+                            <th data-filter="odp_plan" data-filter-label="Kode ODP plan">ODP plan</th><th data-filter="odp_aktual" data-filter-label="Kode ODP dengan evidence">ODP evidence</th>
+                            <th data-filter="target_hc" class="num">Target HC</th><th data-filter="wo" class="num">WO</th><th data-filter="hc" class="num">HC</th>
                             <th>Foto</th><th>Lokasi</th>
                         </tr>
                     </thead>
                     <tbody>
+                        @include('partials.filter-empty', ['rows' => $rows, 'colspan' => 14])
                         @foreach ($rows as $a)
                             <tr>
                                 <td class="whitespace-nowrap tabular-nums">{{ $a->tanggal->translatedFormat('d M Y') }}</td>
@@ -63,6 +65,8 @@
                                 <td class="num font-mono">{{ $a->jam_in ? substr($a->jam_in, 0, 5) : '-' }}</td>
                                 <td class="whitespace-nowrap">@include('partials.attendance-status', ['a' => $a])</td>
                                 <td class="num font-mono">{{ $a->jam_out ? substr($a->jam_out, 0, 5) : '-' }}</td>
+                                <td class="min-w-[130px]">@include('attendance._odp-list', ['visits' => $a->odpPlan(), 'photos' => false])</td>
+                                <td class="min-w-[130px]">@include('attendance._odp-list', ['visits' => $a->odpDone(), 'photos' => true])</td>
                                 <td class="num">{{ $a->target_closing_hc ?? '-' }}</td>
                                 <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
                                 <td class="num">{{ $a->aktual_hc ?? '-' }}</td>
@@ -72,8 +76,8 @@
                                     @unless ($a->foto_in || $a->foto_out)-@endunless
                                 </td>
                                 <td class="whitespace-nowrap">
-                                    @if ($a->maps_in)<a href="{{ $a->maps_in }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Masuk</a>@endif
-                                    @if ($a->maps_out)<span class="text-slate-faint" aria-hidden="true">·</span> <a href="{{ $a->maps_out }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Pulang</a>@endif
+                                    @if ($a->maps_in)<a href="{{ $a->maps_in }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Clock-in</a>@endif
+                                    @if ($a->maps_out)<span class="text-slate-faint" aria-hidden="true">·</span> <a href="{{ $a->maps_out }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Clock-out</a>@endif
                                     @unless ($a->maps_in || $a->maps_out)<span class="text-slate-muted">{{ str_starts_with((string) $a->koordinat_in, 'MANUAL') ? 'Input manual' : '-' }}</span>@endunless
                                 </td>
                             </tr>

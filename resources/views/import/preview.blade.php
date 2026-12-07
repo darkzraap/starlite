@@ -101,7 +101,7 @@
                 </div>
             </div>
 
-            @if ($rows->isEmpty())
+            @if ($rows->isEmpty() && ! \App\Support\ColumnFilter::active())
                 <p class="ui-card-body text-[11.5px] text-slate-muted">
                     {{ match ($show) { 'error' => 'Tidak ada baris yang gagal.', 'warning' => 'Tidak ada baris yang perlu dicek.', default => 'File ini tidak berisi baris data di bawah header.' } }}
                 </p>
@@ -110,13 +110,14 @@
                     <table class="ui-table">
                         <thead>
                             <tr>
-                                <th class="num">Baris</th>
-                                <th>Hasil</th>
-                                <th>Keterangan</th>
-                                @foreach ($target->previewColumns() as $column)<th>{{ str_replace('_', ' ', $column) }}</th>@endforeach
+                                <th data-filter="baris" class="num">Baris</th>
+                                <th data-filter="hasil">Hasil</th>
+                                <th data-filter="keterangan">Keterangan</th>
+                                @foreach ($target->previewColumns() as $i => $column)<th data-filter="c{{ $i }}">{{ str_replace('_', ' ', $column) }}</th>@endforeach
                             </tr>
                         </thead>
                         <tbody>
+                            @include('partials.filter-empty', ['rows' => $rows, 'colspan' => 3 + count($target->previewColumns())])
                             @foreach ($rows as $row)
                                 <tr>
                                     <td class="num text-slate-muted">{{ $row['line'] }}</td>

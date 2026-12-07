@@ -3,16 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
+use App\Models\GpsTrack;
 use App\Models\LeaveRequest;
 use App\Models\User;
+use App\Support\AttendanceExport;
+use App\Support\ColumnFilter;
 use App\Support\Pagination;
 use App\Support\SalesScope;
 use App\Support\WhatsAppReport;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Pemantauan absensi per tanggal (tab Attendance Harian dan Belum Clock-In di aplikasi lama).
@@ -29,6 +34,53 @@ class AttendanceController extends Controller
 
     public function index(Request $request): View
     {
+        $data = $this->daily($request);
+
+        return view('attendance.index', [
+            'date' => $data['date'],
+            'filter' => $data['filter'],
+            'search' => $data['search'],
+            'rows' => Pagination::of($data['rows']),
+            'counts' => $data['counts'],
+            'picByUsername' => $data['picByUsername'],
+            'waText' => WhatsAppReport::attendance($data['statusRows'], $data['picByUsername']->all(), $data['date']),
+            'stats' => $data['stats'],
+            'scoped' => SalesScope::isLimited($request->user()),
+        ]);
+    }
+
+    /** Excel Attendance Harian: baris yang sama dengan tabel di layar (tanggal, status, pencarian, filter kolom), tanpa halaman. */
+    public function export(Request $request): BinaryFileResponse
+    {
+        $data = $this->daily($request);
+        $missing = $this->missingFor($data['date'], $data['sales']);
+        $km = GpsTrack::query()->whereIn('attendance_legacy_id', $data['rows']->pluck('legacy_id'))->pluck('total_jarak_km', 'attendance_legacy_id');
+
+        $path = tempnam(sys_get_temp_dir(), 'absen');
+        (new AttendanceExport)->save($path, [
+            'date' => $data['date'],
+            'rows' => $data['rows'],
+            'missing' => $missing,
+            'stats' => $data['stats'],
+            'picByUsername' => $data['picByUsername'],
+            'km' => $km,
+            'scope' => SalesScope::isLimited($request->user()) ? 'Sales di bawah PIC '.$request->user()->picName() : 'Semua sales',
+            'filters' => $this->filterSummary($data),
+            'by' => $request->user()->name,
+        ]);
+
+        return response()->download($path, AttendanceExport::filename($data['date']), [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend();
+    }
+
+    /**
+     * Data Attendance Harian untuk layar dan Excel.
+     *
+     * @return array{date: CarbonImmutable, sales: Collection<int, User>, filter: string, search: string, statusRows: Collection<int, Attendance>, rows: Collection<int, Attendance>, counts: array<string, int>, picByUsername: Collection<string, ?string>, stats: array<string, int>}
+     */
+    private function daily(Request $request): array
+    {
         [$date, $sales] = $this->context($request);
         $filter = array_key_exists($request->query('status'), self::FILTERS) ? $request->query('status') : 'semua';
         $search = trim((string) $request->query('q'));
@@ -44,7 +96,7 @@ class AttendanceController extends Controller
             'belum-out' => $records->filter(fn ($a) => $a->jam_in && ! $a->jam_out)->count(),
         ];
 
-        $rows = $records
+        $statusRows = $records
             ->filter(fn ($a) => match ($filter) {
                 'tepat' => $a->jam_in && ! $this->isLate($a),
                 'telat' => $this->isLate($a),
@@ -61,14 +113,32 @@ class AttendanceController extends Controller
         $presentUsernames = $records->map(fn ($a) => strtolower($a->username))->all();
         $izinToday = $leaves->where('status', 'Approved')->map(fn ($l) => strtolower($l->username))->unique();
 
-        return view('attendance.index', [
+        return [
             'date' => $date,
+            'sales' => $sales,
             'filter' => $filter,
             'search' => $search,
-            'rows' => Pagination::of($rows),
+            'statusRows' => $statusRows,
+            'rows' => ColumnFilter::collection($statusRows, [
+                'sales' => fn (Attendance $a) => $a->nama_sales.' '.$a->username,
+                'pic' => fn (Attendance $a) => $picByUsername[strtolower($a->username)] ?? '',
+                'masuk' => fn (Attendance $a) => substr((string) $a->jam_in, 0, 5),
+                'status' => fn (Attendance $a) => $this->statusText($a),
+                'pulang' => fn (Attendance $a) => substr((string) $a->jam_out, 0, 5),
+                'stasiun_plan' => fn (Attendance $a) => $a->stasiun_in ?: $a->stasiun,
+                'wilayah_plan' => fn (Attendance $a) => $a->visit_kemana_in,
+                'target_visit' => fn (Attendance $a) => $a->target_visit,
+                'target_hc' => fn (Attendance $a) => $a->target_closing_hc,
+                'odp_plan' => fn (Attendance $a) => $a->odpPlan()->pluck('kode')->push($a->odpPlan()->count().' ODP')->all(),
+                'stasiun_aktual' => fn (Attendance $a) => $a->stasiun_out,
+                'wilayah_aktual' => fn (Attendance $a) => $a->visit_kemana_out,
+                'wo' => fn (Attendance $a) => $a->aktual_wo,
+                'hc' => fn (Attendance $a) => $a->aktual_hc,
+                'pending' => fn (Attendance $a) => $a->pending_wo,
+                'odp_aktual' => fn (Attendance $a) => $a->odpDone()->pluck('kode')->push($a->odpDone()->count().' ODP')->all(),
+            ]),
             'counts' => $counts,
             'picByUsername' => $picByUsername,
-            'waText' => WhatsAppReport::attendance($rows, $picByUsername->all(), $date),
             'stats' => [
                 'sales' => $sales->count(),
                 'hadir' => $counts['semua'],
@@ -78,8 +148,29 @@ class AttendanceController extends Controller
                 'belumOut' => $counts['belum-out'],
                 'izin' => $izinToday->count(),
             ],
-            'scoped' => SalesScope::isLimited($request->user()),
-        ]);
+        ];
+    }
+
+    /**
+     * Keterangan filter yang dipakai, ditulis di file supaya pembaca tahu isinya tidak selalu semua sales.
+     *
+     * @param  array{filter: string, search: string}  $data
+     * @return list<string>
+     */
+    private function filterSummary(array $data): array
+    {
+        $lines = [];
+        if ($data['filter'] !== 'semua') {
+            $lines[] = 'Status: '.self::FILTERS[$data['filter']];
+        }
+        if ($data['search'] !== '') {
+            $lines[] = 'Pencarian: '.$data['search'];
+        }
+        foreach (ColumnFilter::terms() as $key => $term) {
+            $lines[] = 'Filter kolom '.str_replace('_', ' ', $key).': '.$term;
+        }
+
+        return $lines;
     }
 
     /** Seluruh riwayat absensi (tab Semua Database di aplikasi lama), dengan filter dan halaman. */
@@ -96,6 +187,7 @@ class AttendanceController extends Controller
         $out = in_array($request->query('pulang'), ['selesai', 'belum'], true) ? $request->query('pulang') : null;
 
         $query = Attendance::query()
+            ->with('odpVisits')
             ->whereIn(DB::raw('LOWER(username)'), $usernames ?: [''])
             ->when($from, fn ($q) => $q->whereDate('tanggal', '>=', $from))
             ->when($to, fn ($q) => $q->whereDate('tanggal', '<=', $to))
@@ -108,6 +200,20 @@ class AttendanceController extends Controller
                     ->orWhere('stasiun', 'like', $like)->orWhere('stasiun_in', 'like', $like)
                     ->orWhere('provinsi', 'like', $like);
             }))
+            ->tap(fn ($q) => ColumnFilter::query($q, [
+                'tanggal' => ColumnFilter::date('tanggal'),
+                'sales' => ['nama_sales', 'username', 'status_sales'],
+                'provinsi' => 'provinsi',
+                'stasiun' => ['stasiun_in', 'stasiun', 'visit_kemana_in'],
+                'masuk' => 'jam_in',
+                'status' => ColumnFilter::labels(self::statusConditions()),
+                'pulang' => 'jam_out',
+                'target_hc' => 'target_closing_hc',
+                'wo' => 'aktual_wo',
+                'hc' => 'aktual_hc',
+                'odp_plan' => fn ($q, $term) => $q->whereHas('odpVisits', fn ($v) => $v->where('planned', true)->where('kode', 'like', ColumnFilter::like($term))),
+                'odp_aktual' => fn ($q, $term) => $q->whereHas('odpVisits', fn ($v) => $v->whereNull('removed_at')->whereNotNull('evidence_at')->where('kode', 'like', ColumnFilter::like($term))),
+            ]))
             ->orderByDesc('tanggal')->orderByDesc('jam_in')->orderByDesc('id');
 
         return view('attendance.all', [
@@ -126,22 +232,42 @@ class AttendanceController extends Controller
     public function missing(Request $request): View
     {
         [$date, $sales] = $this->context($request);
-        $present = $this->recordsFor($date, $sales)->map(fn ($a) => strtolower($a->username))->all();
-        $leaves = $this->leavesFor($date, $sales)->keyBy(fn ($l) => strtolower($l->username));
-
-        $missing = $sales
-            ->reject(fn (User $s) => in_array(strtolower($s->username), $present, true))
-            ->map(fn (User $s) => ['user' => $s, 'leave' => $leaves[strtolower($s->username)] ?? null])
-            ->sortBy(fn ($row) => [$row['leave']?->status === 'Approved' ? 1 : 0, $row['user']->stasiun, $row['user']->name])
-            ->values();
+        $missing = $this->missingFor($date, $sales);
 
         return view('attendance.missing', [
             'date' => $date,
-            'missing' => Pagination::of($missing),
+            'missing' => Pagination::of(ColumnFilter::collection($missing, [
+                'sales' => fn (array $row) => $row['user']->name.' '.$row['user']->username,
+                'stasiun' => fn (array $row) => $row['user']->stasiun,
+                'provinsi' => fn (array $row) => $row['user']->provinsi,
+                'pic' => fn (array $row) => $row['user']->pic,
+                'status' => fn (array $row) => match (true) {
+                    $row['leave']?->status === 'Approved' => 'Izin: '.$row['leave']->jenis,
+                    $row['leave'] !== null => 'Belum clock-in Izin menunggu PIC',
+                    default => 'Belum clock-in',
+                },
+            ])),
             'waText' => WhatsAppReport::missing($missing, $date),
             'salesCount' => $sales->count(),
             'scoped' => SalesScope::isLimited($request->user()),
         ]);
+    }
+
+    /**
+     * Sales yang belum clock-in pada tanggal itu, dengan izinnya bila ada. Yang izin disetujui di urutan akhir.
+     *
+     * @return Collection<int, array{user: User, leave: ?LeaveRequest}>
+     */
+    private function missingFor(CarbonImmutable $date, Collection $sales): Collection
+    {
+        $present = $this->recordsFor($date, $sales)->map(fn ($a) => strtolower($a->username))->all();
+        $leaves = $this->leavesFor($date, $sales)->keyBy(fn ($l) => strtolower($l->username));
+
+        return $sales
+            ->reject(fn (User $s) => in_array(strtolower($s->username), $present, true))
+            ->map(fn (User $s) => ['user' => $s, 'leave' => $leaves[strtolower($s->username)] ?? null])
+            ->sortBy(fn ($row) => [$row['leave']?->status === 'Approved' ? 1 : 0, $row['user']->stasiun, $row['user']->name])
+            ->values();
     }
 
     /** @return array{0: CarbonImmutable, 1: Collection<int, User>} */
@@ -163,6 +289,7 @@ class AttendanceController extends Controller
         $usernames = $sales->map(fn (User $s) => strtolower($s->username))->all();
 
         return Attendance::query()
+            ->with('odpVisits')
             ->whereDate('tanggal', $date->toDateString())
             ->get()
             ->filter(fn (Attendance $a) => in_array(strtolower($a->username), $usernames, true))
@@ -182,6 +309,29 @@ class AttendanceController extends Controller
             ->filter(fn ($l) => in_array(strtolower($l->username), $usernames, true))
             ->unique(fn ($l) => strtolower($l->username))
             ->values();
+    }
+
+    /**
+     * Syarat query untuk tiap label status di tabel (partials/attendance-status), untuk filter kolom Status.
+     *
+     * @return array<string, \Closure(Builder): mixed>
+     */
+    private static function statusConditions(): array
+    {
+        return [
+            'Belum clock-in' => fn ($q) => $q->whereNull('jam_in'),
+            'Terlambat' => fn ($q) => $q->whereNotNull('jam_in')->where('status_in', 'Late'),
+            'Tepat waktu' => fn ($q) => $q->whereNotNull('jam_in')->where(fn ($w) => $w->whereNull('status_in')->orWhere('status_in', '!=', 'Late')),
+            'Belum clock-out' => fn ($q) => $q->whereNotNull('jam_in')->whereNull('jam_out'),
+        ];
+    }
+
+    /** Teks status yang tampil di tabel (partials/attendance-status), untuk filter kolom Status. */
+    private function statusText(Attendance $a): string
+    {
+        $in = ! $a->jam_in ? 'Belum clock-in' : ($this->isLate($a) ? 'Terlambat' : 'Tepat waktu');
+
+        return $in.($a->jam_in && ! $a->jam_out ? ' Belum clock-out' : '');
     }
 
     private function isLate(Attendance $a): bool

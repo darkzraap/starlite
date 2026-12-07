@@ -37,7 +37,7 @@ final class Roles
 
     /** Permission yang bisa diberikan per akun lewat Hak Akses: nama => [label, keterangan]. Permission khusus Sales tidak ada di sini. */
     public const GRANTABLE = [
-        'dashboard.view' => ['Pantau absensi', 'Attendance Harian, Belum Clock-In, Peta Rute, Rekap, Semua Database, ODP Track'],
+        'dashboard.view' => ['Pantau absensi', 'Attendance Harian, Belum Clock-In, Peta Rute, Rekap, Semua Database'],
         'izin.view-all' => ['Lihat semua izin', 'Daftar pengajuan izin seluruh sales, tanpa hak memutuskan'],
         'izin.approve' => ['Setujui izin', 'Menyetujui atau menolak izin (PIC hanya untuk timnya)'],
         'izin.manage' => ['Kelola izin', 'Reset status dan hapus pengajuan izin'],
@@ -46,7 +46,7 @@ final class Roles
         'users.manage' => ['Kelola akun', 'Tambah, ubah, hapus akun dan reset password'],
         'stations.manage' => ['Kelola stasiun', 'Daftar stasiun dan koordinatnya'],
         'settings.manage' => ['Jam kerja', 'Pengaturan jam masuk dan pulang'],
-        'data.import' => ['Impor data', 'Impor CSV dari spreadsheet ke database'],
+        'data.import' => ['Impor data dan ODP Track', 'Impor CSV dari spreadsheet ke database, serta lihat, ubah, dan impor ODP Track'],
     ];
 
     /** Cocokkan teks role dari sheet (huruf besar/kecil bebas) ke nama role resmi. */

@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\LeaveRequest;
 use App\Models\User;
 use App\Services\GajiService;
+use App\Support\ColumnFilter;
 use App\Support\GajiCalculator;
 use App\Support\Pagination;
 use App\Support\Roles;
@@ -46,6 +47,19 @@ class GajiController extends Controller
             ? $results->first(fn ($r) => strcasecmp($r['user']->username, $request->query('sales')) === 0)
             : null;
 
+        // Filter kolom hanya menyaring tabel dan baris totalnya; kartu ringkasan dan teks rekap tetap satu bulan penuh.
+        $rows = ColumnFilter::collection($results, [
+            'sales' => fn (array $r) => $r['user']->name.' '.$r['user']->username.' '.$r['user']->pic,
+            'masuk' => fn (array $r) => $r['user']->tanggal_masuk ? [$r['user']->tanggal_masuk->format('d/m/Y'), $r['user']->tanggal_masuk->translatedFormat('d M Y')] : '',
+            'target' => fn (array $r) => $r['belum_bergabung'] ? '' : $r['target'],
+            'hc' => fn (array $r) => $r['total_hc'],
+            'status' => fn (array $r) => $r['belum_bergabung'] ? 'Belum bergabung' : ($r['capai'] ? 'Capai target' : 'Tidak capai'),
+            'dasar' => fn (array $r) => $r['belum_bergabung'] ? '' : GajiCalculator::rupiah($r['gaji_dasar']),
+            'tier' => fn (array $r) => $r['tier'] ? ['tier '.$r['tier'], GajiCalculator::rupiah($r['gaji_tier'])] : '',
+            'reward' => fn (array $r) => $r['reward'] ? 'Barang '.GajiCalculator::rupiah($r['reward']) : '',
+            'total' => fn (array $r) => $r['belum_bergabung'] ? '' : GajiCalculator::rupiah($r['total']),
+        ]);
+
         $minYear = Attendance::query()->min('tanggal');
         $minYear = $minYear ? (int) substr($minYear, 0, 4) : $today->year;
 
@@ -55,16 +69,9 @@ class GajiController extends Controller
             'years' => range($today->year + 1, min($minYear, $year, $today->year)),
             'label' => $label,
             'isRunning' => $today->format('Y-m') === sprintf('%04d-%02d', $year, $month),
-            'results' => Pagination::of($results),
-            'summary' => [
-                'sales' => $active->count(),
-                'total' => $active->sum('total'),
-                'hc' => $active->sum('total_hc'),
-                'capai' => $active->where('capai', true)->count(),
-                'tier' => [1 => $active->where('tier', 1)->count(), 2 => $active->where('tier', 2)->count(), 3 => $active->where('tier', 3)->count()],
-                'gaji_dasar' => $active->sum('gaji_dasar'),
-                'gaji_tier' => $active->sum('gaji_tier'),
-            ],
+            'results' => Pagination::of($rows),
+            'tableSummary' => $this->summary($rows->reject(fn ($r) => $r['belum_bergabung'])),
+            'summary' => $this->summary($active),
             'selected' => $selected,
             'izinByDate' => $selected ? $this->leaveDates($selected['user'], $start, $end) : collect(),
             'rekapText' => $this->rekapText($active, $label),
@@ -82,6 +89,23 @@ class GajiController extends Controller
         return back()->with('status', $user->tanggal_masuk
             ? "Tanggal masuk {$user->name} disimpan: {$user->tanggal_masuk->translatedFormat('d M Y')}."
             : "Tanggal masuk {$user->name} dikosongkan.");
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $active
+     * @return array{sales: int, total: int, hc: int, capai: int, tier: array<int, int>, gaji_dasar: int, gaji_tier: int}
+     */
+    private function summary(Collection $active): array
+    {
+        return [
+            'sales' => $active->count(),
+            'total' => $active->sum('total'),
+            'hc' => $active->sum('total_hc'),
+            'capai' => $active->where('capai', true)->count(),
+            'tier' => [1 => $active->where('tier', 1)->count(), 2 => $active->where('tier', 2)->count(), 3 => $active->where('tier', 3)->count()],
+            'gaji_dasar' => $active->sum('gaji_dasar'),
+            'gaji_tier' => $active->sum('gaji_tier'),
+        ];
     }
 
     /** @return Collection<string, string> tanggal => status (Approved menang atas Pending) */

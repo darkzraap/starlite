@@ -166,14 +166,15 @@ document.querySelector('[data-odp-add]')?.addEventListener('click', () => {
     no.className = 'num text-slate-muted';
     no.textContent = 'Baru';
     const actions = document.createElement('td');
-    actions.className = 'whitespace-nowrap';
+    actions.className = 'ui-col-end whitespace-nowrap';
     actions.dataset.odpActions = '';
-    tr.append(no, actions);
+    tr.append(no);
     Object.keys(FIELDS).forEach((field) => {
         const td = document.createElement('td');
         td.dataset.field = field;
         tr.append(td);
     });
+    tr.append(actions);
     table.querySelector('[data-odp-empty]')?.setAttribute('hidden', '');
     body.prepend(tr);
     tr.scrollIntoView({ block: 'nearest' });

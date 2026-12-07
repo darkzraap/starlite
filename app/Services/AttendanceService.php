@@ -24,7 +24,7 @@ class AttendanceService
 {
     public const PHOTO_DISK = 'local';
 
-    public function __construct(private GpsTrackService $gps) {}
+    public function __construct(private GpsTrackService $gps, private OdpVisitService $visits) {}
 
     public function today(User $user): ?Attendance
     {
@@ -36,7 +36,7 @@ class AttendanceService
     }
 
     /**
-     * @param  array{stasiun_in: list<string>, target_visit: int, target_closing_hc: ?int, visit_kemana_in: string, lat: float, lng: float}  $data
+     * @param  array{stasiun_in: list<string>, target_visit: int, target_closing_hc: ?int, visit_kemana_in: string, odp_ids?: list<int>, lat: float, lng: float}  $data
      */
     public function clockIn(User $user, array $data, UploadedFile $photo): Attendance
     {
@@ -46,6 +46,9 @@ class AttendanceService
             if ($this->today($user)) {
                 throw new AttendanceRejected("Kamu sudah clock-in hari ini ({$now->format('d/m/Y')}).");
             }
+
+            // Dicek sebelum apa pun disimpan, supaya clock-in yang ditolak tidak meninggalkan data.
+            $plan = $this->visits->resolvePlan($data['stasiun_in'], $data['odp_ids'] ?? []);
 
             $maxIn = Setting::value(Setting::MAX_CLOCK_IN);
             $time = $now->format('H:i:s');
@@ -70,6 +73,7 @@ class AttendanceService
                 'visit_kemana_in' => $data['visit_kemana_in'],
                 'target_closing_hc' => $data['target_closing_hc'] ?? null,
             ]);
+            $this->visits->createPlan($record, $plan);
 
             // Titik awal rute GPS; titik berikutnya dikirim HP selama jam kerja.
             $this->gps->start($record, $user, (float) $data['lat'], (float) $data['lng']);
@@ -103,6 +107,8 @@ class AttendanceService
             if (GpsTrack::query()->where('attendance_legacy_id', $record->legacy_id)->where('status_koneksi', 'DISCONNECTED')->exists()) {
                 throw new AttendanceRejected('Koneksi GPS terputus. Sambungkan kembali GPS di halaman absen sebelum clock-out.');
             }
+
+            $this->visits->assertComplete($record);
 
             $time = $now->format('H:i:s');
 
@@ -168,11 +174,14 @@ class AttendanceService
      */
     private function storePhoto(UploadedFile $photo, User $user, string $date, string $type, string $time): string
     {
+        return self::savePhoto($photo, self::photoFolder($user->username).'/'.$date.'/CLOCK_'.$type.'_'.str_replace(':', '-', $time).'.jpg');
+    }
+
+    /** Perkecil foto lalu simpan di disk privat pada path yang diberikan. */
+    public static function savePhoto(UploadedFile $photo, string $path): string
+    {
         $image = ImageManager::usingDriver(Driver::class)->decodePath($photo->getRealPath());
         $jpeg = $image->orient()->scaleDown(1280, 1280)->encode(new JpegEncoder(quality: 80));
-
-        $folder = self::photoFolder($user->username).'/'.$date;
-        $path = $folder.'/CLOCK_'.$type.'_'.str_replace(':', '-', $time).'.jpg';
         Storage::disk(self::PHOTO_DISK)->put($path, $jpeg->toString());
 
         return $path;
