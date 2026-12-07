@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "resources/css/app.css"
+        ],
+        "createdAt": "2026-12-07T03:02:02.590Z",
+        "reason": "DESIGN.md Navigation spec: sidebar active item uses 'garis indikator 2px di sisi kiri' (sky-wash bg + sky-action-deep text); ported from the old Styles.html nav item"
+      }
+    ]
+  }
+}

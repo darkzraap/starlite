@@ -1,0 +1,102 @@
+@php $fmt = fn ($n) => number_format($n, 0, ',', '.'); @endphp
+<x-layouts.app title="Attendance Harian" breadcrumb="Menu Utama">
+    <section class="ui-card" aria-labelledby="ringkasTitle">
+        <div class="ui-card-head flex-wrap">
+            <div>
+                <h2 id="ringkasTitle" class="ui-card-title">{{ $date->translatedFormat('l, d F Y') }}</h2>
+                <p class="ui-card-sub">{{ $scoped ? 'Sales di bawah PIC '.auth()->user()->picName() : 'Semua sales' }} · jam sesuai zona waktu provinsi masing-masing</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" class="ui-btn ui-btn-touch" data-copy="{{ $waText }}">Salin ke WhatsApp</button>
+                @include('attendance._date-filter')
+            </div>
+        </div>
+        <dl class="grid grid-cols-3 divide-x divide-y divide-slate-divider sm:grid-cols-6 sm:divide-y-0">
+            <div class="ui-stat"><dt class="ui-stat-label">Sales</dt><dd class="ui-stat-value">{{ $fmt($stats['sales']) }}</dd><dd class="ui-stat-sub">akun aktif</dd></div>
+            <div class="ui-stat"><dt class="ui-stat-label">Hadir</dt><dd class="ui-stat-value text-hadir-green">{{ $fmt($stats['hadir']) }}</dd><dd class="ui-stat-sub">sudah clock-in</dd></div>
+            <div class="ui-stat"><dt class="ui-stat-label">Terlambat</dt><dd class="ui-stat-value {{ $stats['telat'] ? 'text-telat-amber' : '' }}">{{ $fmt($stats['telat']) }}</dd><dd class="ui-stat-sub">dari yang hadir</dd></div>
+            <div class="ui-stat"><dt class="ui-stat-label">Belum clock-in</dt><dd class="ui-stat-value {{ $stats['belumIn'] ? 'text-belum-red' : '' }}">{{ $fmt($stats['belumIn']) }}</dd><dd class="ui-stat-sub"><a href="{{ route('attendance.missing', ['date' => $date->toDateString()]) }}" class="font-semibold text-sky-action-deep hover:text-sky-action">Lihat daftar</a></dd></div>
+            <div class="ui-stat"><dt class="ui-stat-label">Belum clock-out</dt><dd class="ui-stat-value {{ $stats['belumOut'] ? 'text-belum-red' : '' }}">{{ $fmt($stats['belumOut']) }}</dd><dd class="ui-stat-sub">masih di lapangan</dd></div>
+            <div class="ui-stat"><dt class="ui-stat-label">Izin</dt><dd class="ui-stat-value {{ $stats['izin'] ? 'text-izin-violet' : '' }}">{{ $fmt($stats['izin']) }}</dd><dd class="ui-stat-sub">disetujui PIC</dd></div>
+        </dl>
+    </section>
+
+    <section class="ui-card" aria-labelledby="daftarTitle">
+        <form method="GET" class="ui-card-head flex-wrap" role="search">
+            <input type="hidden" name="date" value="{{ $date->toDateString() }}">
+            <h2 id="daftarTitle" class="sr-only">Daftar absensi</h2>
+            <div class="-mx-1 flex max-w-full gap-1.5 overflow-x-auto px-1">
+                @foreach (\App\Http\Controllers\AttendanceController::FILTERS as $key => $label)
+                    <a href="{{ route('attendance.index', array_filter(['date' => $date->toDateString(), 'status' => $key === 'semua' ? null : $key, 'q' => $search])) }}"
+                       class="ui-pill {{ $filter === $key ? 'ui-pill-active' : '' }}" @if ($filter === $key) aria-current="true" @endif>
+                        {{ $label }} <span class="ui-pill-count">{{ $fmt($counts[$key]) }}</span>
+                    </a>
+                @endforeach
+            </div>
+            <div class="flex w-full items-center gap-1.5 sm:w-auto">
+                @if ($filter !== 'semua')<input type="hidden" name="status" value="{{ $filter }}">@endif
+                <label for="q" class="sr-only">Cari</label>
+                <input id="q" name="q" type="search" value="{{ $search }}" class="ui-input sm:w-60" placeholder="Cari nama, username, stasiun, PIC">
+                <button type="submit" class="ui-btn ui-btn-touch">Cari</button>
+            </div>
+        </form>
+
+        @if ($rows->isEmpty())
+            <p class="ui-card-body text-[11.5px] text-slate-muted">
+                @if ($search !== '' || $filter !== 'semua')
+                    Tidak ada absensi yang cocok dengan filter ini.
+                @elseif ($stats['sales'] === 0)
+                    Belum ada akun sales{{ $scoped ? ' dengan PIC '.auth()->user()->picName() : '' }}.
+                @else
+                    Belum ada sales yang clock-in pada tanggal ini.
+                @endif
+            </p>
+        @else
+            <div class="ui-table-wrap">
+                <table class="ui-table">
+                    <thead>
+                        <tr>
+                            <th>Sales</th><th>Stasiun</th><th>PIC</th>
+                            <th class="num">Masuk</th><th>Status</th><th class="num">Pulang</th>
+                            <th class="num">Target visit</th><th class="num">Target HC</th>
+                            <th class="num">WO</th><th class="num">HC</th><th class="num">Pending</th>
+                            <th>Foto</th><th>Lokasi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($rows as $a)
+                            <tr>
+                                <td class="whitespace-nowrap">
+                                    <span class="block font-semibold text-ink">{{ $a->nama_sales }}</span>
+                                    <span class="mono text-slate-muted">{{ $a->username }}</span>
+                                </td>
+                                <td class="min-w-[140px]">{{ $a->stasiun_in ?: $a->stasiun }}</td>
+                                <td class="whitespace-nowrap">{{ $picByUsername[strtolower($a->username)] ?: '-' }}</td>
+                                <td class="num font-mono">{{ $a->jam_in ? substr($a->jam_in, 0, 5) : '-' }}</td>
+                                <td class="whitespace-nowrap">@include('partials.attendance-status', ['a' => $a])</td>
+                                <td class="num font-mono">{{ $a->jam_out ? substr($a->jam_out, 0, 5) : '-' }}</td>
+                                <td class="num">{{ $a->target_visit ?? '-' }}</td>
+                                <td class="num">{{ $a->target_closing_hc ?? '-' }}</td>
+                                <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
+                                <td class="num">{{ $a->aktual_hc ?? '-' }}</td>
+                                <td class="num">{{ $a->pending_wo ?? '-' }}</td>
+                                <td class="whitespace-nowrap">
+                                    @if ($a->foto_in)<a href="{{ route('attendance.photo', [$a, 'in']) }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Masuk</a>@endif
+                                    @if ($a->foto_out)<span class="text-slate-faint" aria-hidden="true">·</span> <a href="{{ route('attendance.photo', [$a, 'out']) }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Pulang</a>@endif
+                                    @unless ($a->foto_in || $a->foto_out)-@endunless
+                                </td>
+                                <td class="whitespace-nowrap">
+                                    @if ($a->maps_in)<a href="{{ $a->maps_in }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Masuk</a>@endif
+                                    @if ($a->maps_out)<span class="text-slate-faint" aria-hidden="true">·</span> <a href="{{ $a->maps_out }}" target="_blank" rel="noopener" class="font-semibold text-sky-action-deep hover:text-sky-action">Pulang</a>@endif
+                                    @unless ($a->maps_in || $a->maps_out)
+                                        <span class="text-slate-muted">{{ str_starts_with((string) $a->koordinat_in, 'MANUAL') ? 'Input manual' : '-' }}</span>
+                                    @endunless
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </section>
+</x-layouts.app>

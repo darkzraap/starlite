@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T00:00:00+07:00",
+  "title": "Design System: STARLITE",
+  "extensions": {
+    "colorMeta": {
+      "sky-action": { "role": "primary", "displayName": "Biru Langit Aksi", "canonical": "#0284c7", "tonalRamp": ["#0c4a6e", "#075985", "#0369a1", "#0284c7", "#0ea5e9", "#7dd3fc", "#bae6fd", "#f0f9ff"] },
+      "ink": { "role": "neutral", "displayName": "Tinta", "canonical": "#0f172a", "tonalRamp": ["#0f172a", "#1e293b", "#334155", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f8fafc"] },
+      "hadir-green": { "role": "secondary", "displayName": "Hijau Hadir", "canonical": "#047857", "tonalRamp": ["#064e3b", "#065f46", "#047857", "#059669", "#10b981", "#6ee7b7", "#a7f3d0", "#ecfdf5"] },
+      "belum-red": { "role": "secondary", "displayName": "Merah Belum", "canonical": "#be123c", "tonalRamp": ["#881337", "#9f1239", "#be123c", "#e11d48", "#f43f5e", "#fda4af", "#fecdd3", "#fff1f2"] },
+      "telat-amber": { "role": "secondary", "displayName": "Kuning Terlambat", "canonical": "#b45309", "tonalRamp": ["#78350f", "#92400e", "#b45309", "#d97706", "#f59e0b", "#fcd34d", "#fde68a", "#fffbeb"] },
+      "izin-violet": { "role": "secondary", "displayName": "Ungu Izin", "canonical": "#6d28d9", "tonalRamp": ["#4c1d95", "#5b21b6", "#6d28d9", "#7c3aed", "#8b5cf6", "#c4b5fd", "#ddd6fe", "#f5f3ff"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Angka KPI", "purpose": "Angka statistik di kartu ringkasan." },
+      "title": { "displayName": "Judul Kartu", "purpose": "Judul kartu dan bagian." },
+      "body": { "displayName": "Isi", "purpose": "Teks isi aplikasi." },
+      "table": { "displayName": "Sel Tabel", "purpose": "Sel tabel dan daftar." },
+      "label": { "displayName": "Label Kapital", "purpose": "Label statistik dan kepala kolom." },
+      "mono": { "displayName": "Data Teknis", "purpose": "Username, ID, koordinat, CID." }
+    },
+    "shadows": [
+      { "name": "focus-ring", "value": "0 0 0 3px rgba(2, 132, 199, .12)", "purpose": "Cincin fokus input; satu-satunya bayangan di permukaan halaman." },
+      { "name": "nav-active-indicator", "value": "inset 2px 0 0 #0284c7", "purpose": "Garis indikator kiri pada item sidebar aktif." }
+    ],
+    "motion": [
+      { "name": "state-change", "value": "120ms (background-color, border-color)", "purpose": "Hover dan perubahan status tombol; tanpa geser." },
+      { "name": "sheet", "value": "transform .22s ease", "purpose": "Bottom sheet menu di HP." }
+    ],
+    "breakpoints": [
+      { "name": "mobile", "value": "<768px" },
+      { "name": "desktop", "value": ">=768px" },
+      { "name": "wide", "value": ">=1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Tombol Utama",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Satu aksi utama per area.",
+      "html": "<button class=\"ds-btn-primary\">Simpan</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; font: 600 11.5px 'Plus Jakarta Sans', sans-serif; color: #fff; background: #0284c7; border: 1px solid #0284c7; border-radius: 6px; cursor: pointer; transition: background-color .12s, border-color .12s; } .ds-btn-primary:hover { background: #0369a1; border-color: #0369a1; } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(2, 132, 199, .25); }"
+    },
+    {
+      "name": "Tombol Sekunder",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Aksi pendamping.",
+      "html": "<button class=\"ds-btn\">Salin ke WA</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; font: 600 11.5px 'Plus Jakarta Sans', sans-serif; color: #334155; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; cursor: pointer; transition: background-color .12s, border-color .12s; } .ds-btn:hover { background: #f8fafc; border-color: #cbd5e1; } .ds-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(2, 132, 199, .25); }"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Field form standar.",
+      "html": "<input class=\"ds-input\" placeholder=\"Cari nama sales\">",
+      "css": ".ds-input { width: 220px; height: 30px; padding: 0 9px; font: 12px 'Plus Jakarta Sans', sans-serif; color: #0f172a; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; outline: none; } .ds-input:focus { border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2, 132, 199, .12); }"
+    },
+    {
+      "name": "Badge Status",
+      "kind": "chip",
+      "refersTo": "badge-hadir",
+      "description": "Penanda status satu baris; satu set warna per arti.",
+      "html": "<span class=\"ds-tag ds-hadir\">Hadir</span> <span class=\"ds-tag ds-belum\">Belum</span> <span class=\"ds-tag ds-telat\">Terlambat</span> <span class=\"ds-tag ds-izin\">Izin</span>",
+      "css": ".ds-tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; font: 600 10.5px 'Plus Jakarta Sans', sans-serif; border: 1px solid; border-radius: 4px; white-space: nowrap; } .ds-hadir { color: #047857; background: #ecfdf5; border-color: #a7f3d0; } .ds-belum { color: #be123c; background: #fff1f2; border-color: #fecdd3; } .ds-telat { color: #b45309; background: #fffbeb; border-color: #fde68a; } .ds-izin { color: #6d28d9; background: #f5f3ff; border-color: #ddd6fe; }"
+    },
+    {
+      "name": "Kartu Statistik",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Kartu ringkasan KPI.",
+      "html": "<div class=\"ds-card\"><span class=\"ds-stat-label\">Hadir</span><span class=\"ds-stat-value\">42</span><span class=\"ds-stat-sub\">dari 50 sales</span></div>",
+      "css": ".ds-card { display: inline-flex; flex-direction: column; min-width: 140px; padding: 7px 12px; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; font-family: 'Plus Jakarta Sans', sans-serif; } .ds-stat-label { font-size: 10px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .04em; } .ds-stat-value { font-size: 18px; font-weight: 700; color: #0f172a; line-height: 1.3; font-variant-numeric: tabular-nums; } .ds-stat-sub { font-size: 10px; color: #94a3b8; }"
+    },
+    {
+      "name": "Item Navigasi Sidebar",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Item menu sidebar; aktif memakai garis indikator kiri.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-active\">Attendance Harian</a><a class=\"ds-nav-item\">Belum Clock-In</a></nav>",
+      "css": ".ds-nav { display: flex; flex-direction: column; gap: 4px; width: 200px; font-family: 'Plus Jakarta Sans', sans-serif; } .ds-nav-item { display: flex; padding: 7px 10px; font-size: 12px; font-weight: 600; color: #475569; border-radius: 7px; cursor: pointer; } .ds-nav-item:hover { background: #f8fafc; color: #0f172a; } .ds-active { color: #0369a1; background: #f0f9ff; box-shadow: inset 2px 0 0 #0284c7; }"
+    },
+    {
+      "name": "Tombol Aksi Sales",
+      "kind": "button",
+      "refersTo": "sales-action-in",
+      "description": "Clock-In dan Clock-Out di HP; besar dan datar.",
+      "html": "<button class=\"ds-act ds-in\">Clock-In</button> <button class=\"ds-act ds-out\">Clock-Out</button>",
+      "css": ".ds-act { min-height: 44px; padding: 0 20px; font: 700 13px 'Plus Jakarta Sans', sans-serif; color: #fff; border: 0; border-radius: 7px; cursor: pointer; } .ds-in { background: #0284c7; } .ds-in:hover { background: #0369a1; } .ds-out { background: #0f172a; } .ds-out:hover { background: #1e293b; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Papan Kendali Lapangan",
+    "overview": "STARLITE adalah papan kendali untuk tim sales yang bekerja di stasiun dan wilayah. Admin dan PIC membukanya di laptop untuk memantau puluhan orang sekaligus; sales membukanya di HP untuk clock-in, clock-out, dan mengajukan izin. Setiap layar harus bisa dipindai dalam beberapa detik: siapa sudah hadir, siapa belum, siapa terlambat, siapa izin. Informasi selalu didahulukan, hiasan tidak punya tempat.\n\nKepadatannya disengaja. Teks kecil (10–12.5px), baris tabel rapat, dan angka rata kolom membuat satu layar memuat banyak baris tanpa menggulir. Permukaannya datar: kedalaman dibentuk oleh garis tepi tipis dan latar putih di atas abu sangat muda, bukan oleh bayangan. Satu warna aksen (biru langit) menandai aksi dan posisi aktif; sisanya warna status yang artinya tetap.\n\nYang ditolak secara tegas: gradasi dan efek glow, sudut yang terlalu bulat atau kartu di dalam kartu, emoji dan ikon hiasan, serta tata letak longgar yang memboroskan ruang.",
+    "keyCharacteristics": [
+      "Rapat dan cepat dipindai; satu layar memuat banyak baris.",
+      "Datar: garis tepi 1px, tanpa bayangan dekoratif.",
+      "Satu warna aksen (biru langit) plus lima warna status dengan arti tetap.",
+      "Angka selalu rata kolom (tabular).",
+      "Dua konteks: laptop padat untuk admin/PIC, HP dengan tombol besar untuk sales."
+    ],
+    "rules": [
+      { "name": "The Satu Arti Rule", "body": "Setiap warna status hanya berarti satu hal. Hijau tidak pernah dipakai sebagai hiasan, merah tidak pernah dipakai untuk aksen, ungu selalu berarti izin. Warna baru tidak boleh mengambil arti yang sudah dipegang warna lain.", "section": "colors" },
+      { "name": "The Satu Aksen Rule", "body": "Biru langit adalah satu-satunya warna aksi. Tombol, tab aktif, dan fokus memakai biru langit atau tinta; jangan memperkenalkan aksen kedua.", "section": "colors" },
+      { "name": "The Angka Lurus Rule", "body": "Setiap angka yang dibandingkan antarbaris (jam, jumlah, persen, rupiah, HC) memakai angka tabular agar kolomnya lurus.", "section": "typography" },
+      { "name": "The Bobot Bukan Ukuran Rule", "body": "Penekanan dibuat dengan ketebalan dan warna. Jangan membesarkan huruf untuk menonjolkan sesuatu di layar admin; ukuran terbesar di dalam aplikasi adalah angka KPI.", "section": "typography" },
+      { "name": "The Satu Layar Rule", "body": "Utamakan baris data sebanyak mungkin di satu layar. Jarak tambahan harus membeli keterbacaan, bukan sekadar kesan lega.", "section": "layout" },
+      { "name": "The Tepi Bukan Bayangan Rule", "body": "Permukaan datar saat diam. Pemisahan dibuat dengan garis tepi, bukan bayangan atau glow.", "section": "elevation" },
+      { "name": "The Sudut Hemat Rule", "body": "Tidak ada sudut di atas 10px untuk permukaan di dalam halaman, dan tidak ada kartu di dalam kartu.", "section": "shapes" }
+    ],
+    "dos": [
+      "Do memakai biru langit (#0284c7) hanya untuk aksi utama, posisi aktif, dan fokus.",
+      "Do memakai warna status sesuai artinya: hijau hadir, merah belum, kuning terlambat, ungu izin.",
+      "Do memisahkan permukaan dengan garis tepi 1px (#e2e8f0) di atas dasar #f8fafc.",
+      "Do memakai angka tabular untuk jam, jumlah, persen, rupiah, dan HC.",
+      "Do menjaga tombol aksi sales setinggi minimum 44px.",
+      "Do memakai komponen `ui-*` yang sudah ada (ui-card, ui-btn, ui-input, ui-badge, ui-tag) sebelum membuat gaya baru."
+    ],
+    "donts": [
+      "Don't memakai gradasi, glow, atau bayangan berwarna.",
+      "Don't memakai sudut di atas 10px pada permukaan halaman, dan jangan menaruh kartu di dalam kartu.",
+      "Don't menambahkan emoji, ikon hiasan di atas setiap judul, atau label promosi.",
+      "Don't membesarkan jarak atau ukuran huruf sampai tabel kehilangan baris per layar.",
+      "Don't memperkenalkan warna aksen kedua, atau memakai warna status sebagai hiasan."
+    ]
+  }
+}

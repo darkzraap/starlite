@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Attendance;
+use App\Models\GpsTrack;
+use App\Models\Setting;
+use App\Models\User;
+use App\Support\Timezone;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Absen manual oleh Admin untuk sales yang terkendala HP, dari adminManualAttendance di Code.gs.
+ * Penanda manual dan alasannya disimpan di kolom koordinat dengan awalan "MANUAL"; foto dan link peta dikosongkan.
+ */
+class ManualAttendanceService
+{
+    public const PREFIX = 'MANUAL';
+
+    /**
+     * @param  array{tanggal: string, jam: string, alasan: string, stasiun?: ?string, target_visit?: ?int, target_closing_hc?: ?int, visit_kemana?: ?string}  $data
+     */
+    public function clockIn(User $admin, User $sales, array $data): Attendance
+    {
+        $date = $data['tanggal'];
+        $this->guardDate($sales, $date);
+
+        if ($this->find($sales, $date)) {
+            throw new AttendanceRejected("{$sales->name} sudah memiliki data clock-in pada {$date}.");
+        }
+
+        $time = $this->time($data['jam']);
+        [$maxH, $maxM] = array_map('intval', explode(':', Setting::value(Setting::MAX_CLOCK_IN)));
+        [$h, $m] = array_map('intval', explode(':', $time));
+
+        return Attendance::query()->create([
+            'legacy_id' => 'ABS-'.str_replace('-', '', $date).str_replace(':', '', $time).'M',
+            'user_id' => $sales->id,
+            'tanggal' => $date,
+            'username' => $sales->username,
+            'nama_sales' => $sales->name,
+            'status_sales' => $sales->status,
+            'provinsi' => $sales->provinsi,
+            'stasiun' => $sales->stasiun,
+            'jam_in' => $time,
+            'status_in' => ($h * 60 + $m) > ($maxH * 60 + $maxM) ? 'Late' : 'On Time',
+            'koordinat_in' => $this->mark($admin, $data['alasan']),
+            'stasiun_in' => trim((string) ($data['stasiun'] ?? '')) ?: $sales->stasiun,
+            'target_visit' => $data['target_visit'] ?? null,
+            'visit_kemana_in' => trim((string) ($data['visit_kemana'] ?? '')) ?: null,
+            'target_closing_hc' => $data['target_closing_hc'] ?? null,
+        ]);
+    }
+
+    /**
+     * @param  array{tanggal: string, jam: string, alasan: string, stasiun?: ?string, visit_kemana?: ?string, aktual_wo?: ?int, aktual_hc?: ?int, pending_wo?: ?int, cid?: ?string}  $data
+     */
+    public function clockOut(User $admin, User $sales, array $data): Attendance
+    {
+        $date = $data['tanggal'];
+        $this->guardDate($sales, $date);
+
+        $record = $this->find($sales, $date);
+        if (! $record) {
+            throw new AttendanceRejected("{$sales->name} belum clock-in pada {$date}. Input clock-in manual terlebih dahulu.");
+        }
+        if ($record->jam_out) {
+            throw new AttendanceRejected("{$sales->name} sudah clock-out pada {$date} pukul ".substr($record->jam_out, 0, 5).'.');
+        }
+
+        $time = $this->time($data['jam']);
+        if ($record->jam_in && $time <= $record->jam_in) {
+            throw new AttendanceRejected('Jam clock-out harus setelah jam clock-in ('.substr($record->jam_in, 0, 5).').');
+        }
+
+        $cids = collect(preg_split('/[,\n]/', (string) ($data['cid'] ?? '')))->map(fn ($c) => trim($c))->filter()->implode(', ');
+
+        DB::transaction(function () use ($record, $admin, $data, $time, $cids) {
+            $record->update([
+                'jam_out' => $time,
+                'status_out' => 'Completed',
+                'koordinat_out' => $this->mark($admin, $data['alasan']),
+                'maps_out' => null,
+                'foto_out' => null,
+                'stasiun_out' => trim((string) ($data['stasiun'] ?? '')) ?: $record->stasiun_in,
+                'visit_kemana_out' => trim((string) ($data['visit_kemana'] ?? '')) ?: null,
+                'aktual_wo' => $data['aktual_wo'] ?? null,
+                'aktual_hc' => $data['aktual_hc'] ?? null,
+                'pending_wo' => $data['pending_wo'] ?? null,
+                'cid_list' => $cids ?: null,
+            ]);
+            GpsTrack::query()->where('attendance_legacy_id', $record->legacy_id)->update(['status_koneksi' => 'COMPLETED']);
+        });
+
+        return $record;
+    }
+
+    private function find(User $sales, string $date): ?Attendance
+    {
+        return Attendance::query()->whereRaw('LOWER(username) = ?', [strtolower($sales->username)])
+            ->whereDate('tanggal', $date)->latest('id')->first();
+    }
+
+    private function guardDate(User $sales, string $date): void
+    {
+        if ($date > Timezone::nowFor($sales->provinsi)->toDateString()) {
+            throw new AttendanceRejected('Tidak bisa input absen untuk tanggal yang belum terjadi.');
+        }
+    }
+
+    private function time(string $hm): string
+    {
+        return strlen($hm) === 5 ? $hm.':00' : $hm;
+    }
+
+    private function mark(User $admin, string $reason): string
+    {
+        return self::PREFIX.' oleh Admin '.$admin->name.' ('.CarbonImmutable::now('Asia/Jakarta')->format('Y-m-d H:i:s').'): '.mb_substr(trim($reason), 0, 200);
+    }
+}

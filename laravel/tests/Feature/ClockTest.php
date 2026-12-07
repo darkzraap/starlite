@@ -1,0 +1,140 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Attendance;
+use App\Models\GpsTrack;
+use App\Models\Setting;
+use App\Models\User;
+use App\Support\Roles;
+use Carbon\CarbonImmutable;
+use Database\Seeders\RolesSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class ClockTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $sales;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        $this->seed(RolesSeeder::class);
+        Setting::put(Setting::MAX_CLOCK_IN, '09:00');
+        Setting::put(Setting::MIN_CLOCK_OUT, '18:00');
+        $this->sales = User::factory()->role(Roles::SALES)->create([
+            'username' => 'budi', 'name' => 'Budi', 'provinsi' => 'Jawa Barat', 'stasiun' => 'Stasiun Bandung', 'pic' => 'Arya',
+        ]);
+    }
+
+    private function at(string $jakartaTime): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse($jakartaTime, 'Asia/Jakarta'));
+    }
+
+    private function clockInPayload(array $extra = []): array
+    {
+        return [
+            'stasiun_in' => ['Stasiun Bandung'], 'target_visit' => 6, 'target_closing_hc' => 3,
+            'visit_kemana_in' => 'Pasar Baru', 'lat' => '-6.914744', 'lng' => '107.609810',
+            'foto' => UploadedFile::fake()->image('selfie.jpg', 1200, 1600), ...$extra,
+        ];
+    }
+
+    private function clockOutPayload(array $extra = []): array
+    {
+        return [
+            'stasiun_out' => ['Stasiun Bandung'], 'visit_kemana_out' => 'Pasar Baru', 'aktual_wo' => 2, 'aktual_hc' => 1, 'pending_wo' => 0,
+            'cid' => ['C-101', 'C-102', ''], 'lat' => '-6.9', 'lng' => '107.6',
+            'foto' => UploadedFile::fake()->image('selfie.jpg', 900, 1200), ...$extra,
+        ];
+    }
+
+    public function test_sales_home_redirects_to_clock_page(): void
+    {
+        $this->actingAs($this->sales)->get('/')->assertRedirect('/absen');
+        $this->actingAs($this->sales)->get('/absen')->assertOk()->assertSee('Clock-in sekarang');
+    }
+
+    public function test_clock_in_on_time_stores_record_and_resized_photo(): void
+    {
+        $this->at('2026-12-07 08:55:10');
+        $this->actingAs($this->sales)->post('/absen/in', $this->clockInPayload())->assertRedirect('/absen')->assertSessionHas('status');
+
+        $a = Attendance::query()->sole();
+        $this->assertSame(['2026-12-07', '08:55:10', 'On Time'], [$a->tanggal->toDateString(), $a->jam_in, $a->status_in]);
+        $this->assertSame('ABS-20261207085510', $a->legacy_id);
+        $this->assertSame('-6.914744, 107.60981', $a->koordinat_in);
+        $this->assertSame($this->sales->id, $a->user_id);
+        Storage::disk('local')->assertExists($a->foto_in);
+        [$w, $h] = getimagesizefromstring(Storage::disk('local')->get($a->foto_in));
+        $this->assertSame([720, 960], [$w, $h]);
+    }
+
+    public function test_late_clock_in_and_duplicate_is_rejected(): void
+    {
+        $this->at('2026-12-07 09:00:01');
+        $this->actingAs($this->sales)->post('/absen/in', $this->clockInPayload());
+        $this->assertSame('Late', Attendance::query()->sole()->status_in);
+
+        $this->actingAs($this->sales)->post('/absen/in', $this->clockInPayload())->assertSessionHas('error');
+        $this->assertSame(1, Attendance::query()->count());
+    }
+
+    public function test_wita_sales_uses_local_time(): void
+    {
+        $this->sales->update(['provinsi' => 'Bali']);
+        // 08:30 WIB = 09:30 WITA, jadi terlambat untuk sales di Bali.
+        $this->at('2026-12-07 08:30:00');
+        $this->actingAs($this->sales)->post('/absen/in', $this->clockInPayload());
+        $this->assertSame(['09:30:00', 'Late'], [Attendance::query()->sole()->jam_in, Attendance::query()->sole()->status_in]);
+    }
+
+    public function test_clock_in_requires_location_and_photo(): void
+    {
+        $this->at('2026-12-07 08:00:00');
+        $this->actingAs($this->sales)->post('/absen/in', $this->clockInPayload(['lat' => '', 'foto' => null]))
+            ->assertSessionHasErrors(['lat', 'foto']);
+    }
+
+    public function test_clock_out_rules(): void
+    {
+        $this->at('2026-12-07 08:00:00');
+        $this->actingAs($this->sales)->post('/absen/out', $this->clockOutPayload())->assertSessionHas('error', 'Kamu belum clock-in hari ini.');
+
+        $this->actingAs($this->sales)->post('/absen/in', $this->clockInPayload());
+        $a = Attendance::query()->sole();
+        $this->assertSame('CONNECTED', GpsTrack::query()->sole()->status_koneksi); // rute dimulai saat clock-in
+
+        $this->at('2026-12-07 17:59:00');
+        $this->actingAs($this->sales)->post('/absen/out', $this->clockOutPayload())->assertSessionHas('error');
+
+        $this->at('2026-12-07 18:05:00');
+        $this->actingAs($this->sales)->post('/absen/out', $this->clockOutPayload(['cid' => ['C-101']]))->assertSessionHasErrors('cid');
+        $this->actingAs($this->sales)->post('/absen/out', $this->clockOutPayload())->assertRedirect('/absen')->assertSessionHas('status');
+
+        $a->refresh();
+        $this->assertSame(['18:05:00', 'Completed', 'C-101, C-102', 2], [$a->jam_out, $a->status_out, $a->cid_list, $a->aktual_wo]);
+        Storage::disk('local')->assertExists($a->foto_out);
+        $this->assertSame('COMPLETED', GpsTrack::query()->sole()->status_koneksi);
+
+        $this->actingAs($this->sales)->post('/absen/out', $this->clockOutPayload())->assertSessionHas('error', 'Kamu sudah clock-out hari ini.');
+    }
+
+    public function test_non_sales_cannot_open_clock_page(): void
+    {
+        $admin = User::factory()->role(Roles::ADMIN)->create();
+        $this->actingAs($admin)->get('/absen')->assertForbidden();
+    }
+
+    protected function tearDown(): void
+    {
+        CarbonImmutable::setTestNow();
+        parent::tearDown();
+    }
+}
