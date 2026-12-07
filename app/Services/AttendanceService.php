@@ -156,6 +156,12 @@ class AttendanceService
         return 'https://www.google.com/maps?q='.round((float) $data['lat'], 6).','.round((float) $data['lng'], 6);
     }
 
+    /** Folder foto milik satu username di disk privat. */
+    public static function photoFolder(string $username): string
+    {
+        return 'absensi/'.preg_replace('/[^a-z0-9_.-]/i', '_', $username);
+    }
+
     /**
      * Foto selfie diperkecil (sisi terpanjang 960px, JPEG 70%) dan disimpan di disk privat.
      * Kolom foto_in/foto_out menyimpan path relatif; data lama tetap berisi link Google Drive.
@@ -165,7 +171,7 @@ class AttendanceService
         $image = ImageManager::usingDriver(Driver::class)->decodePath($photo->getRealPath());
         $jpeg = $image->orient()->scaleDown(960, 960)->encode(new JpegEncoder(quality: 70));
 
-        $folder = 'absensi/'.preg_replace('/[^a-z0-9_.-]/i', '_', $user->username).'/'.$date;
+        $folder = self::photoFolder($user->username).'/'.$date;
         $path = $folder.'/CLOCK_'.$type.'_'.str_replace(':', '-', $time).'.jpg';
         Storage::disk(self::PHOTO_DISK)->put($path, $jpeg->toString());
 

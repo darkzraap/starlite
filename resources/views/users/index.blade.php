@@ -79,9 +79,7 @@
                                         <button type="button" class="ui-btn ui-btn-danger"
                                                 data-confirm-action="{{ route('users.destroy', $user) }}"
                                                 data-confirm-title="Hapus akun {{ $user->name }}?"
-                                                data-confirm="{{ $roleName === 'PIC'
-                                                    ? 'Akun PIC dihapus. Riwayat izin yang sudah diproses tetap tersimpan.'
-                                                    : 'Akun dihapus bersama '.number_format($user->attendances_count, 0, ',', '.').' baris absensi dan jejak GPS-nya. Tindakan ini tidak bisa dibatalkan.' }}"
+                                                data-confirm="Akun dihapus bersama {{ number_format($user->attendances_count, 0, ',', '.') }} baris absensi, foto, jejak GPS, dan pengajuan izinnya.{{ $roleName === 'PIC' ? ' Izin sales yang pernah diproses tetap tersimpan.' : '' }} Tindakan ini tidak bisa dibatalkan."
                                                 data-confirm-ok="Hapus akun">Hapus</button>
                                     @endunless
                                     @endif

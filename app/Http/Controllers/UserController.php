@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UserRequest;
 use App\Models\Attendance;
-use App\Models\GpsTrack;
 use App\Models\Station;
 use App\Models\User;
+use App\Services\AccountDeletionService;
 use App\Services\PicAccountService;
 use App\Support\Roles;
 use Illuminate\Http\RedirectResponse;
@@ -116,31 +116,17 @@ class UserController extends Controller
         return redirect()->route('users.index')->with('status', "Akun {$user->username} diperbarui.");
     }
 
-    public function destroy(Request $request, User $user): RedirectResponse
+    public function destroy(Request $request, User $user, AccountDeletionService $service): RedirectResponse
     {
         $this->guardSuperAdmin($user);
         if ($user->is($request->user())) {
             return back()->with('error', 'Akun yang sedang dipakai tidak bisa dihapus.');
         }
 
-        $isPic = $user->hasRole(Roles::PIC);
-        $deletedLogs = 0;
+        $deletedLogs = $service->delete($user);
 
-        DB::transaction(function () use ($user, $isPic, &$deletedLogs) {
-            // Seperti deleteUserAdmin di Code.gs: akun PIC tidak punya absensi, riwayat sales ikut dihapus.
-            if (! $isPic) {
-                $username = strtolower($user->username);
-                $deletedLogs = Attendance::query()->whereRaw('LOWER(username) = ?', [$username])->delete();
-                GpsTrack::query()->whereRaw('LOWER(username) = ?', [$username])->delete();
-            }
-            $user->delete();
-        });
-
-        $message = $isPic
-            ? "Akun PIC {$user->name} dihapus. Riwayat izin yang sudah diproses tetap tersimpan."
-            : "Akun {$user->name} dihapus beserta {$deletedLogs} baris absensi dan jejak GPS-nya.";
-
-        return redirect()->route('users.index')->with('status', $message);
+        return redirect()->route('users.index')
+            ->with('status', "Akun {$user->name} dihapus beserta {$deletedLogs} baris absensi, foto, jejak GPS, dan pengajuan izinnya.");
     }
 
     /** Akun Super Admin dikelola lewat .env dan SuperAdminSeeder, bukan lewat form. */

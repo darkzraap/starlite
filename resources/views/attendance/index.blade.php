@@ -58,20 +58,20 @@
                         <tr>
                             <th rowspan="2">Sales</th><th rowspan="2">PIC</th>
                             <th rowspan="2" class="num">Masuk</th><th rowspan="2">Status</th><th rowspan="2" class="num">Pulang</th>
-                            <th colspan="4" scope="colgroup" class="ui-th-group">Plan</th>
-                            <th colspan="5" scope="colgroup" class="ui-th-group">Aktual</th>
+                            <th colspan="4" scope="colgroup" class="ui-th-group ui-th-plan">Plan</th>
+                            <th colspan="5" scope="colgroup" class="ui-th-group ui-th-aktual">Aktual</th>
                             <th rowspan="2">Foto</th><th rowspan="2">Lokasi</th>
                         </tr>
                         <tr>
-                            <th data-filter-label="Stasiun plan">Stasiun</th>
-                            <th data-filter-label="Rencana wilayah plan">Rencana wilayah</th>
-                            <th data-filter-label="Target visit" class="num">Target visit</th>
-                            <th data-filter-label="Target HC" class="num">Target HC</th>
-                            <th data-filter-label="Stasiun aktual">Stasiun</th>
-                            <th data-filter-label="Wilayah aktual">Wilayah</th>
-                            <th data-filter-label="WO aktual" class="num">WO</th>
-                            <th data-filter-label="HC aktual" class="num">HC</th>
-                            <th data-filter-label="Pending WO" class="num">Pending</th>
+                            <th data-filter-label="Stasiun plan" class="ui-th-plan">Stasiun</th>
+                            <th data-filter-label="Rencana wilayah plan" class="ui-th-plan">Rencana wilayah</th>
+                            <th data-filter-label="Target visit" class="num ui-th-plan">Target visit</th>
+                            <th data-filter-label="Target HC" class="num ui-th-plan">Target HC</th>
+                            <th data-filter-label="Stasiun aktual" class="ui-th-aktual">Stasiun</th>
+                            <th data-filter-label="Wilayah aktual" class="ui-th-aktual">Wilayah</th>
+                            <th data-filter-label="WO aktual" class="num ui-th-aktual">WO</th>
+                            <th data-filter-label="HC aktual" class="num ui-th-aktual">HC</th>
+                            <th data-filter-label="Pending WO" class="num ui-th-aktual">Pending</th>
                         </tr>
                     </thead>
                     <tbody>

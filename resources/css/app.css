@@ -126,6 +126,8 @@
     .ui-table .ui-filter-row th { @apply top-8 h-auto bg-page-ground px-1.5 py-[3px] font-normal normal-case; }
     /* Kepala dua baris: nama kelompok di atas, nama kolom di bawah. */
     .ui-table .ui-th-group { @apply bg-page-ground text-center text-ink; }
+    .ui-table th.ui-th-plan { @apply bg-sky-wash text-sky-action-deep; }
+    .ui-table th.ui-th-aktual { @apply bg-slate-edge text-ink; }
     .ui-table-grouped thead tr:nth-child(2) th { @apply top-8; }
     .ui-table-grouped thead tr:nth-child(2) th:last-child { @apply border-r; }
     .ui-table-grouped .ui-filter-row th { @apply top-16; }
