@@ -37,7 +37,7 @@ final class Roles
 
     /** Permission yang bisa diberikan per akun lewat Hak Akses: nama => [label, keterangan]. Permission khusus Sales tidak ada di sini. */
     public const GRANTABLE = [
-        'dashboard.view' => ['Pantau absensi', 'Attendance Harian, Belum Clock-In, Peta Rute, Rekap, Semua Database'],
+        'dashboard.view' => ['Pantau absensi', 'Attendance Harian, Belum Clock-In, Peta Rute, Rekap, Semua Database, ODP Track'],
         'izin.view-all' => ['Lihat semua izin', 'Daftar pengajuan izin seluruh sales, tanpa hak memutuskan'],
         'izin.approve' => ['Setujui izin', 'Menyetujui atau menolak izin (PIC hanya untuk timnya)'],
         'izin.manage' => ['Kelola izin', 'Reset status dan hapus pengajuan izin'],

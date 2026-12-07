@@ -122,6 +122,11 @@
     .ui-table td { @apply border-r border-b border-slate-edge px-3 py-2 align-top text-[11.5px] text-slate-body; }
     .ui-table tbody tr { @apply transition-colors duration-[120ms] hover:bg-page-ground; }
     .ui-table th:last-child, .ui-table td:last-child { @apply border-r-0; }
+    /* Baris yang sedang diubah langsung di tabel: sel jadi isian ringkas. */
+    .ui-table tr.ui-row-editing, .ui-table tr.ui-row-editing:hover { @apply bg-sky-wash; }
+    .ui-table tr.ui-row-editing td { @apply px-1.5 py-1.5 align-middle; }
+    .ui-cell-input { @apply h-[26px] min-w-0 px-1.5 text-[11.5px] max-md:h-[34px] max-md:text-[14px]; }
+    .ui-table tr.ui-row-errors td { @apply bg-belum-wash px-3 py-1.5 text-[11px] text-belum-red; }
     .ui-table .num { @apply text-right tabular-nums; }
     .ui-table .ui-filter-row th { @apply top-8 h-auto bg-page-ground px-1.5 py-[3px] font-normal normal-case; }
     /* Kepala dua baris: nama kelompok di atas, nama kolom di bawah. */
@@ -162,6 +167,9 @@
     .ui-action-izin i { @apply text-izin-violet; }
     .ui-action-done { @apply border-hadir-edge bg-hadir-wash text-hadir-green; }
     .ui-dialog { @apply m-auto w-[min(420px,calc(100vw-24px))] rounded-[10px] border border-slate-edge p-0 shadow-[0_20px_40px_-12px_rgb(15_23_42/.25)] backdrop:bg-ink/40; }
+
+    /* Loading pindah halaman: kotak kecil di tengah layar */
+    .ui-loading { @apply m-auto items-center gap-2.5 rounded-[10px] border border-slate-edge bg-surface px-4 py-3 outline-none backdrop:bg-ink/20 open:flex; }
 
     /* Bar navigasi bawah (HP) */
     .bn-item { @apply flex min-h-11 flex-col items-center gap-0.5 pt-1.5 pb-[3px] text-[10px] font-semibold text-slate-muted aria-[current=page]:text-sky-action; }

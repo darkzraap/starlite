@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Pagination;
 use App\Support\Roles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -23,7 +24,7 @@ class AccessController extends Controller
             ->with(['roles', 'permissions'])
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('username', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%")->orWhere('pic', 'like', "%{$search}%")))
-            ->orderBy('name')->get();
+            ->orderBy('name')->paginate(Pagination::PER_PAGE)->withQueryString();
 
         return view('access.index', compact('users', 'search'));
     }

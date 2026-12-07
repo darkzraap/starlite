@@ -1,21 +1,21 @@
 @php
     $fmt = fn ($n) => number_format($n, 0, ',', '.');
     $importable = $counts['create'] + $counts['update'];
-    $delimiterLabel = [',' => 'koma', ';' => 'titik koma', "\t" => 'tab'][$delimiter] ?? $delimiter;
     $actionBadge = [
         'create' => ['ui-badge-sky', 'Baru'],
         'update' => ['', 'Diperbarui'],
         'skip' => ['', 'Dilewati'],
         'error' => ['ui-badge-belum', 'Gagal'],
     ];
-    $blocked = $header['missing'] !== [];
+    $blocked = $header['missing'] !== [] || $header['problem'] !== null;
+    $rejected = $target->allOrNothing() && $counts['error'] > 0;
 @endphp
-<x-layouts.app title="Pratinjau impor {{ $target->label() }}" breadcrumb="Migrasi / Impor Data">
+<x-layouts.app title="Pratinjau impor {{ $target->label() }}" breadcrumb="{{ $target->needsStation() ? 'Jaringan / ODP Track' : 'Migrasi / Impor Data' }}">
     <section class="ui-card" aria-labelledby="fileTitle">
         <div class="ui-card-head flex-wrap">
             <div class="min-w-0">
                 <h2 id="fileTitle" class="ui-card-title truncate"><span class="mono">{{ $meta['filename'] }}</span></h2>
-                <p class="ui-card-sub">Data {{ $target->label() }} (sheet <span class="mono">{{ $target->sheetName() }}</span>), pemisah {{ $delimiterLabel }}, {{ count($header['index']) }} dari {{ count($target->columns()) }} kolom dikenali</p>
+                <p class="ui-card-sub">Data {{ $target->label() }} (sheet <span class="mono">{{ $target->sheetName() }}</span>), {{ $source }}, {{ count($header['index']) }} dari {{ count($target->columns()) }} kolom dikenali</p>
             </div>
             <div class="flex flex-wrap gap-1.5" role="group" aria-label="Mode impor">
                 @foreach ($modes as $value => $label)
@@ -35,7 +35,9 @@
         </dl>
     </section>
 
-    @if ($blocked)
+    @if ($header['problem'] !== null)
+        <div class="ui-note ui-note-belum" role="alert"><p>{{ $header['problem'] }}</p></div>
+    @elseif ($blocked)
         <div class="ui-note ui-note-belum" role="alert">
             <p>Kolom wajib tidak ditemukan di file: <span class="mono font-semibold">{{ implode(', ', $header['missing']) }}</span>. Pastikan baris pertama file berisi header seperti di sheet {{ $target->sheetName() }}, atau pilih jenis data yang sesuai.</p>
         </div>
@@ -99,7 +101,7 @@
                 </div>
             </div>
 
-            @if ($rows === [])
+            @if ($rows->isEmpty())
                 <p class="ui-card-body text-[11.5px] text-slate-muted">
                     {{ match ($show) { 'error' => 'Tidak ada baris yang gagal.', 'warning' => 'Tidak ada baris yang perlu dicek.', default => 'File ini tidak berisi baris data di bawah header.' } }}
                 </p>
@@ -136,7 +138,8 @@
                         </tbody>
                     </table>
                 </div>
-                @if (count($rows) >= $limit)
+                {{ $rows->links() }}
+                @if ($rows->total() >= $limit)
                     <p class="px-3 py-2 border-t border-slate-divider text-[10.5px] text-slate-muted">Menampilkan {{ $fmt($limit) }} baris pertama. Hitungan di atas mencakup seluruh file.</p>
                 @endif
             @endif
@@ -147,6 +150,8 @@
         <p class="flex-1 text-[11.5px] text-slate-body">
             @if ($blocked)
                 File ini belum bisa diimpor.
+            @elseif ($rejected)
+                <span class="font-semibold text-belum-red">{{ $fmt($counts['error']) }} baris gagal, jadi tidak ada yang bisa diimpor.</span> Perbaiki semua baris gagal lalu unggah ulang.
             @elseif ($importable === 0)
                 Tidak ada baris yang akan disimpan dengan mode ini.
             @else
@@ -163,7 +168,7 @@
             @unless ($blocked)
                 <form method="POST" action="{{ route('import.commit', $token) }}" data-lock-submit>
                     @csrf
-                    <button type="submit" class="ui-btn ui-btn-primary ui-btn-touch w-full" data-busy-label="Mengimpor..." @disabled($importable === 0)>
+                    <button type="submit" class="ui-btn ui-btn-primary ui-btn-touch w-full" data-busy-label="Mengimpor..." @disabled($importable === 0 || $rejected)>
                         Impor {{ $fmt($importable) }} baris
                     </button>
                 </form>

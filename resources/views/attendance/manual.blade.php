@@ -72,7 +72,7 @@
     </div>
 
     <section class="ui-card" aria-labelledby="riwayatManual">
-        <div class="ui-card-head"><h2 id="riwayatManual" class="ui-card-title">Riwayat absen manual</h2><span class="ui-card-sub">30 terakhir</span></div>
+        <div class="ui-card-head"><h2 id="riwayatManual" class="ui-card-title">Riwayat absen manual</h2><span class="ui-card-sub">terbaru di atas</span></div>
         @if ($recent->isEmpty())
             <p class="ui-card-body text-[11.5px] text-slate-muted">Belum ada absen manual.</p>
         @else
@@ -95,6 +95,7 @@
                     </tbody>
                 </table>
             </div>
+            {{ $recent->links() }}
         @endif
     </section>
 </x-layouts.app>

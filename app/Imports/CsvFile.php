@@ -10,7 +10,7 @@ use League\Csv\Reader;
  * Pemisah (koma, titik koma, tab) dideteksi otomatis, BOM dibuang,
  * dan file non-UTF-8 (ekspor Excel lama) dikonversi dari Windows-1252.
  */
-final class CsvFile
+final class CsvFile extends TabularFile
 {
     /** @var list<string> */
     public readonly array $headers;
@@ -38,6 +38,18 @@ final class CsvFile
         $this->headers = array_map(fn ($h) => trim(self::utf8((string) $h)), $first ?? []);
     }
 
+    public function headers(): array
+    {
+        return $this->headers;
+    }
+
+    public function sourceLabel(): string
+    {
+        return 'CSV, pemisah '.match ($this->delimiter) {
+            ';' => 'titik koma', "\t" => 'tab', default => 'koma'
+        };
+    }
+
     /**
      * Baris data (tanpa header) sebagai [nomorBaris => list<string>].
      * Nomor baris dihitung seperti di spreadsheet: header = baris 1.
@@ -54,7 +66,8 @@ final class CsvFile
                 continue;
             }
             $cells = array_map(fn ($v) => self::utf8((string) $v), array_values($record));
-            if (implode('', array_map('trim', $cells)) === '') {
+            // Baris yang diawali "#" adalah catatan di template, bukan data.
+            if (implode('', array_map('trim', $cells)) === '' || str_starts_with(ltrim($cells[0] ?? ''), '#')) {
                 continue;
             }
             yield $offset + 1 => $cells;

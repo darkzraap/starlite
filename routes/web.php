@@ -10,6 +10,8 @@ use App\Http\Controllers\GpsMapController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\LeaveManagementController;
+use App\Http\Controllers\OdpController;
+use App\Http\Controllers\OdpPortController;
 use App\Http\Controllers\PicStatsController;
 use App\Http\Controllers\RekapController;
 use App\Http\Controllers\Sales\ClockController;
@@ -61,6 +63,21 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:attendance.manual')->prefix('attendance/manual')->name('manual.')->group(function () {
         Route::get('/', [ManualAttendanceController::class, 'index'])->name('index');
         Route::post('/', [ManualAttendanceController::class, 'store'])->name('store');
+    });
+    Route::prefix('odp')->name('odp.')->middleware('permission:dashboard.view')->group(function () {
+        Route::get('/', [OdpController::class, 'index'])->name('index');
+        Route::get('/{station}', [OdpController::class, 'show'])->whereNumber('station')->name('show');
+        Route::get('/{station}/template', [OdpController::class, 'template'])->whereNumber('station')
+            ->middleware('permission:data.import')->name('template');
+        Route::get('/{station}/export', [OdpController::class, 'export'])->whereNumber('station')->name('export');
+        Route::delete('/{station}', [OdpController::class, 'destroyAll'])->whereNumber('station')
+            ->middleware('permission:data.import')->name('destroy-all');
+
+        Route::middleware('permission:data.import')->whereNumber(['station', 'port'])->group(function () {
+            Route::post('/{station}/ports', [OdpPortController::class, 'store'])->name('ports.store');
+            Route::patch('/{station}/ports/{port}', [OdpPortController::class, 'update'])->name('ports.update');
+            Route::delete('/{station}/ports/{port}', [OdpPortController::class, 'destroy'])->name('ports.destroy');
+        });
     });
     Route::get('/rekap', [RekapController::class, 'index'])->middleware('permission:dashboard.view')->name('rekap.index');
     Route::get('/attendance/{attendance}/foto/{type}', AttendancePhotoController::class)

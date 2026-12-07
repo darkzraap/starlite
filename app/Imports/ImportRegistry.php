@@ -13,6 +13,7 @@ final class ImportRegistry
         'attendances' => AttendancesImport::class,
         'gps-tracks' => GpsTracksImport::class,
         'leave-requests' => LeaveRequestsImport::class,
+        'odp' => OdpImport::class,
     ];
 
     /** @return array<string, ImportTarget> */

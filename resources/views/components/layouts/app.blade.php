@@ -12,6 +12,7 @@
         ['route' => 'rekap.index', 'match' => 'rekap.*', 'label' => 'Rekap Akumulasi', 'short' => 'Rekap', 'icon' => 'fa-table-list', 'can' => 'dashboard.view', 'section' => 'Data Keseluruhan & Gaji Sales'],
         ['route' => 'gaji.index', 'match' => 'gaji.*', 'label' => 'Hitung Gaji', 'short' => 'Gaji', 'icon' => 'fa-money-bill-wave', 'can' => 'gaji.view', 'section' => 'Data Keseluruhan & Gaji Sales'],
         ['route' => 'attendance.all', 'match' => 'attendance.all', 'label' => 'Semua Database', 'short' => 'Semua', 'icon' => 'fa-database', 'can' => 'dashboard.view', 'section' => 'Data Keseluruhan & Gaji Sales'],
+        ['route' => 'odp.index', 'match' => 'odp.*', 'label' => 'ODP Track', 'short' => 'ODP', 'icon' => 'fa-network-wired', 'can' => 'dashboard.view', 'section' => 'Jaringan'],
         ['route' => 'users.index', 'match' => 'users.*', 'label' => 'Akun', 'short' => 'Akun', 'icon' => 'fa-users', 'can' => 'users.manage', 'section' => 'Pengaturan & Kelola'],
         ['route' => 'access.index', 'match' => 'access.*', 'label' => 'Hak Akses', 'short' => 'Akses', 'icon' => 'fa-user-shield', 'can' => 'access.manage', 'section' => 'Pengaturan & Kelola'],
         ['route' => 'stations.index', 'match' => 'stations.*', 'label' => 'Stasiun', 'short' => 'Stasiun', 'icon' => 'fa-train', 'can' => 'stations.manage', 'section' => 'Pengaturan & Kelola'],
@@ -136,6 +137,11 @@
         @endforeach
     </nav>
 @endif
+
+<dialog id="pageLoading" class="ui-loading" aria-labelledby="pageLoadingText">
+    <span class="size-5 animate-spin rounded-full border-2 border-slate-edge border-t-sky-action" aria-hidden="true"></span>
+    <span id="pageLoadingText" class="text-[12px] font-semibold text-ink">Memuat halaman...</span>
+</dialog>
 
 <dialog id="confirmDialog" class="ui-dialog m-auto" aria-labelledby="confirmTitle">
     <form method="POST" action="">

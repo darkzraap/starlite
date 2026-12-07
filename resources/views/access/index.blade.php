@@ -33,6 +33,7 @@
                     </tbody>
                 </table>
             </div>
+            {{ $users->links() }}
         @endif
     </section>
 </x-layouts.app>

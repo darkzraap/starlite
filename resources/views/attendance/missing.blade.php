@@ -4,7 +4,7 @@
             <div>
                 <h2 id="belumTitle" class="ui-card-title">{{ $date->translatedFormat('l, d F Y') }}</h2>
                 <p class="ui-card-sub">
-                    {{ number_format($missing->count(), 0, ',', '.') }} dari {{ number_format($salesCount, 0, ',', '.') }} sales belum clock-in{{ $scoped ? ' (PIC '.auth()->user()->picName().')' : '' }}
+                    {{ number_format($missing->total(), 0, ',', '.') }} dari {{ number_format($salesCount, 0, ',', '.') }} sales belum clock-in{{ $scoped ? ' (PIC '.auth()->user()->picName().')' : '' }}
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
@@ -46,6 +46,7 @@
                     </tbody>
                 </table>
             </div>
+            {{ $missing->links() }}
         @endif
     </section>
 </x-layouts.app>

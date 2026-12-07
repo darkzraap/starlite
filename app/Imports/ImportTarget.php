@@ -2,6 +2,7 @@
 
 namespace App\Imports;
 
+use App\Models\Station;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -40,6 +41,41 @@ abstract class ImportTarget
 
     /** Catatan urutan impor, mis. "Impor Akun dulu supaya baris tertaut ke akunnya". */
     public function dependencyNote(): ?string
+    {
+        return null;
+    }
+
+    /** true: satu baris gagal membatalkan seluruh impor. */
+    public function allOrNothing(): bool
+    {
+        return false;
+    }
+
+    /** true: data selalu milik satu stasiun dan diimpor dari halaman stasiun itu. */
+    public function needsStation(): bool
+    {
+        return false;
+    }
+
+    public function withStation(Station $station): static
+    {
+        return $this;
+    }
+
+    /** Tampil di halaman Impor Data umum. */
+    public function listed(): bool
+    {
+        return ! $this->needsStation();
+    }
+
+    /** Halaman tujuan setelah impor selesai atau dibatalkan. */
+    public function homeUrl(): string
+    {
+        return route('import.index', ['target' => $this->key()]);
+    }
+
+    /** Alasan file ditolak secara keseluruhan (mis. template stasiun lain), atau null. */
+    public function checkFile(TabularFile $file): ?string
     {
         return null;
     }

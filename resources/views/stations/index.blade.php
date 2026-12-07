@@ -6,7 +6,7 @@
     <section class="ui-card">
         <form method="GET" class="ui-card-head flex-wrap" role="search">
             <div>
-                <h2 class="ui-card-title">{{ number_format($stations->count(), 0, ',', '.') }} stasiun</h2>
+                <h2 class="ui-card-title">{{ number_format($stations->total(), 0, ',', '.') }} stasiun</h2>
                 <p class="ui-card-sub">Kolom Sales dihitung dari isian Stasiun di akun</p>
             </div>
             <div class="flex items-center gap-1.5 w-full sm:w-auto">
@@ -49,6 +49,7 @@
                     </tbody>
                 </table>
             </div>
+            {{ $stations->links() }}
         @endif
     </section>
 </x-layouts.app>

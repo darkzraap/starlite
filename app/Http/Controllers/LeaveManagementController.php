@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\LeaveRequest;
 use App\Services\LeaveRejected;
 use App\Services\LeaveService;
+use App\Support\Pagination;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -35,13 +35,8 @@ class LeaveManagementController extends Controller
             )))
             ->values();
 
-        $page = LengthAwarePaginator::resolveCurrentPage();
-        $paged = new LengthAwarePaginator($rows->forPage($page, 50)->values(), $rows->count(), 50, $page, [
-            'path' => $request->url(), 'query' => $request->query(),
-        ]);
-
         return view('izin.index', [
-            'rows' => $paged,
+            'rows' => Pagination::of($rows),
             'counts' => $counts,
             'total' => $all->count(),
             'status' => $status,

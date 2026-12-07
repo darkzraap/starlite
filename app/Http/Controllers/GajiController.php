@@ -7,6 +7,7 @@ use App\Models\LeaveRequest;
 use App\Models\User;
 use App\Services\GajiService;
 use App\Support\GajiCalculator;
+use App\Support\Pagination;
 use App\Support\Roles;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -54,7 +55,7 @@ class GajiController extends Controller
             'years' => range($today->year + 1, min($minYear, $year, $today->year)),
             'label' => $label,
             'isRunning' => $today->format('Y-m') === sprintf('%04d-%02d', $year, $month),
-            'results' => $results,
+            'results' => Pagination::of($results),
             'summary' => [
                 'sales' => $active->count(),
                 'total' => $active->sum('total'),

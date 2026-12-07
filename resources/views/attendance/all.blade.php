@@ -81,7 +81,7 @@
                     </tbody>
                 </table>
             </div>
-            @if ($rows->hasPages())<div class="ui-card-body">{{ $rows->links() }}</div>@endif
+            {{ $rows->links() }}
         @endif
     </section>
 

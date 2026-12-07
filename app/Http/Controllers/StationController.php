@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StationRequest;
+use App\Models\Odp;
 use App\Models\Station;
 use App\Models\User;
+use App\Support\Pagination;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -20,7 +22,8 @@ class StationController extends Controller
                 ->where('nama', 'like', "%{$search}%")
                 ->orWhere('kota', 'like', "%{$search}%")))
             ->orderBy('kota')->orderBy('nama')
-            ->get();
+            ->paginate(Pagination::PER_PAGE)
+            ->withQueryString();
 
         $salesPerStation = User::query()
             ->selectRaw('stasiun, COUNT(*) as total')
@@ -59,6 +62,11 @@ class StationController extends Controller
 
     public function destroy(Station $station): RedirectResponse
     {
+        $odps = Odp::query()->where('station_id', $station->id)->count();
+        if ($odps > 0) {
+            return redirect()->route('stations.index')->with('error', "Stasiun {$station->nama} masih punya {$odps} ODP. Hapus dulu data ODP-nya di menu ODP Track.");
+        }
+
         $station->delete();
 
         return redirect()->route('stations.index')->with('status', "Stasiun {$station->nama} dihapus.");

@@ -2,7 +2,7 @@
     use App\Support\GajiCalculator as G;
     use App\Support\WhatsAppReport;
     $rp = fn ($n) => G::rupiah($n);
-    $sum = fn (string $key) => $pics->sum($key);
+    $sum = fn (string $key) => $allPics->sum($key);
     $totalSales = $sum('total');
     $totalHadir = $sum('hadir');
     $rateTotal = $totalSales ? (int) round($totalHadir / $totalSales * 100) : 0;
@@ -13,7 +13,7 @@
         <div class="ui-card-head flex-wrap">
             <div>
                 <h2 id="picTitle" class="ui-card-title">Statistik kehadiran per PIC</h2>
-                <p class="ui-card-sub">Kehadiran {{ $date->translatedFormat('d F Y') }} · HC dan gaji {{ $monthLabel }} (berjalan) · {{ $pics->count() }} PIC</p>
+                <p class="ui-card-sub">Kehadiran {{ $date->translatedFormat('d F Y') }} · HC dan gaji {{ $monthLabel }} (berjalan) · {{ $allPics->count() }} PIC</p>
             </div>
             @include('attendance._date-filter')
         </div>
@@ -64,6 +64,7 @@
                     </tfoot>
                 </table>
             </div>
+            {{ $pics->links() }}
         @endif
     </section>
 

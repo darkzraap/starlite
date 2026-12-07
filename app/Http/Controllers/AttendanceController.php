@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Attendance;
 use App\Models\LeaveRequest;
 use App\Models\User;
+use App\Support\Pagination;
 use App\Support\SalesScope;
 use App\Support\WhatsAppReport;
 use Carbon\CarbonImmutable;
@@ -64,7 +65,7 @@ class AttendanceController extends Controller
             'date' => $date,
             'filter' => $filter,
             'search' => $search,
-            'rows' => $rows,
+            'rows' => Pagination::of($rows),
             'counts' => $counts,
             'picByUsername' => $picByUsername,
             'waText' => WhatsAppReport::attendance($rows, $picByUsername->all(), $date),
@@ -110,7 +111,7 @@ class AttendanceController extends Controller
             ->orderByDesc('tanggal')->orderByDesc('jam_in')->orderByDesc('id');
 
         return view('attendance.all', [
-            'rows' => $query->paginate(50)->withQueryString(),
+            'rows' => $query->paginate(Pagination::PER_PAGE)->withQueryString(),
             'picByUsername' => $picByUsername,
             'from' => $from, 'to' => $to, 'search' => $search, 'statusIn' => $statusIn, 'out' => $out,
             'scoped' => SalesScope::isLimited($request->user()),
@@ -136,7 +137,7 @@ class AttendanceController extends Controller
 
         return view('attendance.missing', [
             'date' => $date,
-            'missing' => $missing,
+            'missing' => Pagination::of($missing),
             'waText' => WhatsAppReport::missing($missing, $date),
             'salesCount' => $sales->count(),
             'scoped' => SalesScope::isLimited($request->user()),

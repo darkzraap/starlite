@@ -84,6 +84,7 @@
                     </tbody>
                 </table>
             </div>
+            {{ $rows->links() }}
         @endif
     </section>
 </x-layouts.app>

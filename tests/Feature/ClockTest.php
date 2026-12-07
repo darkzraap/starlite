@@ -61,6 +61,20 @@ class ClockTest extends TestCase
         $this->actingAs($this->sales)->get('/absen')->assertOk()->assertSee('Clock-in sekarang');
     }
 
+    public function test_total_hc_defaults_to_current_month_and_can_be_filtered(): void
+    {
+        $this->at('2026-12-07 10:00:00');
+        foreach (['2026-11-30' => 7, '2026-12-01' => 2, '2026-12-02' => 3] as $date => $hc) {
+            Attendance::query()->create(['legacy_id' => "HC-{$date}", 'tanggal' => $date, 'username' => 'budi', 'aktual_hc' => $hc]);
+        }
+        Attendance::query()->create(['legacy_id' => 'HC-lain', 'tanggal' => '2026-12-03', 'username' => 'rina', 'aktual_hc' => 90]);
+
+        $this->actingAs($this->sales)->get('/absen')->assertOk()
+            ->assertViewHas('month', '2026-12')->assertViewHas('monthHc', 5);
+        $this->actingAs($this->sales)->get('/absen?bulan=2026-11')->assertViewHas('monthHc', 7);
+        $this->actingAs($this->sales)->get('/absen?bulan=ngawur')->assertViewHas('month', '2026-12');
+    }
+
     public function test_clock_in_on_time_stores_record_and_resized_photo(): void
     {
         $this->at('2026-12-07 08:55:10');
@@ -73,7 +87,7 @@ class ClockTest extends TestCase
         $this->assertSame($this->sales->id, $a->user_id);
         Storage::disk('local')->assertExists($a->foto_in);
         [$w, $h] = getimagesizefromstring(Storage::disk('local')->get($a->foto_in));
-        $this->assertSame([720, 960], [$w, $h]);
+        $this->assertSame([960, 1280], [$w, $h]);
     }
 
     public function test_late_clock_in_and_duplicate_is_rejected(): void

@@ -72,7 +72,7 @@
                             <h2 id="panel-{{ $key }}" class="ui-card-title">Kolom sheet {{ $target->sheetName() }}</h2>
                             <p class="ui-card-sub">{{ $target->description() }}</p>
                         </div>
-                        <a href="{{ route('import.template', $key) }}" class="ui-btn shrink-0">Unduh template</a>
+                        <a href="{{ route('import.template', $key) }}" class="ui-btn shrink-0" data-no-loading>Unduh template</a>
                     </div>
                     <div class="ui-card-body space-y-2 !pb-0">
                         <div class="ui-note">
@@ -95,7 +95,7 @@
         <div class="ui-card-head">
             <div>
                 <h2 id="riwayatTitle" class="ui-card-title">Riwayat impor</h2>
-                <p class="ui-card-sub">30 impor terakhir</p>
+                <p class="ui-card-sub">Terbaru di atas</p>
             </div>
         </div>
         @if ($runs->isEmpty())
@@ -130,6 +130,7 @@
                     </tbody>
                 </table>
             </div>
+            {{ $runs->links() }}
         @endif
     </section>
 

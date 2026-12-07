@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Imports\CsvFile;
 use App\Imports\ImportRegistry;
+use App\Imports\ImportRejected;
 use App\Imports\ImportService;
 use App\Imports\ImportTarget;
+use App\Imports\TabularFile;
 use App\Models\Attendance;
 use App\Models\GpsTrack;
 use App\Models\ImportRun;
@@ -13,6 +14,7 @@ use App\Models\LeaveRequest;
 use App\Models\Setting;
 use App\Models\Station;
 use App\Models\User;
+use App\Support\Pagination;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -36,10 +38,10 @@ class ImportController extends Controller
     public function index(Request $request): View
     {
         return view('import.index', [
-            'targets' => $this->registry->all(),
+            'targets' => array_filter($this->registry->all(), fn (ImportTarget $t) => $t->listed()),
             'selected' => $request->old('target', $request->query('target', 'users')),
             'modes' => ImportService::MODES,
-            'runs' => ImportRun::query()->with('user')->latest()->limit(30)->get(),
+            'runs' => ImportRun::query()->with('user')->latest()->latest('id')->paginate(Pagination::PER_PAGE),
             'result' => ImportRun::query()->find(session('import_result')),
             'existing' => [
                 'users' => User::query()->count(),
@@ -54,24 +56,30 @@ class ImportController extends Controller
 
     public function upload(Request $request): RedirectResponse
     {
+        $target = $this->registry->find((string) $request->input('target'));
         $data = $request->validate([
             'target' => ['required', Rule::in($this->registry->keys())],
             'mode' => ['required', Rule::in(array_keys(ImportService::MODES))],
-            'file' => ['required', 'file', 'extensions:csv,txt', 'max:20480'],
+            'station' => [Rule::requiredIf((bool) $target?->needsStation()), 'nullable', 'integer', 'exists:stations,id'],
+            'file' => ['required', 'file', 'extensions:csv,txt,xlsx', 'max:20480'],
         ], [
-            'file.extensions' => 'File harus berformat .csv. Di Google Sheets: File > Download > Comma-separated values.',
+            'file.extensions' => 'File harus berformat Excel (.xlsx) atau .csv.',
         ], [
-            'file' => 'file CSV',
+            'file' => 'file',
             'target' => 'jenis data',
+            'station' => 'stasiun',
         ]);
 
         $token = (string) Str::uuid();
-        $request->file('file')->storeAs('imports', "{$token}.csv", self::DISK);
+        $extension = strtolower($request->file('file')->getClientOriginalExtension()) === 'xlsx' ? 'xlsx' : 'csv';
+        $request->file('file')->storeAs('imports', "{$token}.{$extension}", self::DISK);
 
         $request->session()->put("imports.{$token}", [
             'target' => $data['target'],
             'mode' => $data['mode'],
             'filename' => $request->file('file')->getClientOriginalName(),
+            'ext' => $extension,
+            'station_id' => $target->needsStation() ? (int) $data['station'] : null,
         ]);
 
         return redirect()->route('import.preview', $token);
@@ -92,18 +100,20 @@ class ImportController extends Controller
         $show = in_array($request->query('show'), ['error', 'warning'], true) ? $request->query('show') : 'all';
 
         try {
-            $csv = new CsvFile($path);
+            $file = TabularFile::open($path, $target);
         } catch (\Throwable) {
-            return redirect()->route('import.index', ['target' => $meta['target']])
-                ->with('error', 'File tidak bisa dibaca sebagai CSV. Pastikan file diekspor sebagai CSV, bukan XLSX.');
+            $this->discard($request, $token);
+
+            return redirect()->to($target->homeUrl())
+                ->with('error', 'File tidak bisa dibaca. Pastikan formatnya Excel (.xlsx) atau CSV.');
         }
 
-        $header = $this->service->headerReport($target, $csv);
+        $header = $this->service->headerReport($target, $file);
         $rows = [];
         $limit = ImportService::PREVIEW_LIMIT;
         $positions = $header['index'];
 
-        $counts = $this->service->analyze($target, $csv, $meta['mode'], function ($line, $attributes, $action, $row) use (&$rows, $limit, $show, $target) {
+        $counts = $this->service->analyze($target, $file, $meta['mode'], function ($line, $attributes, $action, $row) use (&$rows, $limit, $show, $target) {
             $matches = match ($show) {
                 'error' => $action === 'error',
                 'warning' => $action !== 'error' && $row->warnings !== [],
@@ -124,9 +134,9 @@ class ImportController extends Controller
             'meta' => $meta,
             'target' => $target,
             'header' => $header,
-            'delimiter' => $csv->delimiter,
+            'source' => $file->sourceLabel(),
             'counts' => $counts,
-            'rows' => $rows,
+            'rows' => Pagination::of(collect($rows)),
             'show' => $show,
             'limit' => $limit,
             'positions' => $positions,
@@ -141,13 +151,25 @@ class ImportController extends Controller
             return $this->expired();
         }
 
-        $header = $this->service->headerReport($target, new CsvFile($path));
+        $header = $this->service->headerReport($target, TabularFile::open($path, $target));
         if ($header['missing'] !== []) {
             return back()->with('error', 'Kolom wajib belum ada: '.implode(', ', $header['missing']).'.');
         }
+        if ($header['problem'] !== null) {
+            return back()->with('error', $header['problem']);
+        }
 
-        $run = $this->service->run($target, $path, $meta['mode'], $meta['filename'], $request->user());
+        try {
+            $run = $this->service->run($target, $path, $meta['mode'], $meta['filename'], $request->user());
+        } catch (ImportRejected $e) {
+            return back()->with('error', $e->getMessage());
+        }
         $this->discard($request, $token);
+
+        if ($target->needsStation()) {
+            return redirect()->to($target->homeUrl())
+                ->with('status', "Impor selesai: {$run->created_rows} baris baru, {$run->updated_rows} diperbarui.");
+        }
 
         return redirect()->route('import.index', ['target' => $target->key()])
             ->with('import_result', $run->id);
@@ -155,16 +177,17 @@ class ImportController extends Controller
 
     public function cancel(Request $request, string $token): RedirectResponse
     {
-        $target = $request->session()->get("imports.{$token}.target");
+        [$meta, $target] = $this->load($request, $token);
         $this->discard($request, $token);
 
-        return redirect()->route('import.index', ['target' => $target]);
+        return $target ? redirect()->to($target->homeUrl()) : redirect()->route('import.index');
     }
 
-    /** Template CSV kosong dengan header persis seperti sheet lama. */
+    /** Template CSV kosong dengan header persis seperti sheet lama. Target per stasiun punya template sendiri. */
     public function template(string $target): StreamedResponse
     {
-        $importTarget = $this->registry->find($target) ?? abort(404);
+        $importTarget = $this->registry->find($target);
+        abort_if($importTarget === null || ! $importTarget->listed(), 404);
         $headers = array_map(fn ($c) => $c->name, $importTarget->columns());
 
         return response()->streamDownload(function () use ($headers) {
@@ -178,23 +201,32 @@ class ImportController extends Controller
     private function load(Request $request, string $token): array
     {
         $meta = $request->session()->get("imports.{$token}");
-        $relative = "imports/{$token}.csv";
-        if (! $meta || ! Storage::disk(self::DISK)->exists($relative)) {
+        $relative = 'imports/'.$token.'.'.($meta['ext'] ?? 'csv');
+        $target = $meta ? $this->registry->find($meta['target']) : null;
+        if (! $target || ! Storage::disk(self::DISK)->exists($relative)) {
             return [null, null, null];
         }
 
-        return [$meta, $this->registry->find($meta['target']), Storage::disk(self::DISK)->path($relative)];
+        if ($target->needsStation()) {
+            $station = Station::query()->find($meta['station_id'] ?? 0);
+            if (! $station) {
+                return [null, null, null];
+            }
+            $target->withStation($station);
+        }
+
+        return [$meta, $target, Storage::disk(self::DISK)->path($relative)];
     }
 
     private function discard(Request $request, string $token): void
     {
-        Storage::disk(self::DISK)->delete("imports/{$token}.csv");
+        Storage::disk(self::DISK)->delete(["imports/{$token}.csv", "imports/{$token}.xlsx"]);
         $request->session()->forget("imports.{$token}");
     }
 
     private function expired(): RedirectResponse
     {
         return redirect()->route('import.index')
-            ->with('error', 'Pratinjau ini sudah tidak tersedia. Unggah ulang file CSV-nya.');
+            ->with('error', 'Pratinjau ini sudah tidak tersedia. Unggah ulang filenya.');
     }
 }

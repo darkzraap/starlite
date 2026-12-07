@@ -163,13 +163,13 @@ class AttendanceService
     }
 
     /**
-     * Foto selfie diperkecil (sisi terpanjang 960px, JPEG 70%) dan disimpan di disk privat.
+     * Foto selfie diperkecil (sisi terpanjang 1280px, JPEG 80%) dan disimpan di disk privat.
      * Kolom foto_in/foto_out menyimpan path relatif; data lama tetap berisi link Google Drive.
      */
     private function storePhoto(UploadedFile $photo, User $user, string $date, string $type, string $time): string
     {
         $image = ImageManager::usingDriver(Driver::class)->decodePath($photo->getRealPath());
-        $jpeg = $image->orient()->scaleDown(960, 960)->encode(new JpegEncoder(quality: 70));
+        $jpeg = $image->orient()->scaleDown(1280, 1280)->encode(new JpegEncoder(quality: 80));
 
         $folder = self::photoFolder($user->username).'/'.$date;
         $path = $folder.'/CLOCK_'.$type.'_'.str_replace(':', '-', $time).'.jpg';

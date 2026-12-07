@@ -27,7 +27,20 @@ class ClockController extends Controller
         $zone = Timezone::forProvinsi($user->provinsi);
         $now = Timezone::nowFor($user->provinsi);
 
+        // Total HC per bulan. Tanpa pilihan (atau pilihan di luar daftar) yang tampil bulan berjalan.
+        $byMonth = Attendance::query()
+            ->whereRaw('LOWER(username) = ?', [strtolower($user->username)])
+            ->get(['tanggal', 'aktual_hc'])
+            ->groupBy(fn (Attendance $a) => $a->tanggal->format('Y-m'));
+        $months = $byMonth->keys()->push($now->format('Y-m'))->unique()->sortDesc()->values();
+        $month = $months->contains($request->query('bulan')) ? $request->query('bulan') : $now->format('Y-m');
+        $monthRows = $byMonth->get($month, collect());
+
         return view('clock.show', $this->leaves->dashboard($user) + [
+            'months' => $months,
+            'month' => $month,
+            'monthHc' => (int) $monthRows->sum('aktual_hc'),
+            'monthDays' => $monthRows->count(),
             'user' => $user,
             'zone' => $zone,
             'now' => $now,

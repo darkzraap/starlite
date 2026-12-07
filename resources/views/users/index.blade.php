@@ -89,9 +89,7 @@
                     </tbody>
                 </table>
             </div>
-            @if ($users->hasPages())
-                <div class="px-3 py-2 border-t border-slate-divider">{{ $users->links() }}</div>
-            @endif
+            {{ $users->links() }}
         @endif
     </section>
 </x-layouts.app>

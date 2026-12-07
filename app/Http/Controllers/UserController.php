@@ -8,6 +8,7 @@ use App\Models\Station;
 use App\Models\User;
 use App\Services\AccountDeletionService;
 use App\Services\PicAccountService;
+use App\Support\Pagination;
 use App\Support\Roles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,7 +34,7 @@ class UserController extends Controller
                 ->orWhere('pic', 'like', "%{$search}%")))
             ->when($role, fn ($q) => $q->whereHas('roles', fn ($r) => $r->where('name', $role)))
             ->orderBy('name')
-            ->paginate(50)
+            ->paginate(Pagination::PER_PAGE)
             ->withQueryString();
 
         return view('users.index', compact('users', 'search', 'role'));

@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\User;
 use App\Services\AttendanceRejected;
 use App\Services\ManualAttendanceService;
+use App\Support\Pagination;
 use App\Support\Roles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ class ManualAttendanceController extends Controller
             'sales' => User::query()->whereHas('roles', fn ($q) => $q->where('name', Roles::SALES))->orderBy('name')->get(['id', 'name', 'username', 'stasiun']),
             'recent' => Attendance::query()
                 ->where(fn ($q) => $q->where('koordinat_in', 'like', 'MANUAL%')->orWhere('koordinat_out', 'like', 'MANUAL%'))
-                ->orderByDesc('updated_at')->limit(30)->get(),
+                ->orderByDesc('updated_at')->orderByDesc('id')->paginate(Pagination::PER_PAGE),
             'today' => now('Asia/Jakarta')->toDateString(),
         ]);
     }

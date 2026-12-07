@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Membaca CSV untuk satu target, lalu menyusun pratinjau atau menjalankan impor.
+ * Membaca file CSV atau Excel untuk satu target, lalu menyusun pratinjau atau menjalankan impor.
  * Pratinjau dan impor memakai alur yang sama (analyze), jadi angka di pratinjau
  * sama dengan yang benar-benar terjadi saat impor.
  */
@@ -26,9 +26,10 @@ final class ImportService
     /** Jumlah baris pratinjau yang ditampilkan di layar. */
     public const PREVIEW_LIMIT = 200;
 
-    public function headerReport(ImportTarget $target, CsvFile $csv): array
+    public function headerReport(ImportTarget $target, TabularFile $file): array
     {
-        $found = array_map(Column::normalize(...), $csv->headers);
+        $headers = $file->headers();
+        $found = array_map(Column::normalize(...), $headers);
         $columns = [];
         $index = [];
         foreach ($target->columns() as $column) {
@@ -40,7 +41,7 @@ final class ImportService
                     break;
                 }
             }
-            $columns[] = ['column' => $column, 'header' => $position === null ? null : $csv->headers[$position]];
+            $columns[] = ['column' => $column, 'header' => $position === null ? null : $headers[$position]];
             if ($position !== null) {
                 $index[$column->name] = $position;
             }
@@ -48,7 +49,7 @@ final class ImportService
 
         $known = array_values($index);
         $ignored = [];
-        foreach ($csv->headers as $i => $header) {
+        foreach ($headers as $i => $header) {
             if (! in_array($i, $known, true) && $header !== '') {
                 $ignored[] = $header;
             }
@@ -59,25 +60,27 @@ final class ImportService
             array_filter($columns, fn ($c) => $c['column']->required && $c['header'] === null),
         ));
 
-        return compact('columns', 'index', 'ignored', 'missing');
+        $problem = $target->checkFile($file);
+
+        return compact('columns', 'index', 'ignored', 'missing', 'problem');
     }
 
     /**
      * @param  callable(int $line, ?array $attributes, string $action, RowContext $row, ?Model $existing): void  $each
      * @return array{total:int, create:int, update:int, skip:int, error:int, warning:int}
      */
-    public function analyze(ImportTarget $target, CsvFile $csv, string $mode, callable $each): array
+    public function analyze(ImportTarget $target, TabularFile $file, string $mode, callable $each): array
     {
-        $report = $this->headerReport($target, $csv);
+        $report = $this->headerReport($target, $file);
         $counts = ['total' => 0, 'create' => 0, 'update' => 0, 'skip' => 0, 'error' => 0, 'warning' => 0];
-        if ($report['missing'] !== []) {
+        if ($report['missing'] !== [] || $report['problem'] !== null) {
             return $counts;
         }
 
         $target->boot();
         $seen = [];
 
-        foreach ($csv->rows() as $line => $cells) {
+        foreach ($file->rows() as $line => $cells) {
             $counts['total']++;
             $mapped = [];
             foreach ($report['index'] as $name => $position) {
@@ -114,14 +117,18 @@ final class ImportService
     /** Menjalankan impor dalam satu transaksi: semua baris valid masuk, atau tidak sama sekali. */
     public function run(ImportTarget $target, string $path, string $mode, string $filename, ?User $by): ImportRun
     {
-        $csv = new CsvFile($path);
+        $file = TabularFile::open($path, $target);
 
-        return DB::transaction(function () use ($target, $csv, $mode, $filename, $by) {
-            $counts = $this->analyze($target, $csv, $mode, function ($line, $attributes, $action, $row, $existing) use ($target) {
+        return DB::transaction(function () use ($target, $file, $mode, $filename, $by) {
+            $counts = $this->analyze($target, $file, $mode, function ($line, $attributes, $action, $row, $existing) use ($target) {
                 if ($action === 'create' || $action === 'update') {
                     $target->save($attributes, $existing);
                 }
             });
+
+            if ($target->allOrNothing() && $counts['error'] > 0) {
+                throw new ImportRejected("{$counts['error']} baris gagal, tidak ada data yang disimpan. Perbaiki file lalu unggah ulang.");
+            }
 
             return ImportRun::query()->create([
                 'user_id' => $by?->id,

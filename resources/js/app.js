@@ -82,6 +82,9 @@ if (document.querySelector('[data-route-map]')) {
 if (document.querySelector('[data-gps-tracker]')) {
     import('./tracker.js');
 }
+if (document.querySelector('[data-odp-table]')) {
+    import('./odp-edit.js');
+}
 
 // Tombol dengan data-copy menyalin teksnya ke clipboard (untuk ditempel ke WhatsApp).
 document.querySelectorAll('[data-copy]').forEach((btn) =>
@@ -140,7 +143,8 @@ document.querySelectorAll('table.ui-table').forEach((table) => {
         const input = document.createElement('input');
         input.type = 'search';
         input.className = 'ui-filter-input';
-        input.placeholder = 'Filter';
+        // Di tabel berhalaman, filter kolom hanya menyaring baris halaman yang terbuka.
+        input.placeholder = table.closest('.ui-card')?.querySelector('[data-pagination]') ? 'Di halaman ini' : 'Filter';
         input.setAttribute('aria-label', 'Filter kolom ' + label);
         cell.append(input);
         filterRow.append(cell);
@@ -186,6 +190,28 @@ if (photoDialog) {
             photoDialog.showModal();
         });
     });
+}
+
+// Loading di tengah layar selama pindah halaman. Memakai <dialog> supaya berada di atas dialog lain.
+const loading = document.getElementById('pageLoading');
+if (loading) {
+    const show = () => { if (!loading.open) loading.showModal(); };
+    loading.addEventListener('cancel', (e) => e.preventDefault());
+
+    window.addEventListener('click', (e) => {
+        const link = e.target.closest?.('a[href]');
+        if (!link || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        if (link.target === '_blank' || link.hasAttribute('download') || link.dataset.noLoading !== undefined) return;
+        const url = new URL(link.href, location.href);
+        const samePage = url.pathname === location.pathname && url.search === location.search;
+        if (url.origin !== location.origin || (samePage && url.hash)) return;
+        show();
+    });
+    window.addEventListener('submit', (e) => {
+        if (!e.defaultPrevented && e.target.method !== 'dialog' && e.target.target !== '_blank') show();
+    });
+    // Tombol Kembali memulihkan halaman dari cache, jadi loading harus ditutup lagi.
+    window.addEventListener('pageshow', () => loading.close());
 }
 
 // Pop up form (halaman Absen sales): data-dialog-open membuka, data-dialog-close menutup, data-auto-open dibuka saat halaman dimuat (mis. setelah galat validasi).

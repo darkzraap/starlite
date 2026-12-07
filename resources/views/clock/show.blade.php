@@ -88,6 +88,27 @@
             </dl>
         </section>
 
+        {{-- Total HC per bulan --}}
+        <section id="totalHc" class="ui-card" aria-labelledby="totalHcTitle">
+            <form method="GET" action="{{ route('clock.show') }}#totalHc" class="ui-card-head flex-wrap">
+                <h2 id="totalHcTitle" class="ui-card-title">Total HC</h2>
+                <div class="flex items-center gap-1.5">
+                    <label for="bulan" class="sr-only">Bulan</label>
+                    <select id="bulan" name="bulan" class="ui-input w-auto!">
+                        @foreach ($months as $m)
+                            <option value="{{ $m }}" @selected($m === $month)>{{ \Carbon\CarbonImmutable::createFromFormat('!Y-m', $m)->translatedFormat('F Y') }}</option>
+                        @endforeach
+                    </select>
+                    <button type="submit" class="ui-btn ui-btn-touch">Tampilkan</button>
+                </div>
+            </form>
+            <div class="ui-stat">
+                <p class="ui-stat-label">HC didapat</p>
+                <p class="ui-stat-value">{{ number_format($monthHc, 0, ',', '.') }}</p>
+                <p class="ui-stat-sub">{{ $monthDays ? 'dari '.$monthDays.' hari absen' : 'belum ada absen di bulan ini' }}</p>
+            </div>
+        </section>
+
         @if ($stage !== 'in')
             @include('clock.partials.plan', ['record' => $today])
         @endif
@@ -130,8 +151,18 @@
                 <p class="ui-card-body text-[11.5px] text-slate-muted">Belum ada riwayat absen.</p>
             @else
                 <div class="ui-table-wrap">
-                    <table class="ui-table" data-no-filter>
-                        <thead><tr><th>Tanggal</th><th class="num">Masuk</th><th>Status</th><th class="num">Pulang</th><th class="num">WO</th><th class="num">HC</th></tr></thead>
+                    <table class="ui-table ui-table-grouped" data-no-filter>
+                        <thead>
+                            <tr>
+                                <th rowspan="2">Tanggal</th><th rowspan="2" class="num">Masuk</th><th rowspan="2">Status</th><th rowspan="2" class="num">Pulang</th>
+                                <th colspan="4" scope="colgroup" class="ui-th-group ui-th-plan">Plan</th>
+                                <th colspan="5" scope="colgroup" class="ui-th-group ui-th-aktual">Aktual</th>
+                            </tr>
+                            <tr>
+                                <th class="ui-th-plan">Stasiun</th><th class="ui-th-plan">Rencana wilayah</th><th class="num ui-th-plan">Target visit</th><th class="num ui-th-plan">Target HC</th>
+                                <th class="ui-th-aktual">Stasiun</th><th class="ui-th-aktual">Wilayah</th><th class="num ui-th-aktual">WO</th><th class="num ui-th-aktual">HC</th><th class="num ui-th-aktual">Pending</th>
+                            </tr>
+                        </thead>
                         <tbody>
                             @foreach ($history as $a)
                                 <tr>
@@ -139,8 +170,15 @@
                                     <td class="num">{{ $a->jam_in ? substr($a->jam_in, 0, 5) : '-' }}</td>
                                     <td>@include('partials.attendance-status', ['a' => $a])</td>
                                     <td class="num">{{ $a->jam_out ? substr($a->jam_out, 0, 5) : '-' }}</td>
+                                    <td class="min-w-[130px]">{{ $a->stasiun_in ?: $a->stasiun ?: '-' }}</td>
+                                    <td class="min-w-[150px]">{{ $a->visit_kemana_in ?: '-' }}</td>
+                                    <td class="num">{{ $a->target_visit ?? '-' }}</td>
+                                    <td class="num">{{ $a->target_closing_hc ?? '-' }}</td>
+                                    <td class="min-w-[130px]">{{ $a->stasiun_out ?: '-' }}</td>
+                                    <td class="min-w-[150px]">{{ $a->visit_kemana_out ?: '-' }}</td>
                                     <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
                                     <td class="num">{{ $a->aktual_hc ?? '-' }}</td>
+                                    <td class="num">{{ $a->pending_wo ?? '-' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\RekapService;
+use App\Support\Pagination;
 use App\Support\SalesScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -40,7 +41,7 @@ class RekapController extends Controller
 
         return view('rekap.index', [
             'from' => $from, 'to' => $to, 'all' => $all, 'search' => $search, 'status' => $status,
-            'rows' => $rows, 'days' => $result['days'],
+            'rows' => Pagination::of($rows), 'days' => $result['days'],
             'totals' => [
                 'hadir' => $rows->sum('hadir'), 'telat' => $rows->sum('telat'), 'izin' => $rows->sum('izin'),
                 'belum_in' => $rows->sum('belum_in'), 'hc' => $rows->sum('hc'), 'target_hc' => $rows->sum('target_hc'),

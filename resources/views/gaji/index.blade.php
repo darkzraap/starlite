@@ -94,6 +94,7 @@
                         </tfoot>
                     </table>
                 </div>
+                {{ $results->links() }}
             @endif
         </section>
     @endif

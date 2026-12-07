@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\PicStatsService;
 use App\Support\GajiCalculator;
+use App\Support\Pagination;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -23,9 +24,12 @@ class PicStatsController extends Controller
         }
         $date = ($date ?: $today)->min($today);
 
+        $pics = $this->stats->forDate($date);
+
         return view('pic-stats.index', [
             'date' => $date,
-            'pics' => $this->stats->forDate($date),
+            'pics' => Pagination::of($pics),
+            'allPics' => $pics,
             'monthLabel' => GajiCalculator::MONTHS[$date->month - 1].' '.$date->year,
         ]);
     }

@@ -169,11 +169,17 @@ class ImportTest extends TestCase
         $this->get("/import/{$token}")->assertRedirect('/import');
     }
 
-    public function test_rejects_non_csv_upload(): void
+    public function test_rejects_files_that_are_not_csv_or_excel(): void
     {
         $this->actingAs($this->admin)->post('/import', [
             'target' => 'users', 'mode' => 'upsert',
-            'file' => UploadedFile::fake()->create('data.xlsx', 10),
+            'file' => UploadedFile::fake()->create('data.pdf', 10),
         ])->assertSessionHasErrors('file');
+
+        $location = $this->post('/import', [
+            'target' => 'users', 'mode' => 'upsert',
+            'file' => UploadedFile::fake()->createWithContent('data.xlsx', 'bukan excel'),
+        ])->headers->get('Location');
+        $this->get($location)->assertRedirect('/import?target=users')->assertSessionHas('error');
     }
 }
