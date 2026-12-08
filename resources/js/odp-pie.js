@@ -14,26 +14,30 @@ export const STATUS = [
     ['Dismantle', color('map-dismantle')],
 ];
 
-/** Potongan pie: [warna, bagian 0..1] untuk status yang punya port. */
-export function slices(ports) {
-    const total = STATUS.reduce((sum, [name]) => sum + (ports[name] ?? 0), 0);
-    return total ? STATUS.filter(([name]) => ports[name]).map(([name, fill]) => [fill, ports[name] / total]) : [];
+/**
+ * Potongan pie: [warna, bagian 0..1] untuk status yang punya port.
+ * checked: hanya port berstatus ini yang digambar (filter status port). Tanpa checked, semua status.
+ */
+export function slices(ports, checked = null) {
+    const shown = STATUS.filter(([name]) => ports[name] && (!checked || checked.includes(name)));
+    const total = shown.reduce((sum, [name]) => sum + ports[name], 0);
+    return total ? shown.map(([name, fill]) => [fill, ports[name] / total]) : [];
 }
 
 /**
- * ODP lolos filter status bila semua port-nya berstatus yang dicentang (aturan ODP Maps).
+ * Filter status bekerja di tingkat port: ODP lolos bila punya minimal 1 port berstatus yang dicentang.
  * Semua status dicentang berarti semua ODP tampil, termasuk yang belum punya port.
  */
 export function matchesStatuses(ports, checked) {
     if (checked.length === STATUS.length) return true;
-    const used = STATUS.filter(([name]) => ports[name]).map(([name]) => name);
-    return used.length > 0 && used.every((name) => checked.includes(name));
+    return checked.some((name) => (ports[name] ?? 0) > 0);
 }
 
-/** Status tunggal ODP (semua port satu status), untuk angka di tombol filter. */
-export function pureStatus(ports) {
-    const used = STATUS.filter(([name]) => ports[name]).map(([name]) => name);
-    return used.length === 1 ? used[0] : null;
+/** Jumlah port per status dari banyak ODP, untuk angka di tombol filter. */
+export function portTotals(list) {
+    const totals = Object.fromEntries(STATUS.map(([name]) => [name, 0]));
+    list.forEach((ports) => STATUS.forEach(([name]) => (totals[name] += ports[name] ?? 0)));
+    return totals;
 }
 
 const faint = color('slate-faint');

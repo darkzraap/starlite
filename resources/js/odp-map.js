@@ -10,6 +10,8 @@ const data = document.getElementById('odpMapData');
 
 if (box && data) {
     const points = JSON.parse(data.textContent);
+    // Status port yang dicentang: pie hanya menggambar port berstatus ini, popup tetap menampilkan semua.
+    const checked = JSON.parse(data.dataset.statuses || 'null');
     // Di HP zoom cukup dengan cubit; tombol zoom hanya di layar lebar, di kanan bawah supaya tidak tertutup panel filter.
     const wide = window.matchMedia('(min-width: 768px)').matches;
     const map = L.map(box, { zoomControl: false, attributionControl: true }).setView([-2.5, 118], 5);
@@ -69,7 +71,7 @@ if (box && data) {
     const markers = points.map((p) => ({
         p,
         key: p.kode.toUpperCase(),
-        marker: new PieMarker([p.lat, p.lng], { renderer, radius: 8, slices: slices(p.ports), bubblingMouseEvents: false })
+        marker: new PieMarker([p.lat, p.lng], { renderer, radius: 8, slices: slices(p.ports, checked), bubblingMouseEvents: false })
             .bindPopup(() => popup(p), { autoPanPaddingTopLeft: [20, 190], autoPanPaddingBottomRight: [20, 70] })
             .addTo(group),
     }));

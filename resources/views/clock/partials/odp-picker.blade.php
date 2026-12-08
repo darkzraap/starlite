@@ -18,7 +18,7 @@
 
     {{-- Filter status port, aturan sama dengan ODP Maps. Tanpa name, jadi tidak ikut terkirim bersama form. --}}
     <div class="mb-1.5">
-        <p class="mb-1 text-[10.5px] text-slate-muted">Tampilkan ODP yang isinya hanya status yang dicentang. Angka: ODP berisi status itu saja.</p>
+        <p class="mb-1 text-[10.5px] text-slate-muted">Tampilkan port berstatus yang dicentang. Angka: jumlah port.</p>
         <div class="grid grid-cols-2 gap-1.5">
             @foreach (['Terisi' => 'bg-map-terisi', 'Kosong' => 'bg-map-kosong', 'Isolir' => 'bg-map-isolir', 'Dismantle' => 'bg-map-dismantle'] as $name => $dot)
                 <label class="ui-map-check">

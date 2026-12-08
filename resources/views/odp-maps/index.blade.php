@@ -48,14 +48,14 @@
                     <p class="mt-1 px-1 text-[10.5px] text-slate-muted" data-odp-search-message role="status" hidden></p>
                 </div>
                 <fieldset>
-                    <legend class="mb-1 px-1 text-[10.5px] text-slate-muted">Tampilkan ODP yang isinya hanya status yang dicentang. Angka: ODP berisi status itu saja.</legend>
+                    <legend class="mb-1 px-1 text-[10.5px] text-slate-muted">Tampilkan port berstatus yang dicentang. Angka: jumlah port.</legend>
                     <div class="grid grid-cols-2 gap-1.5">
                         @foreach ($colors as $name => $class)
                             <label class="ui-map-check">
                                 <input type="checkbox" name="status[]" value="{{ $name }}" class="ui-check" @checked(in_array($name, $statuses, true)) onchange="this.form.requestSubmit()">
                                 <i class="inline-block size-2.5 shrink-0 rounded-full {{ $class }}" aria-hidden="true"></i>
                                 <span class="min-w-0 flex-1 truncate">{{ $name }}</span>
-                                <span class="font-normal text-slate-muted tabular-nums">{{ $fmt($statusOdps[$name]) }}</span>
+                                <span class="font-normal text-slate-muted tabular-nums">{{ $fmt($statusPorts[$name]) }}</span>
                             </label>
                         @endforeach
                     </div>
@@ -95,14 +95,18 @@
                 @foreach ($totals['ports'] as $name => $total)
                     <div class="ui-stat">
                         <dt class="ui-stat-label"><i class="mr-1 inline-block size-2 rounded-full align-[1px] {{ $colors[$name] }}" aria-hidden="true"></i>{{ $name }}</dt>
-                        <dd class="ui-stat-value">{{ $fmt($total) }}</dd><dd class="ui-stat-sub">port</dd>
+                        @if (in_array($name, $statuses, true))
+                            <dd class="ui-stat-value">{{ $fmt($total) }}</dd><dd class="ui-stat-sub">port</dd>
+                        @else
+                            <dd class="ui-stat-value text-slate-faint">-</dd><dd class="ui-stat-sub">tidak dicentang</dd>
+                        @endif
                     </div>
                 @endforeach
-                <div class="ui-stat col-span-2"><dt class="ui-stat-label">Total port</dt><dd class="ui-stat-value">{{ $fmt($totals['port']) }}</dd><dd class="ui-stat-sub">di {{ $fmt($totals['odp']) }} ODP</dd></div>
+                <div class="ui-stat col-span-2"><dt class="ui-stat-label">Total port</dt><dd class="ui-stat-value">{{ $fmt($totals['port']) }}</dd><dd class="ui-stat-sub">{{ $allStatuses ? '' : 'status dicentang, ' }}di {{ $fmt($totals['odp']) }} ODP</dd></div>
             </dl>
-            <p class="border-t border-slate-divider px-3 py-2 text-[10.5px] text-slate-muted">Titik dibagi warna sesuai jumlah port tiap status. Klik titik untuk detail.</p>
+            <p class="border-t border-slate-divider px-3 py-2 text-[10.5px] text-slate-muted">Titik dibagi warna sesuai jumlah port tiap status yang dicentang. Klik titik untuk melihat semua port-nya.</p>
         </details>
 
-        <script type="application/json" id="odpMapData">@json($points, JSON_HEX_TAG | JSON_HEX_AMP)</script>
+        <script type="application/json" id="odpMapData" data-statuses='@json($statuses)'>@json($points, JSON_HEX_TAG | JSON_HEX_AMP)</script>
     </div>
 </x-layouts.app>

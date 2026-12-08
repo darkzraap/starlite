@@ -4,7 +4,7 @@
 
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { color, matchesStatuses, PieMarker, pureStatus, slices, STATUS } from './odp-pie.js';
+import { color, matchesStatuses, PieMarker, portTotals, slices, STATUS } from './odp-pie.js';
 
 const el = (tag, text, cls) => {
     const node = document.createElement(tag);
@@ -51,12 +51,17 @@ function setupPicker(root) {
 
     const checkedStatuses = () => statusBoxes.filter((b) => b.checked).map((b) => b.value);
 
-    /** Tampilkan titik yang lolos filter status; ODP yang sudah dipilih selalu tampil. */
+    /**
+     * Tampilkan titik yang punya port berstatus yang dicentang; ODP yang sudah dipilih selalu tampil.
+     * Pie hanya menggambar port berstatus yang dicentang.
+     */
     function applyFilter() {
         const checked = checkedStatuses();
         let shown = 0;
         points.forEach(({ p, marker }) => {
             const visible = selected.has(p.id) || matchesStatuses(p.ports, checked);
+            marker.options.slices = slices(p.ports, checked);
+            if (layer.hasLayer(marker)) marker.redraw();
             if (visible) shown++;
             if (visible && !layer.hasLayer(marker)) marker.addTo(layer);
             if (!visible && layer.hasLayer(marker)) layer.removeLayer(marker);
@@ -106,7 +111,7 @@ function setupPicker(root) {
         layer.clearLayers();
         points = new Map();
         list.forEach((p) => {
-            const marker = new PieMarker([p.lat, p.lng], { renderer, bubblingMouseEvents: false, slices: slices(p.ports), ...style(selected.has(p.id)) })
+            const marker = new PieMarker([p.lat, p.lng], { renderer, bubblingMouseEvents: false, slices: slices(p.ports, checkedStatuses()), ...style(selected.has(p.id)) })
                 .bindTooltip(tooltip(p), { direction: 'top', offset: [0, -10] })
                 .on('click', () => toggle(p.id));
             points.set(p.id, { p, marker });
@@ -114,10 +119,9 @@ function setupPicker(root) {
         // Pilihan dari stasiun yang tidak dicentang lagi dibuang.
         [...selected].forEach((id) => { if (!points.has(id)) selected.delete(id); });
 
-        // Angka di tombol filter: ODP yang semua port-nya satu status.
-        const pure = Object.fromEntries(STATUS.map(([name]) => [name, 0]));
-        points.forEach(({ p }) => { const s = pureStatus(p.ports); if (s) pure[s]++; });
-        root.querySelectorAll('[data-odp-status-count]').forEach((n) => (n.textContent = String(pure[n.dataset.odpStatusCount])));
+        // Angka di tombol filter: jumlah port per status di stasiun yang dicentang.
+        const totals = portTotals([...points.values()].map(({ p }) => p.ports));
+        root.querySelectorAll('[data-odp-status-count]').forEach((n) => (n.textContent = String(totals[n.dataset.odpStatusCount])));
 
         applyFilter();
         fitted = false;

@@ -14,8 +14,8 @@ use Illuminate\View\View;
 
 /**
  * Peta semua ODP yang punya koordinat. Tiap titik diwarnai sesuai komposisi status port di dalamnya.
- * Filter status (bisa lebih dari satu) memilih ODP yang semua port-nya berstatus salah satu yang dicentang,
- * jadi makin banyak centang makin banyak ODP yang tampil.
+ * Filter status bekerja di tingkat port: ODP tampil bila punya minimal 1 port berstatus yang dicentang,
+ * dan pie serta total hanya menghitung port berstatus yang dicentang.
  * Sales hanya melihat ODP di stasiun yang dia pilih sebagai stasiun bertugas saat clock-in hari ini.
  */
 class OdpMapController extends Controller
@@ -37,19 +37,17 @@ class OdpMapController extends Controller
 
         $odps = $inScope(Odp::query())
             ->with('station:id,nama')
-            // ODP tampil bila semua port-nya berstatus salah satu yang dicentang.
-            ->unless($allStatuses, fn ($q) => $q->whereHas('ports')->whereDoesntHave('ports', fn ($p) => $p->whereNotIn('status', $statuses)))
+            // ODP tampil bila punya minimal 1 port berstatus yang dicentang.
+            ->unless($allStatuses, fn ($q) => $q->whereHas('ports', fn ($p) => $p->whereIn('status', $statuses)))
             ->orderBy('kode')
             ->get();
 
         $portCounts = $this->portCounts($inScope(OdpPort::query()->join('odps', 'odps.id', '=', 'odp_ports.odp_id'), 'odps.station_id'));
 
-        // Angka di kotak status: jumlah ODP di stasiun terpilih yang semua port-nya berstatus itu saja,
-        // sama dengan hasil bila hanya kotak itu yang dicentang.
-        $statusOdps = $this->statusCounts(array_reduce($portCounts, function (array $sum, array $counts): array {
-            $present = array_keys(array_filter($counts));
-            if (count($present) === 1) {
-                $sum[$present[0]] = ($sum[$present[0]] ?? 0) + 1;
+        // Angka di kotak status: jumlah port berstatus itu di stasiun terpilih, tidak terpengaruh centang.
+        $statusPorts = $this->statusCounts(array_reduce($portCounts, function (array $sum, array $counts): array {
+            foreach ($counts as $name => $total) {
+                $sum[$name] = ($sum[$name] ?? 0) + $total;
             }
 
             return $sum;
@@ -71,8 +69,8 @@ class OdpMapController extends Controller
 
         $portTotals = $this->statusCounts(array_reduce(
             $odps->all(),
-            function (array $sum, Odp $odp) use ($portCounts): array {
-                foreach ($portCounts[$odp->id] ?? [] as $name => $total) {
+            function (array $sum, Odp $odp) use ($portCounts, $statuses): array {
+                foreach (array_intersect_key($portCounts[$odp->id] ?? [], array_flip($statuses)) as $name => $total) {
                     $sum[$name] = ($sum[$name] ?? 0) + $total;
                 }
 
@@ -89,7 +87,7 @@ class OdpMapController extends Controller
             'statuses' => $statuses,
             'allStatuses' => $allStatuses,
             'points' => $points,
-            'statusOdps' => $statusOdps,
+            'statusPorts' => $statusPorts,
             'stationOdps' => $inScope(Odp::query())->count(),
             'totals' => [
                 'odp' => $odps->count(),

@@ -46,8 +46,8 @@ class OdpMapTest extends TestCase
         $this->assertSame([3, 2, 1, 7], [$totals['odp'], $totals['located'], $totals['unlocated'], $totals['port']]);
         $this->assertSame(['Terisi' => 3, 'Kosong' => 2, 'Isolir' => 1, 'Dismantle' => 1], $totals['ports']);
 
-        // Angka di kotak status menghitung ODP yang isinya hanya status itu (ODP-A dan ODP-B campuran).
-        $this->assertSame(['Terisi' => 0, 'Kosong' => 0, 'Isolir' => 0, 'Dismantle' => 1], $response->viewData('statusOdps'));
+        // Angka di kotak status menghitung port, bukan ODP.
+        $this->assertSame(['Terisi' => 3, 'Kosong' => 2, 'Isolir' => 1, 'Dismantle' => 1], $response->viewData('statusPorts'));
         $this->assertSame(3, $response->viewData('stationOdps'));
     }
 
@@ -99,18 +99,23 @@ class OdpMapTest extends TestCase
             return [$response->viewData('points')->pluck('kode')->all(), $response->viewData('totals')['odp']];
         };
 
-        // Centang Kosong saja: hanya ODP yang semua port-nya Kosong.
-        $this->assertSame([['ODP-D'], 1], $filter('', ['Kosong']));
-        // Tiap centang tambahan menambah ODP yang isinya campuran status yang dicentang.
-        $this->assertSame([['ODP-A', 'ODP-D'], 2], $filter('', ['Kosong', 'Terisi']));
-        $this->assertSame([['ODP-A', 'ODP-D'], 3], $filter('', ['Kosong', 'Terisi', 'Isolir']));
-        $this->assertSame([['ODP-C'], 1], $filter('', ['Isolir', 'Dismantle']));
+        // Filter tingkat port: ODP tampil bila punya minimal 1 port berstatus yang dicentang, walau port lainnya beda status.
+        $this->assertSame([['ODP-A', 'ODP-D'], 3], $filter('', ['Kosong']));
+        $this->assertSame([['ODP-A'], 1], $filter('', ['Terisi']));
+        $this->assertSame([['ODP-C'], 2], $filter('', ['Isolir', 'Dismantle']));
         // ODP-B dihitung walau tidak digambar karena tanpa koordinat.
-        $this->assertSame([['ODP-D'], 2], $filter((string) $this->bandung->id, ['Kosong', 'Isolir']));
+        $this->assertSame([[], 1], $filter((string) $this->bandung->id, ['Isolir']));
 
-        // Angka kotak status mengikuti stasiun terpilih, tidak terpengaruh centang yang sedang aktif.
+        // Total port hanya menghitung port berstatus yang dicentang.
+        $kosong = $this->actingAs($this->admin)->get('/odp-maps?f=1&status[]=Kosong')->assertOk();
+        $this->assertSame(4, $kosong->viewData('totals')['port']);
+        $this->assertSame(['Terisi' => 0, 'Kosong' => 4, 'Isolir' => 0, 'Dismantle' => 0], $kosong->viewData('totals')['ports']);
+        // Pie digambar dari port yang dicentang; data titik tetap membawa semua port untuk popup.
+        $this->assertSame(['Terisi' => 3, 'Kosong' => 1, 'Isolir' => 0, 'Dismantle' => 0], $kosong->viewData('points')[0]['ports']);
+
+        // Angka kotak status: jumlah port di stasiun terpilih, tidak terpengaruh centang yang sedang aktif.
         $counts = $this->actingAs($this->admin)->get("/odp-maps?f=1&station={$this->bandung->id}&status[]=Isolir")->assertOk();
-        $this->assertSame(['Terisi' => 0, 'Kosong' => 1, 'Isolir' => 0, 'Dismantle' => 0], $counts->viewData('statusOdps'));
+        $this->assertSame(['Terisi' => 3, 'Kosong' => 4, 'Isolir' => 1, 'Dismantle' => 0], $counts->viewData('statusPorts'));
 
         // Form dikirim tanpa centang sama sekali: tidak ada ODP. Status tak dikenal juga diabaikan.
         $this->assertSame(0, $this->actingAs($this->admin)->get('/odp-maps?f=1')->assertOk()->viewData('totals')['odp']);
