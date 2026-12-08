@@ -116,6 +116,8 @@
     /* Catatan */
     .ui-note { @apply flex items-start gap-2 rounded-lg border border-sky-edge bg-sky-wash px-3 py-2 text-[11.5px] text-slate-body; }
     .ui-note-hadir { @apply border-hadir-edge bg-hadir-wash text-hadir-green; }
+    /* Pesan hasil yang melayang di bawah header saat posisi gulir dipertahankan (lapisan melayang, boleh berbayang). */
+    .ui-flash-float { @apply fixed inset-x-3 top-[3.75rem] z-[950] mx-auto max-w-xl cursor-pointer shadow-[0_12px_24px_-12px_rgb(15_23_42/.35)]; }
     .ui-note-belum { @apply border-belum-edge bg-belum-wash text-belum-red; }
     .ui-note-telat { @apply border-telat-edge bg-telat-wash text-telat-amber; }
     .ui-note-izin { @apply border-izin-edge bg-izin-wash text-izin-violet; }

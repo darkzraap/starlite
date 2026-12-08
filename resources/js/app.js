@@ -51,7 +51,44 @@ document.querySelectorAll('[data-confirm]').forEach((btn) =>
     }),
 );
 dialog?.querySelector('[data-confirm-cancel]')?.addEventListener('click', () => dialog.close());
+// Tombol konfirmasi ber-data-keep-scroll: posisi gulir dipertahankan setelah aksinya dikirim.
+document.querySelectorAll('[data-confirm]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+        if (dialog) dialog.dataset.keepScroll = btn.hasAttribute('data-keep-scroll') ? '1' : '';
+    }),
+);
 
+// Form ber-data-keep-scroll: setelah dikirim, halaman dimuat ulang di posisi gulir yang sama, bukan kembali ke atas.
+// Pesan hasilnya (di atas halaman) dibuat melayang di bawah header supaya tetap terbaca.
+const SCROLL_KEY = 'starlite-keep-scroll';
+document.addEventListener('submit', (e) => {
+    const form = e.target;
+    const keep = form.matches('[data-keep-scroll]') || (form.closest('#confirmDialog') && dialog?.dataset.keepScroll === '1');
+    if (!keep) return;
+    try {
+        sessionStorage.setItem(SCROLL_KEY, JSON.stringify({ path: location.pathname, y: window.scrollY, at: Date.now() }));
+    } catch {}
+}, true);
+(() => {
+    let saved = null;
+    try {
+        saved = JSON.parse(sessionStorage.getItem(SCROLL_KEY) || 'null');
+        sessionStorage.removeItem(SCROLL_KEY);
+    } catch {}
+    if (!saved || saved.path !== location.pathname || Date.now() - saved.at > 60000) return;
+
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    const go = () => window.scrollTo(0, saved.y);
+    go();
+    window.addEventListener('load', go, { once: true });
+
+    document.querySelectorAll('[data-flash]').forEach((note) => {
+        note.classList.add('ui-flash-float');
+        const hide = () => note.remove();
+        note.addEventListener('click', hide);
+        if (note.getAttribute('role') === 'status') setTimeout(hide, 5000);
+    });
+})();
 // Tombol kirim form dikunci setelah diklik agar impor tidak terkirim dua kali.
 document.querySelectorAll('form[data-lock-submit]').forEach((form) =>
     form.addEventListener('submit', () => {

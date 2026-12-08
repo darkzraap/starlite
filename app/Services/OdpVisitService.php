@@ -121,6 +121,7 @@ class OdpVisitService
     public function add(User $user, Attendance $record, array $odpIds): int
     {
         $this->guardOpen($user, $record);
+        $this->guardNotSkipped($record);
         $options = $this->selectable($this->stationsOf($record))->keyBy('id');
         $ids = collect($odpIds)->map(fn ($id) => (int) $id)->unique()->filter(fn (int $id) => $options->has($id));
         if ($ids->isEmpty()) {
@@ -168,6 +169,7 @@ class OdpVisitService
     {
         $record = $visit->attendance;
         $this->guardOpen($user, $record);
+        $this->guardNotSkipped($record);
         if (! $visit->isActive()) {
             throw new AttendanceRejected("ODP {$visit->kode} sudah dihapus dari daftar kunjungan.");
         }
@@ -361,6 +363,14 @@ class OdpVisitService
                 'sn_ont' => $p->sn_ont,
                 'remark' => $p->remark,
             ])->all();
+    }
+
+    /** Alasan tidak berkunjung berarti hari itu benar-benar tanpa kunjungan ODP. */
+    private function guardNotSkipped(Attendance $record): void
+    {
+        if (filled($record->odp_skip_reason)) {
+            throw new AttendanceRejected('Kamu sudah mengisi alasan tidak ada kunjungan ODP hari ini. Hapus alasan itu dulu kalau ingin menambah ODP atau mengirim evidence.');
+        }
     }
 
     private function deletePhoto(AttendanceOdp $visit): void

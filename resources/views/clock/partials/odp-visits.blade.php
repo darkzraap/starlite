@@ -5,6 +5,8 @@
     $removedPlan = $record->odpPlan()->reject(fn ($v) => $v->isActive());
     $editable = ! $record->jam_out;
     $hasVisits = $record->odpVisits->isNotEmpty();
+    // Alasan tidak berkunjung tersimpan: hari ini dianggap tanpa kunjungan ODP, jadi tambah ODP dan evidence ditutup.
+    $canVisit = $editable && blank($record->odp_skip_reason);
 @endphp
 <section id="odpVisits" class="ui-card scroll-mt-16" aria-labelledby="odpVisitTitle">
     <div class="ui-card-head">
@@ -18,7 +20,7 @@
                 @endif
             </p>
         </div>
-        @if ($editable)
+        @if ($canVisit)
             <button type="button" class="ui-btn ui-btn-touch shrink-0" data-dialog-open="odpAddDialog">Tambah ODP</button>
         @endif
     </div>
@@ -55,14 +57,14 @@
                         </a>
                     @endif
                     <span class="ui-badge {{ $visit->hasEvidence() ? 'ui-badge-hadir' : 'ui-badge-belum' }}">{{ $visit->hasEvidence() ? 'Evidence terkirim' : 'Belum ada evidence' }}</span>
-                    @if ($editable)
+                    @if ($canVisit)
                         <div class="flex w-full gap-1.5 sm:w-auto">
                             <button type="button" class="ui-btn ui-btn-touch flex-1 {{ $visit->hasEvidence() ? '' : 'ui-btn-primary' }}" data-dialog-open="odpEvidenceDialog"
                                     data-evidence-action="{{ route('clock.odp.evidence', $visit) }}" data-evidence-kode="{{ $visit->kode }}"
                                     data-evidence-lat="{{ $visit->odp?->latitude ?? $visit->odp_lat }}" data-evidence-lng="{{ $visit->odp?->longitude ?? $visit->odp_lng }}">
                                 {{ $visit->hasEvidence() ? 'Kirim ulang' : 'Kirim evidence' }}
                             </button>
-                            <button type="button" class="ui-btn ui-btn-danger ui-btn-touch"
+                            <button type="button" class="ui-btn ui-btn-danger ui-btn-touch" data-keep-scroll
                                     data-confirm-action="{{ route('clock.odp.destroy', $visit) }}"
                                     data-confirm-title="Hapus {{ $visit->kode }} dari kunjungan?"
                                     data-confirm="{{ $visit->planned ? 'ODP ini tetap tercatat sebagai plan, tetapi tidak dihitung sebagai kunjungan aktual.' : 'ODP tambahan ini dihapus dari daftar kunjungan.' }}{{ $visit->foto ? ' Foto evidence-nya ikut terhapus.' : '' }}"
@@ -86,11 +88,14 @@
             <div class="min-w-0 flex-1 text-[11.5px]">
                 <p class="font-semibold text-telat-amber">Tidak ada kunjungan ODP</p>
                 <p class="text-slate-body">{{ $record->odp_skip_reason }}</p>
+                @if ($editable)
+                    <p class="mt-1 text-[11px] text-slate-muted">Tambah ODP dan kirim evidence ditutup karena hari ini dinyatakan tanpa kunjungan ODP. Hapus alasan ini untuk membukanya lagi.</p>
+                @endif
             </div>
             @if ($editable)
                 <button type="button" class="ui-btn ui-btn-touch" data-dialog-open="odpSkipDialog">Ubah alasan</button>
-                <button type="button" class="ui-btn ui-btn-danger ui-btn-touch" data-confirm-action="{{ route('clock.odp.unskip') }}"
-                        data-confirm-title="Hapus alasan tidak berkunjung?" data-confirm="Setelah dihapus, clock-out kembali menunggu evidence minimal 1 ODP." data-confirm-ok="Hapus alasan">Hapus</button>
+                <button type="button" class="ui-btn ui-btn-danger ui-btn-touch" data-keep-scroll data-confirm-action="{{ route('clock.odp.unskip') }}"
+                        data-confirm-title="Hapus alasan tidak berkunjung?" data-confirm="Setelah dihapus, kamu bisa menambah ODP dan mengirim evidence lagi, dan clock-out kembali menunggu evidence minimal 1 ODP." data-confirm-ok="Hapus alasan">Hapus</button>
             @endif
         </div>
     @elseif ($editable && $hasVisits && $done->isEmpty())
@@ -104,7 +109,7 @@
 @if ($editable)
     {{-- Pop up: alasan tidak mengunjungi ODP --}}
     <dialog id="odpSkipDialog" class="ui-sheet" aria-labelledby="odpSkipTitle" @if (old('_form') === 'odp-skip') data-auto-open @endif>
-        <form method="POST" action="{{ route('clock.odp.skip') }}" data-lock-submit novalidate>
+        <form method="POST" action="{{ route('clock.odp.skip') }}" data-lock-submit data-keep-scroll novalidate>
             @csrf
             <input type="hidden" name="_form" value="odp-skip">
             <div class="ui-sheet-head">
@@ -119,7 +124,7 @@
                     <label for="odpSkipReason" class="ui-label">Alasan tidak mengunjungi ODP</label>
                     <textarea id="odpSkipReason" name="alasan" rows="4" maxlength="500" class="ui-input h-auto py-1.5" placeholder="Contoh: hujan deras dan akses ke lokasi ODP tertutup banjir" required @error('alasan') aria-invalid="true" @enderror>{{ old('alasan', $record->odp_skip_reason) }}</textarea>
                     @include('partials.field-error', ['name' => 'alasan'])
-                    <p class="ui-help">Minimal 10 karakter. Setelah disimpan, clock-out bisa diproses tanpa evidence ODP.</p>
+                    <p class="ui-help">Minimal 10 karakter. Setelah disimpan, clock-out bisa diproses tanpa evidence ODP, tetapi ODP tidak bisa ditambah dan evidence tidak bisa dikirim lagi.</p>
                 </div>
                 <button type="submit" class="ui-btn ui-btn-primary h-12! w-full text-[13px]!" data-busy-label="Menyimpan...">Simpan alasan</button>
             </div>
@@ -128,7 +133,7 @@
 
     {{-- Pop up: tambah ODP ke daftar kunjungan --}}
     <dialog id="odpAddDialog" class="ui-sheet" aria-labelledby="odpAddTitle">
-        <form method="POST" action="{{ route('clock.odp.store') }}" data-lock-submit novalidate>
+        <form method="POST" action="{{ route('clock.odp.store') }}" data-lock-submit data-keep-scroll novalidate>
             @csrf
             <div class="ui-sheet-head">
                 <div>
@@ -151,7 +156,7 @@
 
     {{-- Pop up: kirim evidence. Satu form untuk semua ODP, tujuan diganti sesuai tombol yang ditekan. --}}
     <dialog id="odpEvidenceDialog" class="ui-sheet" aria-labelledby="odpEvidenceTitle">
-        <form method="POST" action="" enctype="multipart/form-data" data-clock-form data-odp-evidence-form data-fresh-location data-radius="{{ $radius }}" data-lock-submit novalidate>
+        <form method="POST" action="" enctype="multipart/form-data" data-clock-form data-odp-evidence-form data-fresh-location data-radius="{{ $radius }}" data-lock-submit data-keep-scroll novalidate>
             @csrf
             <div class="ui-sheet-head">
                 <div class="min-w-0">

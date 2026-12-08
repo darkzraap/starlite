@@ -200,6 +200,14 @@ class OdpVisitTest extends TestCase
         $this->actingAs($this->sales)->post('/absen/odp/alasan', ['alasan' => 'banjir'])->assertSessionHasErrors('alasan');
         $this->actingAs($this->sales)->post('/absen/odp/alasan', ['alasan' => 'Akses ke lokasi ODP tertutup banjir'])->assertSessionHas('status');
 
+        // Hari ini dinyatakan tanpa kunjungan ODP: tambah ODP dan evidence ditolak, tombolnya disembunyikan.
+        $this->actingAs($this->sales)->post('/absen/odp', ['odp_ids' => [$this->odps['ODP-B']->id]])->assertSessionHas('error');
+        $this->evidence($this->visit('ODP-A'), '-6.9', '107.6')->assertSessionHas('error');
+        $this->assertSame(1, AttendanceOdp::query()->count());
+        $this->assertNull($this->visit('ODP-A')->evidence_at);
+        $this->actingAs($this->sales)->get('/absen')->assertOk()
+            ->assertDontSee('data-dialog-open="odpAddDialog"', false)->assertDontSee('data-dialog-open="odpEvidenceDialog"', false);
+
         // Alasan dihapus lagi: clock-out kembali menunggu evidence.
         $this->actingAs($this->sales)->delete('/absen/odp/alasan')->assertSessionHas('status');
         $this->clockOut()->assertSessionHas('error');
