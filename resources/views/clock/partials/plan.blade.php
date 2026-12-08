@@ -26,7 +26,7 @@
         <dl class="grid grid-cols-2 gap-x-3 gap-y-2 p-3 text-[11.5px]">
             <div class="col-span-2 sm:col-span-1"><dt class="text-slate-muted">Stasiun dikunjungi</dt><dd class="font-semibold text-ink">{{ $record->stasiun_out ?: '-' }}</dd></div>
             <div class="col-span-2 sm:col-span-1"><dt class="text-slate-muted">Realisasi wilayah</dt><dd class="font-semibold text-ink">{{ $record->visit_kemana_out ?: '-' }}</dd></div>
-            <div class="col-span-2"><dt class="text-slate-muted">ODP dikunjungi (ada evidence)</dt><dd>@include('attendance._odp-list', ['visits' => $record->odpDone(), 'photos' => false])</dd></div>
+            <div class="col-span-2"><dt class="text-slate-muted">ODP dikunjungi (ada evidence)</dt><dd>@include('attendance._odp-list', ['visits' => $record->odpDone(), 'photos' => false])@if ($record->odp_skip_reason)<span class="block text-[11px] text-telat-amber">Tidak berkunjung: {{ $record->odp_skip_reason }}</span>@endif</dd></div>
         </dl>
         <dl class="grid grid-cols-3 divide-x divide-slate-divider border-t border-slate-divider">
             <div class="ui-stat"><dt class="ui-stat-label">WO</dt><dd class="ui-stat-value">{{ $record->aktual_wo ?? '-' }}</dd></div>

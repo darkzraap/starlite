@@ -135,7 +135,8 @@ class AttendanceController extends Controller
                 'wo' => fn (Attendance $a) => $a->aktual_wo,
                 'hc' => fn (Attendance $a) => $a->aktual_hc,
                 'pending' => fn (Attendance $a) => $a->pending_wo,
-                'odp_aktual' => fn (Attendance $a) => $a->odpDone()->pluck('kode')->push($a->odpDone()->count().' ODP')->all(),
+                'odp_aktual' => fn (Attendance $a) => $a->odpDone()->pluck('kode')->push($a->odpDone()->count().' ODP')
+                    ->when($a->odp_skip_reason, fn ($c) => $c->push('Tidak berkunjung '.$a->odp_skip_reason))->all(),
             ]),
             'counts' => $counts,
             'picByUsername' => $picByUsername,
@@ -212,7 +213,10 @@ class AttendanceController extends Controller
                 'wo' => 'aktual_wo',
                 'hc' => 'aktual_hc',
                 'odp_plan' => fn ($q, $term) => $q->whereHas('odpVisits', fn ($v) => $v->where('planned', true)->where('kode', 'like', ColumnFilter::like($term))),
-                'odp_aktual' => fn ($q, $term) => $q->whereHas('odpVisits', fn ($v) => $v->whereNull('removed_at')->whereNotNull('evidence_at')->where('kode', 'like', ColumnFilter::like($term))),
+                'odp_aktual' => fn ($q, $term) => $q->where(fn ($w) => $w
+                    ->whereHas('odpVisits', fn ($v) => $v->whereNull('removed_at')->whereNotNull('evidence_at')->where('kode', 'like', ColumnFilter::like($term)))
+                    ->orWhere('odp_skip_reason', 'like', ColumnFilter::like($term))
+                    ->when(str_contains('tidak berkunjung', mb_strtolower($term)), fn ($q) => $q->orWhereNotNull('odp_skip_reason'))),
             ]))
             ->orderByDesc('tanggal')->orderByDesc('jam_in')->orderByDesc('id');
 

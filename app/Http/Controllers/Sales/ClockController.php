@@ -38,13 +38,8 @@ class ClockController extends Controller
         $monthRows = $byMonth->get($month, collect());
 
         $today = $this->attendance->today($user)?->load('odpVisits.odp:id,latitude,longitude');
-        $odpMissing = collect();
-        if ($today && ! $today->jam_out) {
-            $odpMissing = $today->odpActive()->reject->hasEvidence()->pluck('kode');
-            if ($today->odpActive()->isEmpty() && $today->odpPlan()->isNotEmpty()) {
-                $odpMissing = collect(['minimal 1 ODP']);
-            }
-        }
+        // Clock-out menunggu evidence minimal 1 ODP atau alasan tidak berkunjung.
+        $odpBlocked = $today && ! $today->jam_out && ! $today->odpSettled();
 
         return view('clock.show', $this->leaves->dashboard($user) + [
             'months' => $months,
@@ -55,7 +50,7 @@ class ClockController extends Controller
             'zone' => $zone,
             'now' => $now,
             'today' => $today,
-            'odpMissing' => $odpMissing,
+            'odpBlocked' => $odpBlocked,
             'radius' => OdpVisitService::radius(),
             'track' => $today ? GpsTrack::query()->where('attendance_legacy_id', $today->legacy_id)->first() : null,
             'maxClockIn' => Setting::value(Setting::MAX_CLOCK_IN),

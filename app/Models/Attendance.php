@@ -14,6 +14,7 @@ use Illuminate\Support\Collection;
     'jam_out', 'status_out', 'koordinat_out', 'maps_out', 'foto_out',
     'stasiun_in', 'target_visit', 'visit_kemana_in', 'target_closing_hc',
     'stasiun_out', 'visit_kemana_out', 'aktual_wo', 'aktual_hc', 'pending_wo', 'cid_list',
+    'odp_skip_reason', 'odp_skip_at',
 ])]
 class Attendance extends Model
 {
@@ -26,6 +27,7 @@ class Attendance extends Model
             'aktual_wo' => 'integer',
             'aktual_hc' => 'integer',
             'pending_wo' => 'integer',
+            'odp_skip_at' => 'datetime',
         ];
     }
 
@@ -49,6 +51,15 @@ class Attendance extends Model
     public function odpActive(): Collection
     {
         return $this->odpVisits->filter(fn (AttendanceOdp $v) => $v->isActive())->values();
+    }
+
+    /**
+     * Syarat clock-out soal ODP sudah terpenuhi: tidak ada rencana ODP, minimal 1 ODP ber-evidence,
+     * atau sales mengisi alasan tidak mengunjungi ODP.
+     */
+    public function odpSettled(): bool
+    {
+        return $this->odpVisits->isEmpty() || $this->odpDone()->isNotEmpty() || filled($this->odp_skip_reason);
     }
 
     /** @return Collection<int, AttendanceOdp> nilai aktual: kunjungan yang evidence-nya sudah terkirim. */

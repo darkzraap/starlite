@@ -63,7 +63,7 @@ class AttendanceExportTest extends TestCase
         $this->assertStringContainsString('Terlambat', $absensi);
         $this->assertStringContainsString('C-77', $absensi);
         $this->assertStringContainsString('ODP-ZX-1', $odp);
-        $this->assertStringContainsString('Ada evidence', $odp);
+        $this->assertStringContainsString('Dikunjungi', $odp);
         $this->assertStringContainsString('Tono Absen', $missing);
         $this->assertStringContainsString('Arya', $summary);
     }

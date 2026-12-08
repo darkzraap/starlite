@@ -41,6 +41,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/gps', [GpsController::class, 'sync'])->middleware('throttle:90,1')->name('gps');
         Route::get('/odp', [OdpVisitController::class, 'options'])->name('odps');
         Route::post('/odp', [OdpVisitController::class, 'store'])->name('odp.store');
+        Route::post('/odp/alasan', [OdpVisitController::class, 'skip'])->name('odp.skip');
+        Route::delete('/odp/alasan', [OdpVisitController::class, 'unskip'])->name('odp.unskip');
         Route::post('/odp/{visit}/evidence', [OdpVisitController::class, 'evidence'])->whereNumber('visit')->name('odp.evidence');
         Route::delete('/odp/{visit}', [OdpVisitController::class, 'destroy'])->whereNumber('visit')->name('odp.destroy');
     });

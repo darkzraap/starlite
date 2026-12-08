@@ -60,7 +60,7 @@ class ManualAttendanceService
     }
 
     /**
-     * @param  array{tanggal: string, jam: string, alasan: string, stasiun?: ?string, visit_kemana?: ?string, aktual_wo?: ?int, aktual_hc?: ?int, pending_wo?: ?int, cid?: ?string, odp?: ?string}  $data
+     * @param  array{tanggal: string, jam: string, alasan: string, stasiun?: ?string, visit_kemana?: ?string, aktual_wo?: ?int, aktual_hc?: ?int, pending_wo?: ?int, cid?: ?string, odp?: ?string, alasan_odp?: ?string}  $data
      */
     public function clockOut(User $admin, User $sales, array $data): Attendance
     {
@@ -98,6 +98,9 @@ class ManualAttendanceService
                 'pending_wo' => $data['pending_wo'] ?? null,
                 'cid_list' => $cids ?: null,
             ]);
+            if (filled($data['alasan_odp'] ?? null)) {
+                $record->update(['odp_skip_reason' => trim($data['alasan_odp']), 'odp_skip_at' => now()]);
+            }
             GpsTrack::query()->where('attendance_legacy_id', $record->legacy_id)->update(['status_koneksi' => 'COMPLETED']);
             $this->visits->recordManualActual($record, $odps);
         });

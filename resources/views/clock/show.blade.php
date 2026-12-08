@@ -39,7 +39,7 @@
                 <button type="button" class="ui-action ui-action-out" data-dialog-open="clockOutDialog">
                     <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
                     <span class="ui-action-label">Clock-Out</span>
-                    <span class="ui-action-sub">{{ $odpMissing->isNotEmpty() ? 'Kirim evidence ODP dulu' : ($outOpen ? 'Sudah bisa dikirim' : 'Dibuka '.$minClockOut.' '.$zone['label']) }}</span>
+                    <span class="ui-action-sub">{{ $odpBlocked ? 'Kirim evidence ODP atau alasan dulu' : ($outOpen ? 'Sudah bisa dikirim' : 'Dibuka '.$minClockOut.' '.$zone['label']) }}</span>
                 </button>
             @else
                 <div class="ui-action ui-action-done" role="status">
@@ -54,6 +54,17 @@
                 <span class="ui-action-sub">{{ $izinPending ? $izinPending.' menunggu PIC' : ($hasPic ? 'Ke PIC '.$user->pic : 'PIC belum ada') }}</span>
             </button>
         </div>
+
+        {{-- Syarat ODP clock-out: dua jalan keluar ditaruh tepat di bawah tombol aksi. --}}
+        @if ($stage === 'out' && $odpBlocked)
+            <div class="ui-note ui-note-belum flex-col items-stretch" role="status">
+                <p>Clock-out terkunci. Kirim evidence minimal 1 ODP, atau kirim alasan kalau hari ini tidak ada kunjungan ODP.</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <a href="#odpVisits" class="ui-btn ui-btn-primary h-auto! min-h-11 px-2! py-1.5 text-center text-[12px]! leading-tight whitespace-normal">Kirim evidence ODP</a>
+                    <button type="button" class="ui-btn h-auto! min-h-11 px-2! py-1.5 text-center text-[12px]! leading-tight whitespace-normal" data-dialog-open="odpSkipDialog">Tidak ada kunjungan</button>
+                </div>
+            </div>
+        @endif
 
         {{-- Status hari ini --}}
         <section class="ui-card" aria-labelledby="hariIniTitle">
@@ -180,7 +191,7 @@
                                     <td class="num">{{ $a->target_closing_hc ?? '-' }}</td>
                                     <td class="min-w-[130px]">{{ $a->stasiun_out ?: '-' }}</td>
                                     <td class="min-w-[150px]">{{ $a->visit_kemana_out ?: '-' }}</td>
-                                    <td class="min-w-[120px]">@include('attendance._odp-list', ['visits' => $a->odpDone(), 'photos' => false])</td>
+                                    <td class="min-w-[120px]">@include('attendance._odp-list', ['visits' => $a->odpDone(), 'photos' => false])@if ($a->odp_skip_reason)<span class="block text-[10.5px] font-semibold text-telat-amber" title="{{ $a->odp_skip_reason }}">Tidak berkunjung</span>@endif @include('attendance._odp-detail', ['a' => $a])</td>
                                     <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
                                     <td class="num">{{ $a->aktual_hc ?? '-' }}</td>
                                     <td class="num">{{ $a->pending_wo ?? '-' }}</td>
@@ -238,7 +249,7 @@
     {{-- Pop up: Clock-out --}}
     @if ($stage === 'out')
         <dialog id="clockOutDialog" class="ui-sheet" aria-labelledby="clockOutTitle" @if ($openForm === 'out') data-auto-open @endif>
-            <form method="POST" action="{{ route('clock.out') }}" enctype="multipart/form-data" data-clock-form data-lock-submit novalidate @if ($odpMissing->isNotEmpty()) data-blocked @endif>
+            <form method="POST" action="{{ route('clock.out') }}" enctype="multipart/form-data" data-clock-form data-lock-submit novalidate @if ($odpBlocked) data-blocked @endif>
                 @csrf
                 <input type="hidden" name="_form" value="out">
                 <div class="ui-sheet-head">
@@ -249,9 +260,10 @@
                     <button type="button" class="ui-btn ui-btn-touch" data-dialog-close>Tutup</button>
                 </div>
                 <div class="ui-card-body space-y-3">
-                    @if ($odpMissing->isNotEmpty())
-                        <div class="ui-note ui-note-belum" role="alert">
-                            <p>Clock-out terkunci sampai evidence ODP lengkap. Belum ada evidence: <span class="mono font-semibold">{{ $odpMissing->implode(', ') }}</span>. Kirim lewat kartu Kunjungan ODP.</p>
+                    @if ($odpBlocked)
+                        <div class="ui-note ui-note-belum flex-col items-stretch" role="alert">
+                            <p>Clock-out terkunci. Kirim evidence minimal 1 ODP lewat kartu Kunjungan ODP, atau kirim alasan kalau hari ini tidak ada kunjungan ODP.</p>
+                            <button type="button" class="ui-btn h-auto! min-h-11 w-full py-1.5 text-center text-[12px]! leading-tight whitespace-normal" data-dialog-open="odpSkipDialog">Kirim alasan tidak ada kunjungan</button>
                         </div>
                     @endif
                     @unless ($outOpen)

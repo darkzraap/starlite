@@ -4,8 +4,9 @@
     $done = $record->odpDone();
     $removedPlan = $record->odpPlan()->reject(fn ($v) => $v->isActive());
     $editable = ! $record->jam_out;
+    $hasVisits = $record->odpVisits->isNotEmpty();
 @endphp
-<section class="ui-card" aria-labelledby="odpVisitTitle">
+<section id="odpVisits" class="ui-card scroll-mt-16" aria-labelledby="odpVisitTitle">
     <div class="ui-card-head">
         <div class="min-w-0">
             <h2 id="odpVisitTitle" class="ui-card-title">Kunjungan ODP</h2>
@@ -22,15 +23,15 @@
         @endif
     </div>
 
-    @if ($editable && $active->isNotEmpty() && $done->count() < $active->count())
+    @if ($editable && $hasVisits && ! $record->odpSettled())
         <p class="border-b border-slate-divider px-3 py-2 text-[11px] text-slate-muted">
-            Datangi tiap ODP, lalu tekan Kirim evidence: foto di lokasi ODP dan posisimu maksimal {{ $radius }} m dari titiknya. Clock-out terbuka setelah semua ODP punya evidence.
+            Datangi ODP lalu tekan Kirim evidence: foto di lokasi ODP dan posisimu maksimal {{ $radius }} m dari titiknya. Clock-out terbuka setelah minimal 1 ODP punya evidence, atau setelah kamu mengisi alasan tidak mengunjungi ODP.
         </p>
     @endif
 
     @if ($active->isEmpty())
         <p class="ui-card-body text-[11.5px] text-slate-muted">
-            {{ $editable && $removedPlan->isNotEmpty() ? 'Semua ODP plan sudah dihapus. Tambahkan minimal 1 ODP yang kamu kunjungi.' : 'Hari ini tidak ada rencana kunjungan ODP.' }}
+            {{ $removedPlan->isNotEmpty() ? 'Semua ODP plan sudah dihapus dari daftar kunjungan.' : 'Hari ini tidak ada rencana kunjungan ODP.' }}
         </p>
     @else
         <ul class="divide-y divide-slate-divider">
@@ -78,9 +79,53 @@
             Plan yang dihapus: <span class="mono">{{ $removedPlan->pluck('kode')->implode(', ') }}</span>
         </p>
     @endif
+
+    {{-- Pilihan tidak ada kunjungan aktual: alasan menggantikan evidence sebagai syarat clock-out. --}}
+    @if ($record->odp_skip_reason)
+        <div class="flex flex-wrap items-start gap-2 border-t border-slate-divider px-3 py-2.5">
+            <div class="min-w-0 flex-1 text-[11.5px]">
+                <p class="font-semibold text-telat-amber">Tidak ada kunjungan ODP</p>
+                <p class="text-slate-body">{{ $record->odp_skip_reason }}</p>
+            </div>
+            @if ($editable)
+                <button type="button" class="ui-btn ui-btn-touch" data-dialog-open="odpSkipDialog">Ubah alasan</button>
+                <button type="button" class="ui-btn ui-btn-danger ui-btn-touch" data-confirm-action="{{ route('clock.odp.unskip') }}"
+                        data-confirm-title="Hapus alasan tidak berkunjung?" data-confirm="Setelah dihapus, clock-out kembali menunggu evidence minimal 1 ODP." data-confirm-ok="Hapus alasan">Hapus</button>
+            @endif
+        </div>
+    @elseif ($editable && $hasVisits && $done->isEmpty())
+        <div class="flex flex-wrap items-center gap-2 border-t border-slate-divider px-3 py-2.5">
+            <p class="min-w-0 flex-1 text-[11.5px] text-slate-muted">Tidak bisa mengunjungi ODP hari ini?</p>
+            <button type="button" class="ui-btn ui-btn-touch" data-dialog-open="odpSkipDialog">Tidak ada kunjungan ODP</button>
+        </div>
+    @endif
 </section>
 
 @if ($editable)
+    {{-- Pop up: alasan tidak mengunjungi ODP --}}
+    <dialog id="odpSkipDialog" class="ui-sheet" aria-labelledby="odpSkipTitle" @if (old('_form') === 'odp-skip') data-auto-open @endif>
+        <form method="POST" action="{{ route('clock.odp.skip') }}" data-lock-submit novalidate>
+            @csrf
+            <input type="hidden" name="_form" value="odp-skip">
+            <div class="ui-sheet-head">
+                <div>
+                    <h2 id="odpSkipTitle" class="ui-card-title">Tidak ada kunjungan ODP</h2>
+                    <p class="ui-card-sub">Alasan ini tercatat di riwayat absensi dan terlihat oleh PIC dan Admin</p>
+                </div>
+                <button type="button" class="ui-btn ui-btn-touch" data-dialog-close>Tutup</button>
+            </div>
+            <div class="ui-card-body space-y-3">
+                <div>
+                    <label for="odpSkipReason" class="ui-label">Alasan tidak mengunjungi ODP</label>
+                    <textarea id="odpSkipReason" name="alasan" rows="4" maxlength="500" class="ui-input h-auto py-1.5" placeholder="Contoh: hujan deras dan akses ke lokasi ODP tertutup banjir" required @error('alasan') aria-invalid="true" @enderror>{{ old('alasan', $record->odp_skip_reason) }}</textarea>
+                    @include('partials.field-error', ['name' => 'alasan'])
+                    <p class="ui-help">Minimal 10 karakter. Setelah disimpan, clock-out bisa diproses tanpa evidence ODP.</p>
+                </div>
+                <button type="submit" class="ui-btn ui-btn-primary h-12! w-full text-[13px]!" data-busy-label="Menyimpan...">Simpan alasan</button>
+            </div>
+        </form>
+    </dialog>
+
     {{-- Pop up: tambah ODP ke daftar kunjungan --}}
     <dialog id="odpAddDialog" class="ui-sheet" aria-labelledby="odpAddTitle">
         <form method="POST" action="{{ route('clock.odp.store') }}" data-lock-submit novalidate>

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Attendance;
 use App\Models\AttendanceOdp;
 use App\Models\Odp;
+use App\Models\OdpPort;
 use App\Models\Setting;
 use App\Models\Station;
 use App\Models\User;
@@ -156,6 +157,8 @@ class OdpVisitService
             'jarak_m' => $distance,
             'evidence_at' => now(),
             'manual' => false,
+            // ODP yang sudah dihapus dari ODP Track: salinan port sebelumnya dipertahankan.
+            'ports' => $this->portSnapshot($visit->odp_id) ?? $visit->ports,
         ]);
         if ($old && $old !== $path) {
             Storage::disk(AttendanceService::PHOTO_DISK)->delete($old);
@@ -164,19 +167,28 @@ class OdpVisitService
         return $visit;
     }
 
-    /** Syarat clock-out: semua ODP di daftar kunjungan punya evidence, dan sales yang punya plan mengunjungi minimal satu ODP. */
+    /**
+     * Syarat clock-out bila ada rencana kunjungan ODP: minimal 1 ODP ber-evidence,
+     * atau alasan tidak mengunjungi ODP sudah diisi.
+     */
     public function assertComplete(Attendance $record): void
     {
-        $visits = $record->odpVisits()->get();
-        $active = $visits->filter(fn (AttendanceOdp $v) => $v->isActive());
-        $missing = $active->reject(fn (AttendanceOdp $v) => $v->hasEvidence());
+        if (! $record->load('odpVisits')->odpSettled()) {
+            throw new AttendanceRejected('Kirim evidence minimal 1 ODP, atau isi alasan tidak mengunjungi ODP, sebelum clock-out.');
+        }
+    }
 
-        if ($missing->isNotEmpty()) {
-            throw new AttendanceRejected('Kirim evidence ODP dulu sebelum clock-out. Belum ada evidence: '.$missing->pluck('kode')->implode(', ').'.');
-        }
-        if ($active->isEmpty() && $visits->contains('planned', true)) {
-            throw new AttendanceRejected('Semua ODP plan sudah dihapus. Tambahkan minimal 1 ODP yang kamu kunjungi lalu kirim evidence-nya.');
-        }
+    /** Sales menyatakan tidak ada kunjungan ODP hari ini, dengan alasannya. */
+    public function skip(User $user, Attendance $record, string $reason): void
+    {
+        $this->guardOpen($user, $record);
+        $record->update(['odp_skip_reason' => trim($reason), 'odp_skip_at' => now()]);
+    }
+
+    public function unskip(User $user, Attendance $record): void
+    {
+        $this->guardOpen($user, $record);
+        $record->update(['odp_skip_reason' => null, 'odp_skip_at' => null]);
     }
 
     /**
@@ -218,7 +230,8 @@ class OdpVisitService
 
             foreach ($odps as $key => $odp) {
                 $visit = $existing[$key] ?? null;
-                $visit ? $visit->update($evidence) : $record->odpVisits()->create($this->snapshot($odp) + $evidence);
+                $values = $evidence + ['ports' => $this->portSnapshot($odp->id)];
+                $visit ? $visit->update($values) : $record->odpVisits()->create($this->snapshot($odp) + $values);
             }
 
             $existing->except($odps->keys()->all())
@@ -287,6 +300,28 @@ class OdpVisitService
             'odp_lat' => $odp->latitude,
             'odp_lng' => $odp->longitude,
         ];
+    }
+
+    /**
+     * Status tiap port ODP saat ini, disalin ke riwayat kunjungan. Null bila ODP sudah tidak ada di ODP Track.
+     *
+     * @return list<array{port: int, status: string, id_pelanggan: ?string, sn_ont: ?string, remark: ?string}>|null
+     */
+    private function portSnapshot(?int $odpId): ?array
+    {
+        if ($odpId === null || ! Odp::query()->whereKey($odpId)->exists()) {
+            return null;
+        }
+
+        return OdpPort::query()->where('odp_id', $odpId)->orderBy('port')
+            ->get(['port', 'status', 'id_pelanggan', 'sn_ont', 'remark'])
+            ->map(fn (OdpPort $p) => [
+                'port' => $p->port,
+                'status' => $p->status,
+                'id_pelanggan' => $p->id_pelanggan,
+                'sn_ont' => $p->sn_ont,
+                'remark' => $p->remark,
+            ])->all();
     }
 
     private function deletePhoto(AttendanceOdp $visit): void

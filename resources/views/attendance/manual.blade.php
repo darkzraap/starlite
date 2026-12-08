@@ -62,6 +62,11 @@
                             <div><label for="pwo" class="ui-label">Pending WO</label><input id="pwo" name="pending_wo" type="number" min="0" value="{{ $o($f, 'pending_wo') }}" class="ui-input text-center tabular-nums"></div>
                         </div>
                         <div>
+                            <label for="alasan_odp" class="ui-label">Alasan tidak mengunjungi ODP</label>
+                            <input id="alasan_odp" name="alasan_odp" maxlength="500" value="{{ $o($f, 'alasan_odp') }}" class="ui-input" placeholder="Isi bila sales tidak mengunjungi ODP sama sekali">
+                            @if ($err($bag, 'alasan_odp'))<p class="ui-error">{{ $err($bag, 'alasan_odp') }}</p>@endif
+                        </div>
+                        <div>
                             <label for="cid" class="ui-label">Customer ID</label>
                             <textarea id="cid" name="cid" rows="2" class="ui-input h-auto py-1.5" placeholder="Pisahkan dengan koma atau baris baru">{{ $o($f, 'cid') }}</textarea>
                         </div>

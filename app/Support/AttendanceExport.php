@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Attendance;
 use App\Models\AttendanceOdp;
+use App\Models\OdpPort;
 use App\Models\User;
 use App\Support\XlsxWriter as X;
 use Carbon\CarbonImmutable;
@@ -55,7 +56,7 @@ final class AttendanceExport
             ['Plan: stasiun bertugas', X::CELL, 24], ['Plan: rencana wilayah', X::CELL, 26], ['Plan: target visit', X::CELL, 10], ['Plan: target HC', X::CELL, 10],
             ['Plan: jumlah ODP', X::CELL, 10], ['Plan: kode ODP', X::CELL_TEXT, 30],
             ['Aktual: stasiun dikunjungi', X::CELL, 24], ['Aktual: realisasi wilayah', X::CELL, 26], ['Aktual: jumlah ODP evidence', X::CELL, 12],
-            ['Aktual: kode ODP evidence', X::CELL_TEXT, 30], ['ODP belum ada evidence', X::CELL_TEXT, 26], ['ODP plan dihapus', X::CELL_TEXT, 22],
+            ['Aktual: kode ODP evidence', X::CELL_TEXT, 30], ['ODP tanpa evidence', X::CELL_TEXT, 26], ['ODP plan dihapus', X::CELL_TEXT, 22], ['Alasan tidak mengunjungi ODP', X::CELL, 36],
             ['Realisasi WO', X::CELL, 10], ['Realisasi HC', X::CELL, 10], ['Pending WO', X::CELL, 10], ['Customer ID', X::CELL_TEXT, 30],
             ['Jarak tempuh GPS (km)', X::CELL, 12], ['Koordinat clock-in', X::CELL_TEXT, 24], ['Maps clock-in', X::CELL, 34], ['Koordinat clock-out', X::CELL_TEXT, 24],
             ['Maps clock-out', X::CELL, 34], ['Foto clock-in', X::CELL, 34], ['Foto clock-out', X::CELL, 34], ['Input manual', X::CELL, 40],
@@ -79,6 +80,7 @@ final class AttendanceExport
                 $a->odpDone()->pluck('kode')->implode(', '),
                 $active->reject(fn (AttendanceOdp $v) => $v->hasEvidence())->pluck('kode')->implode(', '),
                 $a->odpPlan()->reject(fn (AttendanceOdp $v) => $v->isActive())->pluck('kode')->implode(', '),
+                $a->odp_skip_reason,
                 $a->aktual_wo, $a->aktual_hc, $a->pending_wo, $a->cid_list,
                 isset($km[$a->legacy_id]) ? round((float) $km[$a->legacy_id], 2) : null,
                 str_starts_with((string) $a->koordinat_in, 'MANUAL') ? null : $a->koordinat_in, $a->maps_in,
@@ -97,10 +99,10 @@ final class AttendanceExport
         $total[18] = $sum(fn (Attendance $a) => (int) $a->target_closing_hc);
         $total[19] = $sum(fn (Attendance $a) => $a->odpPlan()->count());
         $total[23] = $sum(fn (Attendance $a) => $a->odpDone()->count());
-        $total[27] = $sum(fn (Attendance $a) => (int) $a->aktual_wo);
-        $total[28] = $sum(fn (Attendance $a) => (int) $a->aktual_hc);
-        $total[29] = $sum(fn (Attendance $a) => (int) $a->pending_wo);
-        $total[31] = round((float) $rows->sum(fn (Attendance $a) => (float) ($km[$a->legacy_id] ?? 0)), 2);
+        $total[28] = $sum(fn (Attendance $a) => (int) $a->aktual_wo);
+        $total[29] = $sum(fn (Attendance $a) => (int) $a->aktual_hc);
+        $total[30] = $sum(fn (Attendance $a) => (int) $a->pending_wo);
+        $total[32] = round((float) $rows->sum(fn (Attendance $a) => (float) ($km[$a->legacy_id] ?? 0)), 2);
         $sheet[] = array_map(fn ($value) => [$value, X::LABEL], $total);
 
         return [$sheet, $this->options($columns, $rows->count())];
@@ -114,8 +116,9 @@ final class AttendanceExport
             ['Kode ODP', X::CELL_TEXT, 20], ['Stasiun ODP', X::CELL, 22], ['Jenis', X::CELL, 10], ['Status', X::CELL, 22],
             ['Jam evidence', X::CELL, 12], ['Jarak ke ODP (m)', X::CELL, 12], ['Koordinat evidence', X::CELL_TEXT, 24], ['Koordinat ODP', X::CELL_TEXT, 24],
             ['Dicatat oleh', X::CELL, 14], ['Foto evidence', X::CELL, 36],
+            ['Port terisi', X::CELL, 9], ['Port kosong', X::CELL, 9], ['Port isolir', X::CELL, 9], ['Port dismantle', X::CELL, 10], ['Status port saat evidence', X::CELL_TEXT, 48],
         ];
-        $sheet = $this->head('Kunjungan ODP', $subtitle, 'Satu baris untuk satu ODP. Plan: dipilih saat clock-in. Tambahan: ditambah setelah clock-in. Evidence: foto dan lokasi di dekat ODP.', $columns);
+        $sheet = $this->head('Kunjungan ODP', $subtitle, 'Satu baris untuk satu ODP, dari riwayat absensi (tetap ada walau ODP Track dihapus). Plan: dipilih saat clock-in. Tambahan: ditambah setelah clock-in. Dikunjungi: ada foto dan lokasi di dekat ODP. Status port disalin saat evidence dikirim.', $columns);
 
         $n = 0;
         foreach ($rows as $a) {
@@ -124,17 +127,15 @@ final class AttendanceExport
                 $values = [
                     ++$n, $a->tanggal->format('d/m/Y'), $a->username, $a->nama_sales, $pic($a->username),
                     $v->kode, $v->stasiun, $v->planned ? 'Plan' : 'Tambahan',
-                    match (true) {
-                        ! $v->isActive() => 'Dihapus dari kunjungan',
-                        $v->hasEvidence() => 'Ada evidence',
-                        default => 'Belum ada evidence',
-                    },
+                    $v->statusLabel((bool) $a->jam_out),
                     $v->evidence_at && ! $v->manual ? $v->evidence_at->timezone($tz['tz'])->format('H:i').' '.$tz['label'] : null,
                     $v->jarak_m,
                     $v->lat !== null ? $v->lat.', '.$v->lng : null,
                     $v->odp_lat !== null ? $v->odp_lat.', '.$v->odp_lng : null,
                     $v->hasEvidence() ? ($v->manual ? 'Admin (manual)' : 'Sales') : null,
                     $v->foto ? route('attendance.odp-photo', $v) : null,
+                    ...array_map(fn (string $s) => $v->ports ? ($v->portCounts()[$s] ?? 0) : null, OdpPort::STATUSES),
+                    $v->portSummary(),
                 ];
                 $sheet[] = $this->cells($values, $columns);
             }

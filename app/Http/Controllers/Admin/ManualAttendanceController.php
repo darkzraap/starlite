@@ -55,7 +55,8 @@ class ManualAttendanceController extends Controller
             'pending_wo' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'cid' => ['nullable', 'string', 'max:2000'],
             'odp' => ['nullable', 'string', 'max:3000'],
-        ], [], ['odp' => 'kode ODP', 'user_id' => 'sales', 'alasan' => 'alasan input manual', 'jam' => 'jam', 'tanggal' => 'tanggal']);
+            'alasan_odp' => ['nullable', 'string', 'max:500'],
+        ], [], ['odp' => 'kode ODP', 'alasan_odp' => 'alasan tidak mengunjungi ODP', 'user_id' => 'sales', 'alasan' => 'alasan input manual', 'jam' => 'jam', 'tanggal' => 'tanggal']);
 
         $sales = User::query()->findOrFail($data['user_id']);
         if (! $sales->hasRole(Roles::SALES)) {

@@ -68,6 +68,40 @@ class OdpVisitController extends Controller
         return back()->with('status', "{$added} ODP ditambahkan ke daftar kunjungan. Kirim evidence di setiap ODP sebelum clock-out.");
     }
 
+    /** Tidak ada kunjungan ODP hari ini: alasan ini membuka clock-out tanpa evidence. */
+    public function skip(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['alasan' => ['required', 'string', 'min:10', 'max:500']], [], ['alasan' => 'alasan tidak mengunjungi ODP']);
+        $record = $this->attendance->today($request->user());
+        if (! $record) {
+            return back()->with('error', 'Kamu belum clock-in hari ini.');
+        }
+
+        try {
+            $this->visits->skip($request->user(), $record, $data['alasan']);
+        } catch (AttendanceRejected $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('status', 'Alasan tidak mengunjungi ODP disimpan. Clock-out sudah bisa diproses.');
+    }
+
+    public function unskip(Request $request): RedirectResponse
+    {
+        $record = $this->attendance->today($request->user());
+        if (! $record) {
+            return back()->with('error', 'Kamu belum clock-in hari ini.');
+        }
+
+        try {
+            $this->visits->unskip($request->user(), $record);
+        } catch (AttendanceRejected $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('status', 'Alasan dihapus. Kirim evidence minimal 1 ODP sebelum clock-out.');
+    }
+
     public function evidence(Request $request, AttendanceOdp $visit): RedirectResponse
     {
         // Galat ditampilkan sebagai pesan di atas halaman, karena form evidence ada di pop up bersama.

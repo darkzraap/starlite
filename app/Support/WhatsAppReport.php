@@ -51,7 +51,8 @@ final class WhatsAppReport
                     .'   Durasi    : '.self::duration($a)."\n"
                     ."   WO : target *{$val($a->target_visit)}* | realisasi *{$val($a->aktual_wo)}* | pending *{$val($a->pending_wo)}*\n"
                     ."   HC : target *{$val($a->target_closing_hc)}* | realisasi *{$val($a->aktual_hc)}*\n"
-                    .'   ODP : plan *'.$a->odpPlan()->count().'* | evidence *'.$a->odpDone()->count()."*\n\n";
+                    .'   ODP : plan *'.$a->odpPlan()->count().'* | evidence *'.$a->odpDone()->count().'*'
+                    .($a->odp_skip_reason ? ' | tidak berkunjung: '.$a->odp_skip_reason : '')."\n\n";
             }
         }
 
