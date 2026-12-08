@@ -16,8 +16,11 @@ final class Roles
 
     public const SALES = 'Sales';
 
+    /** Akun lihat-saja: hanya bisa membuka ODP Maps (semua stasiun). */
+    public const ODP_VIEW = 'ODPView';
+
     /** Role yang bisa dipilih di form akun dan dibaca dari sheet USERS. */
-    public const ALL = [self::ADMIN, self::PIC, self::SALES];
+    public const ALL = [self::ADMIN, self::PIC, self::SALES, self::ODP_VIEW];
 
     /** Nama role lama di sheet USERS yang sudah tidak dipakai, dibaca sebagai role penggantinya. */
     public const ALIASES = ['site manager' => self::PIC];
@@ -30,6 +33,8 @@ final class Roles
         ],
         self::PIC => ['dashboard.view', 'izin.approve'],
         self::SALES => ['attendance.submit', 'izin.submit'],
+        // Tanpa permission: ODP Maps terbuka untuk semua akun yang login, halaman lain tertutup.
+        self::ODP_VIEW => [],
     ];
 
     /** Permission yang hanya diberikan lewat menu Hak Akses (tidak ada di role mana pun). */

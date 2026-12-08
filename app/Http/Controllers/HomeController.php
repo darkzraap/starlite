@@ -32,6 +32,9 @@ class HomeController extends Controller
         if ($user->hasRole(Roles::SALES)) {
             return redirect()->route('clock.show');
         }
+        if ($user->hasRole(Roles::ODP_VIEW)) {
+            return redirect()->route('odp-maps.index');
+        }
         foreach (self::LANDING as $permission => $route) {
             if ($user->can($permission)) {
                 return redirect()->route($route);

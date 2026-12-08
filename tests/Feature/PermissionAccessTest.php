@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Odp;
+use App\Models\Station;
 use App\Models\User;
 use App\Support\Roles;
 use Database\Seeders\RolesSeeder;
@@ -29,6 +31,24 @@ class PermissionAccessTest extends TestCase
         $this->actingAs($this->superAdmin())->get('/hak-akses')->assertOk();
         foreach ([Roles::ADMIN, Roles::PIC, Roles::SALES] as $role) {
             $this->actingAs(User::factory()->role($role)->create())->get('/hak-akses')->assertForbidden();
+        }
+    }
+
+    public function test_odp_view_account_only_opens_odp_maps(): void
+    {
+        $bandung = Station::query()->create(['nama' => 'Stasiun Bandung', 'kota' => 'Bandung']);
+        $gambir = Station::query()->create(['nama' => 'Stasiun Gambir', 'kota' => 'Jakarta']);
+        Odp::query()->create(['station_id' => $bandung->id, 'kode' => 'ODP-BDG', 'odc' => 'ODC-1', 'latitude' => -6.9, 'longitude' => 107.6]);
+        Odp::query()->create(['station_id' => $gambir->id, 'kode' => 'ODP-GBR', 'odc' => 'ODC-2', 'latitude' => -6.17, 'longitude' => 106.83]);
+        $viewer = User::factory()->role(Roles::ODP_VIEW)->create();
+
+        $this->actingAs($viewer)->get('/')->assertRedirect(route('odp-maps.index'));
+        // Tidak dibatasi stasiun bertugas seperti Sales: semua ODP berkoordinat tampil.
+        $map = $this->actingAs($viewer)->get('/odp-maps')->assertOk()->assertDontSee('Attendance Harian');
+        $this->assertSame(['ODP-BDG', 'ODP-GBR'], $map->viewData('points')->pluck('kode')->all());
+
+        foreach (['/attendance', '/attendance/kunjungan-odp', '/izin/kelola', '/users', '/odp', '/gaji', '/absen'] as $url) {
+            $this->actingAs($viewer)->get($url)->assertForbidden();
         }
     }
 
