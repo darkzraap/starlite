@@ -11,6 +11,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\LeaveManagementController;
 use App\Http\Controllers\OdpController;
+use App\Http\Controllers\OdpHistoryController;
 use App\Http\Controllers\OdpMapController;
 use App\Http\Controllers\OdpPortController;
 use App\Http\Controllers\PicStatsController;
@@ -54,19 +55,20 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{leave}', [LeaveController::class, 'cancel'])->name('cancel')->whereNumber('leave');
     });
 
-    // Persetujuan izin (PIC, Admin) dan pantauan (Site Manager)
+    // Persetujuan izin (PIC, Admin) dan pantauan (hak Lihat semua izin)
     Route::prefix('izin/kelola')->name('izin.')->group(function () {
         Route::get('/', [LeaveManagementController::class, 'index'])->middleware('permission:izin.approve|izin.view-all')->name('index');
         Route::post('/{leave}', [LeaveManagementController::class, 'decide'])->middleware('permission:izin.approve')->name('decide')->whereNumber('leave');
         Route::delete('/{leave}', [LeaveManagementController::class, 'destroy'])->middleware('permission:izin.manage')->name('destroy')->whereNumber('leave');
     });
 
-    // Pemantauan absensi (Admin, Site Manager, PIC)
+    // Pemantauan absensi (Admin, PIC)
     Route::middleware('permission:dashboard.view')->prefix('attendance')->name('attendance.')->group(function () {
         Route::get('/', [AttendanceController::class, 'index'])->name('index');
         Route::get('/belum', [AttendanceController::class, 'missing'])->name('missing');
         Route::get('/semua', [AttendanceController::class, 'all'])->name('all');
         Route::get('/export', [AttendanceController::class, 'export'])->name('export');
+        Route::get('/kunjungan-odp', OdpHistoryController::class)->name('odp-history');
     });
     Route::get('/peta', [GpsMapController::class, 'index'])->middleware('permission:dashboard.view')->name('peta.index');
     Route::middleware('permission:attendance.manual')->prefix('attendance/manual')->name('manual.')->group(function () {

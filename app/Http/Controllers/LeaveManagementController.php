@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
-/** Persetujuan izin oleh PIC dan Admin; Site Manager hanya melihat. */
+/** Persetujuan izin oleh PIC dan Admin; akun dengan hak "Lihat semua izin" hanya melihat. */
 class LeaveManagementController extends Controller
 {
     public const FILTERS = ['Pending' => 'Menunggu', 'Approved' => 'Disetujui', 'Rejected' => 'Ditolak', 'Cancelled' => 'Dibatalkan'];

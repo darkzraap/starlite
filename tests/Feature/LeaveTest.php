@@ -127,11 +127,12 @@ class LeaveTest extends TestCase
         $this->assertSame(0, LeaveRequest::query()->count());
     }
 
-    public function test_site_manager_can_view_but_not_decide_and_sales_cannot_manage(): void
+    public function test_view_all_permission_can_view_but_not_decide_and_sales_cannot_manage(): void
     {
         $this->submit();
         $leave = LeaveRequest::query()->sole();
-        $manager = User::factory()->role(Roles::SITE_MANAGER)->create();
+        $manager = User::factory()->create();
+        $manager->givePermissionTo('izin.view-all');
 
         $this->actingAs($manager)->get('/izin/kelola')->assertOk()->assertSee('Demam dan flu berat');
         $this->actingAs($manager)->post("/izin/kelola/{$leave->id}", ['keputusan' => 'Approved'])->assertForbidden();

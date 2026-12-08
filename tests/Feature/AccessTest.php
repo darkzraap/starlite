@@ -46,7 +46,7 @@ class AccessTest extends TestCase
             $this->actingAs($admin)->get($url)->assertOk();
         }
 
-        foreach ([Roles::SALES, Roles::PIC, Roles::SITE_MANAGER] as $role) {
+        foreach ([Roles::SALES, Roles::PIC] as $role) {
             $user = User::factory()->role($role)->create();
             $home = $this->actingAs($user)->get('/');
             $role === Roles::SALES ? $home->assertRedirect('/absen') : $home->assertRedirect('/attendance');
@@ -76,6 +76,35 @@ class AccessTest extends TestCase
 
         $this->actingAs($admin)->delete("/users/{$sari->id}")->assertRedirect('/users');
         $this->assertModelMissing($sari);
+    }
+
+    public function test_sales_pic_is_picked_from_pic_accounts(): void
+    {
+        $admin = User::factory()->role(Roles::ADMIN)->create();
+        User::factory()->role(Roles::PIC)->create(['name' => 'Arya Pratama', 'pic' => 'Arya']);
+        User::factory()->role(Roles::PIC)->create(['name' => 'David']);
+        $sales = User::factory()->role(Roles::SALES)->create(['pic' => 'Arya / David']);
+
+        $this->actingAs($admin)->get('/users/create')->assertOk()
+            ->assertSeeInOrder(['Tanpa PIC', 'value="Arya"', 'value="David"'], false);
+
+        $salesData = fn (string $pic) => ['username' => 'sari', 'password' => 'rahasia123', 'role' => Roles::SALES, 'name' => 'Sari', 'pic' => $pic];
+        $this->actingAs($admin)->post('/users', $salesData('Budi'))->assertSessionHasErrors('pic');
+        $this->actingAs($admin)->post('/users', $salesData('David'))->assertRedirect('/users');
+        $this->assertSame('David', User::query()->where('username', 'sari')->value('pic'));
+
+        // PIC lama yang tidak cocok dengan akun PIC tetap tampil dan boleh disimpan tanpa diubah.
+        $this->actingAs($admin)->get("/users/{$sales->id}/edit")->assertOk()->assertSee('Arya / David (data lama)');
+        $this->actingAs($admin)->put("/users/{$sales->id}", [
+            'username' => $sales->username, 'role' => Roles::SALES, 'name' => $sales->name, 'pic' => 'Arya / David',
+        ])->assertRedirect('/users');
+
+        // Akun PIC mengisi nama yang diwakili secara bebas. Maju 1 detik: ID akun dibentuk dari waktu per detik.
+        $this->travel(1)->seconds();
+        $this->actingAs($admin)->post('/users', [
+            'username' => 'rina', 'password' => 'rahasia123', 'role' => Roles::PIC, 'name' => 'Rina Wati', 'pic' => 'Rina',
+        ])->assertRedirect('/users');
+        $this->assertContains('Rina', User::picNames());
     }
 
     public function test_admin_cannot_delete_self(): void

@@ -74,7 +74,7 @@ class UserController extends Controller
 
     public function create(): View
     {
-        return view('users.form', ['user' => new User, 'stations' => $this->stationNames()]);
+        return view('users.form', ['user' => new User, 'stations' => $this->stationNames(), 'picNames' => User::picNames()]);
     }
 
     public function store(UserRequest $request): RedirectResponse
@@ -93,7 +93,7 @@ class UserController extends Controller
     {
         $this->guardSuperAdmin($user);
 
-        return view('users.form', ['user' => $user, 'stations' => $this->stationNames()]);
+        return view('users.form', ['user' => $user, 'stations' => $this->stationNames(), 'picNames' => User::picNames()]);
     }
 
     public function update(UserRequest $request, User $user): RedirectResponse

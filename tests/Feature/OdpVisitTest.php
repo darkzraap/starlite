@@ -58,9 +58,9 @@ class OdpVisitTest extends TestCase
         parent::tearDown();
     }
 
-    private function clockIn(array $extra = [])
+    private function clockIn(array $extra = [], ?User $as = null)
     {
-        return $this->actingAs($this->sales)->post('/absen/in', [
+        return $this->actingAs($as ?? $this->sales)->post('/absen/in', [
             'stasiun_in' => ['Stasiun Bandung'], 'target_visit' => 2, 'visit_kemana_in' => 'Dago',
             'lat' => '-6.9', 'lng' => '107.6', 'foto' => UploadedFile::fake()->image('selfie.jpg'), ...$extra,
         ]);
@@ -282,6 +282,60 @@ class OdpVisitTest extends TestCase
         $this->actingAs($admin)->delete(route('odp.destroy-all', Station::query()->where('nama', 'Stasiun Bandung')->sole()));
         $this->actingAs($admin)->get('/attendance?date=2026-12-07')->assertOk()
             ->assertSee('Status port saat evidence')->assertSee('PLG-001')->assertSee('ZTEG123');
+    }
+
+    public function test_odp_chosen_by_another_sales_cannot_be_picked_the_same_day(): void
+    {
+        $siti = User::factory()->role(Roles::SALES)->create(['username' => 'siti', 'name' => 'Siti', 'provinsi' => 'Jawa Barat', 'stasiun' => 'Stasiun Bandung']);
+        $this->clockIn(['odp_ids' => [$this->odps['ODP-A']->id]])->assertSessionHas('status');
+
+        $options = $this->actingAs($siti)->getJson('/absen/odp?stasiun[]=Stasiun%20Bandung')->assertOk();
+        $this->assertSame(['Budi', null], $options->json('points.*.taken_by'));
+
+        $this->clockIn(['odp_ids' => [$this->odps['ODP-A']->id]], $siti)->assertSessionHas('error');
+        $this->assertSame(0, Attendance::query()->where('username', 'siti')->count());
+        $this->assertStringContainsString('ODP-A oleh Budi', session('error'));
+
+        $this->clockIn(['odp_ids' => [$this->odps['ODP-B']->id]], $siti)->assertSessionHas('status');
+        $this->actingAs($siti)->post('/absen/odp', ['odp_ids' => [$this->odps['ODP-A']->id]])->assertSessionHas('error');
+
+        // Budi menghapus ODP-A dari daftarnya: ODP itu terbuka lagi untuk sales lain.
+        $this->actingAs($this->sales)->delete('/absen/odp/'.$this->visit('ODP-A')->id);
+        $this->actingAs($siti)->post('/absen/odp', ['odp_ids' => [$this->odps['ODP-A']->id]])->assertSessionHas('status');
+
+        // Semua ODP berkoordinat di stasiun sudah dipilih orang lain: clock-in tetap bisa tanpa ODP.
+        $rina = User::factory()->role(Roles::SALES)->create(['username' => 'rina', 'name' => 'Rina', 'provinsi' => 'Jawa Barat']);
+        $this->clockIn([], $rina)->assertSessionHas('status');
+
+        // Besok semua ODP bebas lagi.
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-08 08:30:00', 'Asia/Jakarta'));
+        $tomorrow = $this->actingAs($siti)->getJson('/absen/odp?stasiun[]=Stasiun%20Bandung')->assertOk();
+        $this->assertSame([null, null], $tomorrow->json('points.*.taken_by'));
+    }
+
+    public function test_odp_visit_history_lists_actual_visits_per_sales_per_day(): void
+    {
+        $this->clockIn(['odp_ids' => [$this->odps['ODP-A']->id, $this->odps['ODP-B']->id]]);
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-07 12:00:00', 'Asia/Jakarta'));
+        $this->evidence($this->visit('ODP-A'), '-6.9', '107.6');
+        $this->evidence($this->visit('ODP-B'), '-6.91', '107.61');
+        $this->clockOut()->assertSessionHas('status');
+        Attendance::query()->sole()->update(['aktual_hc' => 3]);
+
+        $siti = User::factory()->role(Roles::SALES)->create(['username' => 'siti', 'name' => 'Siti', 'provinsi' => 'Jawa Barat']);
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-07 08:40:00', 'Asia/Jakarta'));
+        $this->clockIn([], $siti);
+
+        $admin = User::factory()->role(Roles::ADMIN)->create();
+        $response = $this->actingAs($admin)->get('/attendance/kunjungan-odp')->assertOk()
+            ->assertSee('Histori Kunjungan ODP')->assertSee('ODP-A, ODP-B')->assertSee('Budi')->assertDontSee('Siti');
+        $this->assertSame(1, $response->viewData('rows')->total());
+        $this->assertSame(2, $response->viewData('rows')->first()->visits_count);
+        $this->assertSame(['visits' => 2, 'sales' => 1, 'hc' => 3, 'skipped' => 0], $response->viewData('summary'));
+
+        $this->actingAs($admin)->get('/attendance/kunjungan-odp?q=ODP-B')->assertSee('Budi');
+        $this->assertSame(0, $this->actingAs($admin)->get('/attendance/kunjungan-odp?dari=2026-12-08')->viewData('rows')->total());
+        $this->actingAs($this->sales)->get('/attendance/kunjungan-odp')->assertForbidden();
     }
 
     public function test_monitoring_tables_show_planned_and_visited_odps(): void

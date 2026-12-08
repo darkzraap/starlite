@@ -216,7 +216,7 @@ Warna status. Masing-masing punya tinta, latar pucat, dan tepi, dan dipakai seba
 
 ## Layout
 
-Kerangka aplikasi: sidebar kiri selebar 240px (admin, PIC, Site Manager) dan kolom konten selebar maksimum 1600px. Padding halaman 12px di HP dan sekitar 16–20px di desktop. Jarak antarbagian 12px.
+Kerangka aplikasi: sidebar kiri selebar 240px (admin dan PIC) dan kolom konten selebar maksimum 1600px. Padding halaman 12px di HP dan sekitar 16–20px di desktop. Jarak antarbagian 12px.
 
 Desktop (≥768px): sidebar tetap di kiri dan bisa disembunyikan; breadcrumb tampil di header. Tabel memakai kepala lengket dan baris filter, dengan tinggi area tabel mengikuti layar.
 

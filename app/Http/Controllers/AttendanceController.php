@@ -21,7 +21,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Pemantauan absensi per tanggal (tab Attendance Harian dan Belum Clock-In di aplikasi lama).
- * PIC hanya melihat sales di bawahnya; Admin, Site Manager, dan Super Admin melihat semua.
+ * PIC hanya melihat sales di bawahnya; Admin dan Super Admin melihat semua.
  */
 class AttendanceController extends Controller
 {

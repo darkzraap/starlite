@@ -25,7 +25,7 @@ class UsersImport extends ImportTarget
 
     public function description(): string
     {
-        return 'Akun Admin, Site Manager, PIC, dan Sales. Password dari sheet disimpan ter-hash. Kalau kolom Password kosong, password akun yang sudah ada tidak diubah.';
+        return 'Akun Admin, PIC, dan Sales (role Site Manager di sheet dibaca sebagai PIC). Password dari sheet disimpan ter-hash. Kalau kolom Password kosong, password akun yang sudah ada tidak diubah.';
     }
 
     public function columns(): array

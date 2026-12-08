@@ -1,6 +1,7 @@
 // Peta pilihan ODP di halaman Absen sales: form clock-in dan pop up Tambah ODP.
 // Titik dimuat dari server sesuai stasiun; ketuk titik untuk memilih atau membatalkan.
 // Warna titik dan filter status sama dengan ODP Maps.
+// ODP yang sudah dipilih sales lain hari ini digambar pudar dan tidak bisa dipilih.
 
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -70,9 +71,13 @@ function setupPicker(root) {
     }
 
     function tooltip(p) {
+        if (p.taken_by) return `${p.kode} · sudah dipilih oleh: ${p.taken_by}`;
         const ports = STATUS.filter(([name]) => p.ports[name]).map(([name]) => `${name} ${p.ports[name]}`);
         return `${p.kode}${ports.length ? ' · ' + ports.join(', ') : ' · belum ada port'}`;
     }
+
+    const takenMessage = (p) => say(`${p.kode} sudah dipilih oleh: ${p.taken_by}. Pilih ODP lain supaya kunjungan tersebar.`, true);
+    const freeCount = () => [...points.values()].filter(({ p }) => !p.taken_by).length;
 
     function stations() {
         if (!stationsFrom) return JSON.parse(root.dataset.stations || '[]');
@@ -111,13 +116,13 @@ function setupPicker(root) {
         layer.clearLayers();
         points = new Map();
         list.forEach((p) => {
-            const marker = new PieMarker([p.lat, p.lng], { renderer, bubblingMouseEvents: false, slices: slices(p.ports, checkedStatuses()), ...style(selected.has(p.id)) })
+            const marker = new PieMarker([p.lat, p.lng], { renderer, bubblingMouseEvents: false, slices: slices(p.ports, checkedStatuses()), muted: Boolean(p.taken_by), ...style(selected.has(p.id)) })
                 .bindTooltip(tooltip(p), { direction: 'top', offset: [0, -10] })
-                .on('click', () => toggle(p.id));
+                .on('click', () => (p.taken_by ? takenMessage(p) : toggle(p.id)));
             points.set(p.id, { p, marker });
         });
-        // Pilihan dari stasiun yang tidak dicentang lagi dibuang.
-        [...selected].forEach((id) => { if (!points.has(id)) selected.delete(id); });
+        // Pilihan dari stasiun yang tidak dicentang lagi, atau yang keburu dipilih sales lain, dibuang.
+        [...selected].forEach((id) => { if (!points.has(id) || points.get(id).p.taken_by) selected.delete(id); });
 
         // Angka di tombol filter: jumlah port per status di stasiun yang dicentang.
         const totals = portTotals([...points.values()].map(({ p }) => p.ports));
@@ -165,10 +170,13 @@ function setupPicker(root) {
             return input;
         }));
 
+        const free = freeCount();
         if (points.size) {
             const shown = [...points.values()].filter(({ marker }) => layer.hasLayer(marker)).length;
             const scope = shown === points.size ? `${points.size} ODP berkoordinat di stasiun ini.` : `${shown} dari ${points.size} ODP tampil sesuai filter status.`;
-            say(`${scope}${ids.length ? '' : ' Belum ada yang dipilih.'}`, required && !ids.length);
+            const taken = points.size - free ? ` ${points.size - free} sudah dipilih sales lain (pudar).` : '';
+            const none = free ? (ids.length ? '' : ' Belum ada yang dipilih.') : ' Semua ODP sudah dipilih sales lain, clock-in tetap bisa tanpa ODP.';
+            say(`${scope}${taken}${none}`, required && free > 0 && !ids.length);
         } else if (stations().length) {
             say(required
                 ? 'Stasiun yang dipilih belum punya ODP berkoordinat. Clock-in tetap bisa tanpa ODP.'
@@ -176,7 +184,7 @@ function setupPicker(root) {
         }
 
         // Wajib minimal satu bila ada titik yang bisa dipilih; form lain membaca penanda ini.
-        root.toggleAttribute('data-odp-missing', points.size > 0 && ids.length === 0 && (required || !stationsFrom));
+        root.toggleAttribute('data-odp-missing', free > 0 && ids.length === 0 && (required || !stationsFrom));
         form.querySelector('[data-odp-submit]')?.toggleAttribute('disabled', ids.length === 0);
         form.dispatchEvent(new CustomEvent('capture-refresh'));
     }
@@ -196,7 +204,9 @@ function setupPicker(root) {
             const li = el('li', undefined, 'flex min-h-10 cursor-pointer items-center gap-2 px-2.5 text-[12px] hover:bg-page-ground');
             li.setAttribute('role', 'option');
             const on = selected.has(i.p.id);
-            li.append(el('span', i.p.kode, 'mono font-semibold text-ink'), el('span', on ? 'dipilih' : i.p.stasiun ?? '', `min-w-0 flex-1 truncate text-right text-[10.5px] ${on ? 'font-semibold text-sky-action-deep' : 'text-slate-muted'}`));
+            const note = i.p.taken_by ? `dipilih ${i.p.taken_by}` : on ? 'dipilih' : i.p.stasiun ?? '';
+            const tone = i.p.taken_by ? 'text-slate-faint' : on ? 'font-semibold text-sky-action-deep' : 'text-slate-muted';
+            li.append(el('span', i.p.kode, `mono font-semibold ${i.p.taken_by ? 'text-slate-faint' : 'text-ink'}`), el('span', note, `min-w-0 flex-1 truncate text-right text-[10.5px] ${tone}`));
             li.addEventListener('mousedown', (e) => {
                 e.preventDefault();
                 pick(i.p.id);
@@ -207,8 +217,13 @@ function setupPicker(root) {
     }
 
     function pick(id) {
-        if (!selected.has(id)) toggle(id, true);
-        else map.setView(points.get(id).marker.getLatLng(), Math.max(map.getZoom(), 17));
+        const item = points.get(id);
+        if (!item.p.taken_by && !selected.has(id)) {
+            toggle(id, true);
+        } else {
+            map.setView(item.marker.getLatLng(), Math.max(map.getZoom(), 17));
+            if (item.p.taken_by) takenMessage(item.p);
+        }
         find.value = '';
         findList.hidden = true;
     }

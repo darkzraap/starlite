@@ -25,7 +25,11 @@ class UserRequest extends FormRequest
             'status' => ['nullable', Rule::in(User::STATUSES)],
             'provinsi' => ['nullable', 'string', 'max:100'],
             'stasiun' => ['nullable', 'string', 'max:255'],
-            'pic' => ['nullable', 'string', 'max:255'],
+            // Selain akun PIC, kolom PIC dipilih dari akun ber-role PIC. Nilai lama yang belum diubah tetap diterima.
+            'pic' => [
+                'nullable', 'string', 'max:255',
+                Rule::when($this->input('role') !== Roles::PIC, [Rule::in(array_filter([...User::picNames(), $user?->pic]))]),
+            ],
             'tanggal_masuk' => ['nullable', 'date_format:Y-m-d'],
         ];
     }
@@ -41,6 +45,9 @@ class UserRequest extends FormRequest
 
     public function messages(): array
     {
-        return ['username.regex' => 'Username tidak boleh mengandung spasi.'];
+        return [
+            'username.regex' => 'Username tidak boleh mengandung spasi.',
+            'pic.in' => 'Pilih PIC dari daftar akun ber-role PIC.',
+        ];
     }
 }

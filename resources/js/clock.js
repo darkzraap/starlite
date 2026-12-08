@@ -147,3 +147,35 @@ document.querySelectorAll('[data-clock-form]').forEach((form) => {
 
     refresh();
 });
+
+// Daftar stasiun bertugas: cari nama atau kota, dan ringkasan stasiun yang sudah dicentang.
+document.querySelectorAll('[data-station-list]').forEach((list) => {
+    const find = list.querySelector('[data-station-find]');
+    const picked = list.querySelector('[data-station-picked]');
+    const empty = list.querySelector('[data-station-empty]');
+    const boxes = [...list.querySelectorAll('input[type="checkbox"]')];
+
+    const summarize = () => {
+        const names = boxes.filter((b) => b.checked).map((b) => b.value);
+        if (picked) picked.textContent = names.length ? names.join(', ') : 'belum ada';
+    };
+    boxes.forEach((b) => b.addEventListener('change', summarize));
+
+    find?.addEventListener('input', () => {
+        const q = find.value.trim().toLowerCase();
+        let shown = 0;
+        list.querySelectorAll('[data-station-group]').forEach((group) => {
+            let inGroup = 0;
+            group.querySelectorAll('[data-station-option]').forEach((option) => {
+                const match = !q || option.dataset.stationOption.includes(q);
+                option.hidden = !match;
+                if (match) inGroup++;
+            });
+            group.hidden = inGroup === 0;
+            shown += inGroup;
+        });
+        if (empty) empty.hidden = shown > 0;
+    });
+    // Enter di kotak cari tidak mengirim form clock-in.
+    find?.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+});

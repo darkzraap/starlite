@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\Storage;
  * Rencana dan realisasi kunjungan ODP sales.
  * Saat clock-in sales memilih ODP di stasiun bertugasnya (plan). Selama bekerja tiap ODP di daftar kunjungan
  * butuh evidence: foto dan lokasi yang dekat dengan titik ODP. Sales boleh menghapus atau menambah ODP;
- * clock-out baru bisa setelah semua ODP di daftar punya evidence.
+ * clock-out baru bisa setelah minimal 1 ODP punya evidence, atau setelah alasan tidak berkunjung diisi.
+ * Satu ODP hanya boleh ada di daftar kunjungan satu sales per tanggal, supaya sales tersebar.
  */
 class OdpVisitService
 {
@@ -44,19 +45,38 @@ class OdpVisitService
     }
 
     /**
-     * Pilihan ODP saat clock-in. Wajib minimal satu bila stasiun bertugas punya ODP berkoordinat.
+     * ODP yang sedang ada di daftar kunjungan sales lain pada tanggal itu (belum dihapus dari daftarnya).
+     *
+     * @return Collection<string, string> kode ODP huruf besar => nama sales
+     */
+    public function takenBy(string $date, ?int $exceptAttendanceId = null): Collection
+    {
+        return AttendanceOdp::query()
+            ->join('attendances', 'attendances.id', '=', 'attendance_odps.attendance_id')
+            ->whereDate('attendances.tanggal', $date)
+            ->whereNull('attendance_odps.removed_at')
+            ->when($exceptAttendanceId, fn ($q) => $q->where('attendances.id', '!=', $exceptAttendanceId))
+            ->orderBy('attendance_odps.id')
+            ->get(['attendance_odps.kode', 'attendances.nama_sales'])
+            ->mapWithKeys(fn ($row) => [mb_strtoupper($row->kode) => $row->nama_sales]);
+    }
+
+    /**
+     * Pilihan ODP saat clock-in. Wajib minimal satu bila stasiun bertugas punya ODP berkoordinat
+     * yang belum dipilih sales lain pada tanggal itu.
      *
      * @param  list<string>  $stationNames
      * @param  list<int|string>  $odpIds
      * @return Collection<int, Odp>
      */
-    public function resolvePlan(array $stationNames, array $odpIds): Collection
+    public function resolvePlan(array $stationNames, array $odpIds, string $date): Collection
     {
         $options = $this->selectable($stationNames)->keyBy('id');
+        $taken = $this->takenBy($date);
         $ids = collect($odpIds)->map(fn ($id) => (int) $id)->unique()->values();
 
         if ($ids->isEmpty()) {
-            if ($options->isNotEmpty()) {
+            if ($options->contains(fn (Odp $odp) => ! $taken->has(mb_strtoupper($odp->kode)))) {
                 throw new AttendanceRejected('Pilih minimal 1 ODP yang akan dikunjungi di peta Rencana Kunjungan ODP.');
             }
 
@@ -67,7 +87,24 @@ class OdpVisitService
             throw new AttendanceRejected('Ada ODP yang bukan dari stasiun bertugas yang dipilih. Pilih ulang ODP di peta.');
         }
 
-        return $ids->map(fn (int $id) => $options[$id]);
+        $plan = $ids->map(fn (int $id) => $options[$id]);
+        $this->assertFree($plan, $taken);
+
+        return $plan;
+    }
+
+    /**
+     * @param  Collection<int, Odp>  $odps
+     * @param  Collection<string, string>  $taken
+     */
+    private function assertFree(Collection $odps, Collection $taken): void
+    {
+        $clash = $odps->filter(fn (Odp $odp) => $taken->has(mb_strtoupper($odp->kode)));
+        if ($clash->isNotEmpty()) {
+            $list = $clash->map(fn (Odp $odp) => "{$odp->kode} oleh {$taken[mb_strtoupper($odp->kode)]}")->implode(', ');
+
+            throw new AttendanceRejected("ODP sudah dipilih sales lain hari ini: {$list}. Pilih ODP lain di peta.");
+        }
     }
 
     /** @param  Collection<int, Odp>  $odps */
@@ -89,6 +126,8 @@ class OdpVisitService
         if ($ids->isEmpty()) {
             throw new AttendanceRejected('Pilih ODP dari stasiun bertugas hari ini.');
         }
+
+        $this->assertFree($ids->map(fn (int $id) => $options[$id]), $this->takenBy($record->tanggal->toDateString(), $record->id));
 
         $existing = $record->odpVisits()->get()->keyBy('kode');
         $added = 0;

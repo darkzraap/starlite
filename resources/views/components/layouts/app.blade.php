@@ -4,6 +4,7 @@
     // 'can' = permission yang dibutuhkan, 'sales' = hanya untuk akun Sales, 'all' = semua akun (Sales membukanya dari tombol di header).
     $nav = collect([
         ['route' => 'attendance.index', 'match' => 'attendance.index', 'label' => 'Attendance Harian', 'short' => 'Harian', 'icon' => 'fa-calendar-check', 'can' => 'dashboard.view', 'section' => 'Data Harian'],
+        ['route' => 'attendance.odp-history', 'match' => 'attendance.odp-history', 'label' => 'Histori Kunjungan ODP', 'short' => 'Kunjungan', 'icon' => 'fa-location-dot', 'can' => 'dashboard.view', 'section' => 'Data Harian'],
         ['route' => 'attendance.missing', 'match' => 'attendance.missing', 'label' => 'Belum Clock-In', 'short' => 'Belum In', 'icon' => 'fa-user-clock', 'can' => 'dashboard.view', 'section' => 'Data Harian'],
         ['route' => 'peta.index', 'match' => 'peta.*', 'label' => 'Peta Rute', 'short' => 'Peta', 'icon' => 'fa-map-location-dot', 'can' => 'dashboard.view', 'section' => 'Data Harian'],
         ['route' => 'pic-stats.index', 'match' => 'pic-stats.*', 'label' => 'Statistik PIC', 'short' => 'PIC', 'icon' => 'fa-people-group', 'can' => 'gaji.view', 'section' => 'Data Harian'],

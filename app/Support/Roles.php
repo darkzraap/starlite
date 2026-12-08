@@ -12,14 +12,15 @@ final class Roles
 
     public const ADMIN = 'Admin';
 
-    public const SITE_MANAGER = 'Site Manager';
-
     public const PIC = 'PIC';
 
     public const SALES = 'Sales';
 
     /** Role yang bisa dipilih di form akun dan dibaca dari sheet USERS. */
-    public const ALL = [self::ADMIN, self::SITE_MANAGER, self::PIC, self::SALES];
+    public const ALL = [self::ADMIN, self::PIC, self::SALES];
+
+    /** Nama role lama di sheet USERS yang sudah tidak dipakai, dibaca sebagai role penggantinya. */
+    public const ALIASES = ['site manager' => self::PIC];
 
     public const PERMISSIONS = [
         self::ADMIN => [
@@ -27,7 +28,6 @@ final class Roles
             'izin.approve', 'izin.view-all', 'izin.manage',
             'attendance.manual', 'gaji.view',
         ],
-        self::SITE_MANAGER => ['dashboard.view', 'izin.view-all'],
         self::PIC => ['dashboard.view', 'izin.approve'],
         self::SALES => ['attendance.submit', 'izin.submit'],
     ];
@@ -59,6 +59,6 @@ final class Roles
             }
         }
 
-        return null;
+        return self::ALIASES[$needle] ?? null;
     }
 }

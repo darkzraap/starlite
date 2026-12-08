@@ -1,4 +1,11 @@
-@php $editing = $user->exists; $currentRole = old('role', $user->roleName()); @endphp
+@php
+    $editing = $user->exists;
+    $currentRole = old('role', $user->roleName());
+    $isPicRole = $currentRole === \App\Support\Roles::PIC;
+    $currentPic = old('pic', $user->pic);
+    // PIC lama yang tidak cocok dengan akun PIC mana pun (mis. "Arya / David") tetap jadi pilihan supaya tidak hilang saat disimpan.
+    $legacyPic = filled($currentPic) && ! in_array($currentPic, $picNames, true);
+@endphp
 <x-layouts.app :title="$editing ? 'Ubah akun' : 'Tambah akun'" breadcrumb="Pengaturan & Kelola / Akun">
     <form method="POST" action="{{ $editing ? route('users.update', $user) : route('users.store') }}" class="ui-card max-w-3xl" novalidate>
         @csrf
@@ -31,7 +38,7 @@
             </div>
             <div>
                 <label for="role" class="ui-label">Role</label>
-                <select id="role" name="role" class="ui-input" required @error('role') aria-invalid="true" @enderror>
+                <select id="role" name="role" class="ui-input" data-role-select required @error('role') aria-invalid="true" @enderror>
                     <option value="">Pilih role</option>
                     @foreach (\App\Support\Roles::ALL as $r)
                         <option value="{{ $r }}" @selected($currentRole === $r)>{{ $r }}</option>
@@ -69,11 +76,26 @@
                 @include('partials.field-error', ['name' => 'provinsi'])
                 <p class="ui-help">Menentukan zona waktu clock-in (WIB, WITA, WIT).</p>
             </div>
-            <div class="sm:col-span-2">
-                <label for="pic" class="ui-label">PIC</label>
-                <input id="pic" name="pic" class="ui-input" value="{{ old('pic', $user->pic) }}">
+            {{-- Kolom PIC berganti arti sesuai role: PIC atasan (pilih akun PIC), atau nama PIC yang diwakili akun PIC. --}}
+            <div class="sm:col-span-2" data-role-field="atasan" @if ($isPicRole) hidden @endif>
+                <label for="pic" class="ui-label">PIC atasan</label>
+                <select id="pic" name="pic" class="ui-input" @disabled($isPicRole) @error('pic') aria-invalid="true" @enderror>
+                    <option value="">Tanpa PIC</option>
+                    @if ($legacyPic)
+                        <option value="{{ $currentPic }}" selected>{{ $currentPic }} (data lama)</option>
+                    @endif
+                    @foreach ($picNames as $name)
+                        <option value="{{ $name }}" @selected($currentPic === $name)>{{ $name }}</option>
+                    @endforeach
+                </select>
                 @include('partials.field-error', ['name' => 'pic'])
-                <p class="ui-help">Untuk sales: nama PIC atasannya, boleh lebih dari satu dipisah "/". Untuk akun PIC: nama PIC yang diwakili.</p>
+                <p class="ui-help">{{ $picNames ? 'Daftar berisi akun ber-role PIC.' : 'Belum ada akun ber-role PIC. Tambah akun dengan role PIC dulu.' }}</p>
+            </div>
+            <div class="sm:col-span-2" data-role-field="pic" @unless ($isPicRole) hidden @endunless>
+                <label for="picName" class="ui-label">Nama PIC yang diwakili</label>
+                <input id="picName" name="pic" class="ui-input" value="{{ $currentPic }}" @disabled(! $isPicRole) @error('pic') aria-invalid="true" @enderror>
+                @include('partials.field-error', ['name' => 'pic'])
+                <p class="ui-help">Kosongkan untuk memakai nama akun. Nama ini yang muncul di pilihan PIC atasan sales.</p>
             </div>
         </div>
         <div class="px-3 pb-3 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">

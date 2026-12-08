@@ -8,7 +8,7 @@
           @isset($stationsFrom) data-stations-from="{{ $stationsFrom }}" @else data-stations='@json($stations ?? [])' @endisset
           data-selected='@json(array_map('intval', $selected ?? []))' data-exclude='@json($exclude ?? [])' data-required="{{ ($required ?? false) ? '1' : '' }}">
     <legend class="ui-label">{{ $legend }}</legend>
-    <p class="ui-help mt-0! mb-1.5">Ketuk titik ODP di peta untuk memilih, ketuk lagi untuk batal. Bisa lebih dari satu.</p>
+    <p class="ui-help mt-0! mb-1.5">Ketuk titik ODP di peta untuk memilih, ketuk lagi untuk batal. Bisa lebih dari satu. Titik pudar sudah dipilih sales lain hari ini.</p>
 
     <div class="relative mb-1.5">
         <label for="{{ $pickerId }}Find" class="sr-only">Cari kode ODP</label>

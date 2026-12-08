@@ -55,7 +55,7 @@ class GajiTest extends TestCase
 
     public function test_only_admin_can_open_salary(): void
     {
-        foreach ([Roles::SITE_MANAGER, Roles::PIC, Roles::SALES] as $role) {
+        foreach ([Roles::PIC, Roles::SALES] as $role) {
             $this->actingAs(User::factory()->role($role)->create())->get('/gaji')->assertForbidden();
         }
         $this->actingAs($this->admin)->put("/gaji/{$this->budi->id}/tanggal-masuk", ['tanggal_masuk' => '2026-11-16'])->assertSessionHas('status');

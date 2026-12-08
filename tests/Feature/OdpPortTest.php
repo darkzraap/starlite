@@ -73,7 +73,7 @@ class OdpPortTest extends TestCase
 
     public function test_odp_track_is_admin_only_while_odp_maps_stays_open(): void
     {
-        foreach ([Roles::PIC, Roles::SITE_MANAGER, Roles::SALES] as $role) {
+        foreach ([Roles::PIC, Roles::SALES] as $role) {
             $user = User::factory()->role($role)->create();
             $this->actingAs($user)->get('/odp')->assertForbidden();
             $this->get("/odp/{$this->station->id}")->assertForbidden();

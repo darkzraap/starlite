@@ -43,7 +43,7 @@ export function portTotals(list) {
 const faint = color('slate-faint');
 
 // Digambar di kanvas, bukan satu elemen HTML per titik, supaya ribuan ODP tetap ringan.
-// options.ring: warna cincin tebal di luar pie (penanda ODP yang dipilih).
+// options.ring: warna cincin tebal di luar pie (penanda ODP yang dipilih). options.muted: digambar pudar (tidak bisa dipilih).
 export const PieMarker = L.CircleMarker.extend({
     _updatePath() {
         const canvas = this._renderer;
@@ -52,6 +52,8 @@ export const PieMarker = L.CircleMarker.extend({
         const { x, y } = this._point;
         const r = this._radius;
         const parts = this.options.slices;
+        ctx.save();
+        ctx.globalAlpha = this.options.muted ? 0.3 : 1;
 
         if (this.options.ring) {
             ctx.beginPath();
@@ -81,5 +83,6 @@ export const PieMarker = L.CircleMarker.extend({
         ctx.lineWidth = 2;
         ctx.strokeStyle = '#fff';
         ctx.stroke();
+        ctx.restore();
     },
 });

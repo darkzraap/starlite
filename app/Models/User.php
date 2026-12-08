@@ -55,4 +55,15 @@ class User extends Authenticatable
 
         return ($pic !== '' && $pic !== '-') ? $pic : $this->name;
     }
+
+    /**
+     * Nama PIC dari semua akun ber-role PIC, untuk pilihan PIC atasan di form akun.
+     *
+     * @return list<string>
+     */
+    public static function picNames(): array
+    {
+        return static::role(Roles::PIC)->orderBy('name')->get()
+            ->map(fn (User $pic) => $pic->picName())->unique()->values()->all();
+    }
 }

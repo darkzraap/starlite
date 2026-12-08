@@ -48,7 +48,7 @@ class AttendanceService
             }
 
             // Dicek sebelum apa pun disimpan, supaya clock-in yang ditolak tidak meninggalkan data.
-            $plan = $this->visits->resolvePlan($data['stasiun_in'], $data['odp_ids'] ?? []);
+            $plan = $this->visits->resolvePlan($data['stasiun_in'], $data['odp_ids'] ?? [], $now->toDateString());
 
             $maxIn = Setting::value(Setting::MAX_CLOCK_IN);
             $time = $now->format('H:i:s');

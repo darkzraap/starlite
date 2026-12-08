@@ -158,7 +158,7 @@ class LeaveService
     }
 
     /**
-     * Izin yang boleh dilihat viewer: semua untuk Admin, Site Manager, Super Admin;
+     * Izin yang boleh dilihat viewer: semua untuk Admin dan Super Admin;
      * PIC hanya yang PIC-nya cocok saat diajukan atau PIC sales saat ini.
      *
      * @return Collection<int, LeaveRequest>

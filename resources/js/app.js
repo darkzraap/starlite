@@ -63,6 +63,16 @@ document.querySelectorAll('form[data-lock-submit]').forEach((form) =>
 );
 
 // Lihat/sembunyikan password.
+// Form akun: kolom PIC berganti sesuai role. Kolom yang disembunyikan dinonaktifkan supaya tidak ikut terkirim.
+const roleSelect = document.querySelector('[data-role-select]');
+if (roleSelect) {
+    roleSelect.addEventListener('change', () => document.querySelectorAll('[data-role-field]').forEach((box) => {
+        const on = (box.dataset.roleField === 'pic') === (roleSelect.value === 'PIC');
+        box.hidden = !on;
+        box.querySelectorAll('input, select').forEach((field) => (field.disabled = !on));
+    }));
+}
+
 document.querySelectorAll('[data-toggle-password]').forEach((btn) =>
     btn.addEventListener('click', () => {
         const input = document.getElementById(btn.dataset.togglePassword);

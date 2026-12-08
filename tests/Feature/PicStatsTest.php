@@ -54,7 +54,7 @@ class PicStatsTest extends TestCase
 
     public function test_only_admin_can_open_pic_stats(): void
     {
-        foreach ([Roles::SITE_MANAGER, Roles::PIC, Roles::SALES] as $role) {
+        foreach ([Roles::PIC, Roles::SALES] as $role) {
             $this->actingAs(User::factory()->role($role)->create())->get('/statistik-pic')->assertForbidden();
         }
     }

@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Collection;
 
 /**
- * Akun sales yang boleh dipantau seorang viewer. Admin, Site Manager, dan Super Admin melihat semua;
+ * Akun sales yang boleh dipantau seorang viewer. Admin dan Super Admin melihat semua;
  * PIC hanya melihat sales yang kolom PIC-nya memuat nama PIC tersebut (getAdminDashboardData di Code.gs).
  */
 final class SalesScope

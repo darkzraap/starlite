@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Roles;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class PermissionAccessTest extends TestCase
@@ -26,9 +27,23 @@ class PermissionAccessTest extends TestCase
     public function test_only_super_admin_opens_access_menu(): void
     {
         $this->actingAs($this->superAdmin())->get('/hak-akses')->assertOk();
-        foreach ([Roles::ADMIN, Roles::PIC, Roles::SITE_MANAGER, Roles::SALES] as $role) {
+        foreach ([Roles::ADMIN, Roles::PIC, Roles::SALES] as $role) {
             $this->actingAs(User::factory()->role($role)->create())->get('/hak-akses')->assertForbidden();
         }
+    }
+
+    public function test_site_manager_accounts_become_pic_when_the_role_is_removed(): void
+    {
+        $manager = User::factory()->create();
+        $manager->assignRole(Role::findOrCreate('Site Manager', 'web'));
+
+        (require database_path('migrations/2026_12_08_145549_remove_site_manager_role.php'))->up();
+
+        $this->assertSame(['PIC'], $manager->fresh()->getRoleNames()->all());
+        $this->assertFalse(Role::query()->where('name', 'Site Manager')->exists());
+        $this->assertNotContains('Site Manager', Roles::ALL);
+        // Sheet USERS lama yang masih menulis Site Manager tetap bisa diimpor sebagai PIC.
+        $this->assertSame(Roles::PIC, Roles::normalize(' Site Manager '));
     }
 
     public function test_extra_permission_is_granted_per_account_and_role_ones_stay(): void

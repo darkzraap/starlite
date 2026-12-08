@@ -10,6 +10,7 @@ use App\Models\OdpPort;
 use App\Services\AttendanceRejected;
 use App\Services\AttendanceService;
 use App\Services\OdpVisitService;
+use App\Support\Timezone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,11 @@ class OdpVisitController extends Controller
     {
         $names = array_slice(array_filter((array) $request->query('stasiun', []), 'is_string'), 0, 50);
         $odps = $this->visits->selectable($names);
+
+        // ODP yang sudah ada di daftar kunjungan sales lain hari ini tampil tapi tidak bisa dipilih.
+        $record = $this->attendance->today($request->user());
+        $date = $record?->tanggal->toDateString() ?? Timezone::nowFor($request->user()->provinsi)->toDateString();
+        $taken = $this->visits->takenBy($date, $record?->id);
 
         // Jumlah port per status tiap ODP (satu query), untuk warna titik seperti di ODP Maps.
         $ports = [];
@@ -45,6 +51,7 @@ class OdpVisitController extends Controller
                 'lat' => $o->latitude,
                 'lng' => $o->longitude,
                 'ports' => array_combine(OdpPort::STATUSES, array_map(fn (string $s) => $ports[$o->id][$s] ?? 0, OdpPort::STATUSES)),
+                'taken_by' => $taken[mb_strtoupper($o->kode)] ?? null,
             ])->values(),
         ]);
     }
