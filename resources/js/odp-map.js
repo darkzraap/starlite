@@ -1,9 +1,11 @@
 // Peta ODP (Leaflet). Data titik ada di <script id="odpMapData">.
 // Tiap titik berupa lingkaran yang dibagi seperti diagram pie sesuai jumlah port per status.
+// Titik yang berdekatan digabung jadi cluster (lihat odp-cluster.js), supaya ribuan ODP tetap ringan.
 
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { color, PieMarker, slices, STATUS } from './odp-pie.js';
+import { clusterLayer } from './odp-cluster.js';
+import { color, STATUS } from './odp-pie.js';
 
 const box = document.getElementById('odpMap');
 const data = document.getElementById('odpMapData');
@@ -67,21 +69,19 @@ if (box && data) {
         return wrap;
     }
 
-    const group = L.featureGroup().addTo(map);
-    const markers = points.map((p) => ({
-        p,
-        key: p.kode.toUpperCase(),
-        marker: new PieMarker([p.lat, p.lng], { renderer, radius: 8, slices: slices(p.ports, checked), bubblingMouseEvents: false })
-            .bindPopup(() => popup(p), { autoPanPaddingTopLeft: [20, 190], autoPanPaddingBottomRight: [20, 70] })
-            .addTo(group),
-    }));
-
-    setupSearch(map, markers, el);
-
     // Sisakan ruang untuk panel filter di atas dan ringkasan di bawah.
-    if (group.getLayers().length) {
-        map.fitBounds(group.getBounds(), { paddingTopLeft: [24, 190], paddingBottomRight: [24, 70], maxZoom: 16 });
+    if (points.length) {
+        map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng])), { paddingTopLeft: [24, 190], paddingBottomRight: [24, 70], maxZoom: 16 });
     }
+
+    const clusters = clusterLayer(map, points, {
+        renderer,
+        checked,
+        popup,
+        popupOptions: { autoPanPaddingTopLeft: [20, 190], autoPanPaddingBottomRight: [20, 70] },
+    });
+
+    setupSearch(points.map((p, index) => ({ p, index, key: p.kode.toUpperCase() })), clusters.reveal, el);
 
     // Lokasi pengguna saat ini. Warna tinta, bukan biru, karena biru di peta ini berarti Dismantle.
     const ink = color('ink');
@@ -153,7 +153,7 @@ if (box && data) {
  * Cari kode ODP di titik yang sedang tampil. Urutan hasil: kode persis, awalan, lalu yang memuat isian.
  * Memilih hasil memusatkan peta ke titiknya dan membuka popup.
  */
-function setupSearch(map, markers, el) {
+function setupSearch(markers, reveal, el) {
     const root = document.querySelector('[data-odp-search]');
     if (!root) return;
     const input = root.querySelector('input');
@@ -211,9 +211,7 @@ function setupSearch(map, markers, el) {
         close();
         say(null);
         input.blur();
-        map.closePopup();
-        map.setView(m.marker.getLatLng(), Math.max(map.getZoom(), 18));
-        m.marker.openPopup();
+        reveal(m.index);
     }
 
     input.addEventListener('input', () => {
