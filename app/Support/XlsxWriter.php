@@ -34,14 +34,15 @@ final class XlsxWriter
 
     private const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
-    /** @var list<array{name: string, rows: list<list<mixed>>, options: array<string, mixed>}> */
+    /** @var list<array{name: string, rows: iterable<list<mixed>>, options: array<string, mixed>}> */
     private array $sheets = [];
 
     /**
-     * @param  list<list<mixed>>  $rows  sel berupa string|int|float|null, atau [nilai, gaya]
+     * @param  iterable<list<mixed>>  $rows  baris berurutan mulai baris 1; boleh generator supaya data besar tidak ditampung di memori.
+     *                                       Sel berupa string|int|float|null, atau [nilai, gaya].
      * @param  array{widths?: list<float>, freeze?: int, filter?: string, heights?: array<int, float>, validations?: list<array<string, mixed>>}  $options
      */
-    public function sheet(string $name, array $rows, array $options = []): self
+    public function sheet(string $name, iterable $rows, array $options = []): self
     {
         $this->sheets[] = ['name' => $name, 'rows' => $rows, 'options' => $options];
 
@@ -62,10 +63,20 @@ final class XlsxWriter
         $zip->addFromString('xl/workbook.xml', $this->workbook());
         $zip->addFromString('xl/_rels/workbook.xml.rels', $this->workbookRels());
         $zip->addFromString('xl/styles.xml', $this->styles());
-        foreach ($this->sheets as $i => $sheet) {
-            $zip->addFromString('xl/worksheets/sheet'.($i + 1).'.xml', $this->worksheet($sheet['rows'], $sheet['options']));
+        // Isi sheet ditulis ke file sementara sedikit demi sedikit, bukan disusun jadi satu string besar.
+        $parts = [];
+        try {
+            foreach ($this->sheets as $i => $sheet) {
+                $parts[] = $part = tempnam(sys_get_temp_dir(), 'xlsx');
+                $this->worksheet($part, $sheet['rows'], $sheet['options']);
+                $zip->addFile($part, 'xl/worksheets/sheet'.($i + 1).'.xml');
+            }
+            $zip->close();
+        } finally {
+            foreach ($parts as $part) {
+                @unlink($part);
+            }
         }
-        $zip->close();
     }
 
     /** Huruf kolom dari indeks mulai 0: 0 => A, 26 => AA. */
@@ -148,8 +159,9 @@ final class XlsxWriter
             .'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
     }
 
-    private function worksheet(array $rows, array $options): string
+    private function worksheet(string $path, iterable $rows, array $options): void
     {
+        $out = fopen($path, 'wb');
         $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="'.self::MAIN.'" xmlns:r="'.self::REL.'">';
 
         $xml .= '<sheetViews><sheetView workbookViewId="0" zoomScale="100">';
@@ -168,8 +180,9 @@ final class XlsxWriter
         }
 
         $xml .= '<sheetData>';
-        foreach ($rows as $r => $cells) {
-            $number = $r + 1;
+        $number = 0;
+        foreach ($rows as $cells) {
+            $number++;
             $height = $options['heights'][$number] ?? null;
             $xml .= "<row r=\"{$number}\"".($height ? " ht=\"{$height}\" customHeight=\"1\"" : '').'>';
             foreach ($cells as $c => $cell) {
@@ -185,6 +198,10 @@ final class XlsxWriter
                 };
             }
             $xml .= '</row>';
+            if (strlen($xml) > 65536) {
+                fwrite($out, $xml);
+                $xml = '';
+            }
         }
         $xml .= '</sheetData>';
 
@@ -204,7 +221,8 @@ final class XlsxWriter
             $xml .= '</dataValidations>';
         }
 
-        return $xml.'<pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>';
+        fwrite($out, $xml.'<pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>');
+        fclose($out);
     }
 
     private static function escape(string $value): string

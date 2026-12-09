@@ -123,29 +123,68 @@ class OdpImportTest extends TestCase
         $this->assertSame(['0812345678901234', null], OdpPort::query()->orderBy('port')->pluck('id_pelanggan')->all());
     }
 
-    public function test_all_templates_are_zipped_one_file_per_station(): void
+    public function test_all_stations_template_is_one_file_that_imports_back(): void
     {
-        Station::query()->create(['legacy_id' => 'STN-3', 'kota' => 'Garut', 'nama' => 'Stasiun-Bandung']);
         $this->import(['1;ODP-1;ODC-1;1;Terisi;0812345678901234;;;;']);
+        $this->import(['1;ODP-9;ODC-9;1;Kosong;;;;;'], $this->other);
 
         $response = $this->actingAs($this->admin)->get('/odp/templates')->assertOk()->assertDownload();
-        $zip = new ZipArchive;
-        $zip->open($response->baseResponse->getFile()->getPathname());
-        $names = [];
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $names[] = $zip->getNameIndex($i);
-        }
-        $bandung = (string) $zip->getFromName('template-odp-stasiun-bandung.xlsx');
-        $zip->close();
-
-        $this->assertCount(3, $names);
-        $this->assertContains('template-odp-stasiun-cimahi.xlsx', $names);
-        $this->assertContains('template-odp-stasiun-bandung-3.xlsx', $names);
-
+        $this->assertStringContainsString('template-odp-semua-stasiun-', (string) $response->headers->get('content-disposition'));
         $path = tempnam(sys_get_temp_dir(), 'xlsx').'.xlsx';
-        file_put_contents($path, $bandung);
-        $this->assertStringContainsString('0812345678901234', $this->part($path, 'xl/worksheets/sheet1.xml'));
-        $this->assertStringContainsString("Stasiun ID {$this->station->id}", $this->part($path, 'xl/worksheets/sheet1.xml').$this->part($path, 'xl/sharedStrings.xml'));
+        copy($response->baseResponse->getFile()->getPathname(), $path);
+        $sheet = $this->part($path, 'xl/worksheets/sheet1.xml');
+        foreach (['Template semua stasiun', '>Stasiun<', 'Stasiun Bandung', 'Stasiun Cimahi', 'ODP-1', 'ODP-9', '0812345678901234'] as $text) {
+            $this->assertStringContainsString($text, $sheet);
+        }
+
+        // Baris 7-8 berisi data tersimpan; baris 9 baris kosong pertama.
+        $this->fillRow($path, 9, ['3', 'Stasiun Cimahi', 'ODP-9', 'ODC-9', '2', 'Terisi']);
+        $this->uploadAll($path, 'semua.xlsx')->assertRedirect('/odp')->assertSessionHas('status');
+        $this->assertSame(3, OdpPort::query()->count());
+        $this->assertSame(['Kosong', 'Terisi'], OdpPort::query()->whereHas('odp', fn ($q) => $q->where('kode', 'ODP-9'))->orderBy('port')->pluck('status')->all());
+
+        // Template satu stasiun ditolak di impor semua stasiun, dan sebaliknya.
+        $this->uploadAll($this->downloadTemplate($this->station), 'satu.xlsx')->assertSessionHas('error');
+        $this->uploadFile($path, 'semua.xlsx', $this->station)->assertSessionHas('error');
+    }
+
+    public function test_all_stations_file_replaces_ports_and_moves_odps_between_stations(): void
+    {
+        $this->import(['1;ODP-1;ODC-1;1;Terisi;ID001;;-6.9;107.6;', '2;ODP-1;ODC-1;2;Kosong;;;;;']);
+
+        $this->importAll([
+            '1;Stasiun Cimahi;ODP-1;ODC-1;1;Kosong;;;;;',
+            '2;stasiun bandung;ODP-2;ODC-2;1;Isolir;ID002;;;;',
+        ])->assertSessionHas('status');
+
+        $odp = Odp::query()->where('kode', 'ODP-1')->sole();
+        $this->assertSame([$this->other->id, -6.9], [$odp->station_id, $odp->latitude]);
+        $this->assertSame(['Kosong', 'Kosong'], $odp->ports()->orderBy('port')->pluck('status')->all());
+        $this->assertNull($odp->ports()->where('port', 1)->value('id_pelanggan'));
+        $this->assertSame($this->station->id, Odp::query()->where('kode', 'ODP-2')->value('station_id'));
+        $this->assertSame(3, OdpPort::query()->count());
+
+        foreach ([
+            ['1;Stasiun Garut;ODP-3;ODC-3;1;Kosong;;;;;'],
+            ['1;Stasiun Bandung;ODP-3;ODC-3;1;Kosong;;;;;', '2;Stasiun Cimahi;ODP-4;ODC-3;1;Kosong;;;;;'],
+            ['1;Stasiun Bandung;ODP-3;ODC-3;1;Kosong;;;;;', '2;Stasiun Cimahi;ODP-3;ODC-3;2;Kosong;;;;;'],
+        ] as $rows) {
+            $this->importAll($rows)->assertSessionHas('error');
+        }
+        $this->assertSame(0, Odp::query()->where('kode', 'ODP-3')->count());
+    }
+
+    public function test_delete_everything_removes_all_odps_but_keeps_stations(): void
+    {
+        $this->import(['1;ODP-1;ODC-1;1;Kosong;;;;;']);
+        $this->import(['1;ODP-9;ODC-9;1;Kosong;;;;;'], $this->other);
+        $this->get('/odp')->assertSee('Hapus semua ODP')->assertSee('Impor semua stasiun');
+
+        $this->actingAs(User::factory()->role(Roles::PIC)->create())->delete('/odp')->assertForbidden();
+        $this->assertSame(2, Odp::query()->count());
+
+        $this->actingAs($this->admin)->delete('/odp')->assertRedirect('/odp')->assertSessionHas('status');
+        $this->assertSame([0, 0, 2], [Odp::query()->count(), OdpPort::query()->count(), Station::query()->count()]);
     }
 
     public function test_template_of_another_station_is_refused(): void
@@ -218,6 +257,25 @@ class OdpImportTest extends TestCase
     {
         $location = $this->actingAs($this->admin)->post('/import', [
             'target' => 'odp', 'mode' => 'upsert', 'station' => $station->id,
+            'file' => new UploadedFile($path, $name, null, null, true),
+        ])->assertSessionHasNoErrors()->headers->get('Location');
+        $this->get($location)->assertOk();
+
+        return $this->post($location);
+    }
+
+    private function importAll(array $rows): TestResponse
+    {
+        $path = tempnam(sys_get_temp_dir(), 'csv');
+        file_put_contents($path, 'No;Stasiun;Kode ODP;ODC;Port;Status Port;ID Pelanggan;SN ONT;Latitude;Longitude;Link Maps'."\n".implode("\n", $rows)."\n");
+
+        return $this->uploadAll($path, 'semua.csv');
+    }
+
+    private function uploadAll(string $path, string $name): TestResponse
+    {
+        $location = $this->actingAs($this->admin)->post('/import', [
+            'target' => 'odp-all', 'mode' => 'upsert',
             'file' => new UploadedFile($path, $name, null, null, true),
         ])->assertSessionHasNoErrors()->headers->get('Location');
         $this->get($location)->assertOk();

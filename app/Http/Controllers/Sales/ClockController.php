@@ -20,7 +20,7 @@ use Illuminate\View\View;
 
 class ClockController extends Controller
 {
-    public function __construct(private AttendanceService $attendance, private LeaveService $leaves) {}
+    public function __construct(private AttendanceService $attendance, private LeaveService $leaves, private OdpVisitService $visits) {}
 
     public function show(Request $request): View
     {
@@ -38,8 +38,8 @@ class ClockController extends Controller
         $monthRows = $byMonth->get($month, collect());
 
         $today = $this->attendance->today($user)?->load('odpVisits.odp:id,latitude,longitude');
-        // Clock-out menunggu evidence minimal 1 ODP atau alasan tidak berkunjung.
-        $odpBlocked = $today && ! $today->jam_out && ! $today->odpSettled();
+        // Clock-out menunggu evidence minimal 1 ODP atau alasan tidak berkunjung, juga bila titik ODP baru tersedia setelah clock-in.
+        $odpBlocked = $today && ! $today->jam_out && ! $this->visits->settled($today);
 
         return view('clock.show', $this->leaves->dashboard($user) + [
             'months' => $months,

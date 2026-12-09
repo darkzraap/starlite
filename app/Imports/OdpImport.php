@@ -20,10 +20,13 @@ class OdpImport extends ImportTarget
         'keterangan' => 'Keterangan ODP', 'link_maps' => 'Link Maps',
     ];
 
-    private ?Station $station = null;
+    /** Penanda di judul template semua stasiun, supaya file itu tidak diimpor ke satu stasiun. */
+    public const ALL_STATIONS_MARK = 'Template semua stasiun';
+
+    protected ?Station $station = null;
 
     /** @var array<int, string> id stasiun => nama */
-    private array $stationNames = [];
+    protected array $stationNames = [];
 
     /** @var array<string, int> kode ODP di database => id stasiun */
     private array $odpStation = [];
@@ -31,14 +34,26 @@ class OdpImport extends ImportTarget
     /** @var array<string, int> ODC di database => id stasiun */
     private array $odcStation = [];
 
+    /** @var array<string, array{station: int, line: int}> ODC => stasiun pertama yang memakainya di file */
+    private array $fileOdc = [];
+
     /** @var array<string, string> kode ODP di database => ODC */
     private array $storedOdc = [];
 
     /** @var array<string, array<string, true>> ODC => kode ODP, dari database ditambah isi file */
     private array $members = [];
 
-    /** @var array<string, array{line: int, values: array<string, mixed>}> ODP yang sudah muncul di file */
+    /** @var array<string, array{line: int, station: int, values: array<string, mixed>}> ODP yang sudah muncul di file */
     private array $seen = [];
+
+    /** Kolom port yang disimpan di peta $ports, urut sesuai isi tiap entri. */
+    private const PORT_FIELDS = ['id', 'odp_id', 'port', 'status', 'id_pelanggan', 'sn_ont', 'remark'];
+
+    /** @var array<string, list<mixed>> "KODE|port" => isi port tersimpan (PORT_FIELDS), supaya pencarian tidak satu query per baris */
+    private array $ports = [];
+
+    /** @var array<string, Odp>|null ODP tersimpan per kode, dimuat sekali saat menyimpan */
+    private ?array $odps = null;
 
     public function key(): string
     {
@@ -85,6 +100,14 @@ class OdpImport extends ImportTarget
     /** Template menyimpan ID stasiunnya, supaya file stasiun lain tidak masuk ke stasiun ini. */
     public function checkFile(TabularFile $file): ?string
     {
+        $allStations = in_array(Column::normalize('Stasiun'), array_map(Column::normalize(...), $file->headers()), true);
+        foreach ($file->preamble() as $line) {
+            $allStations = $allStations || str_contains($line, self::ALL_STATIONS_MARK);
+        }
+        if ($allStations) {
+            return 'File ini template semua stasiun (ada kolom Stasiun). Impor lewat halaman ODP Track, bagian "Impor semua stasiun".';
+        }
+
         foreach ($file->preamble() as $line) {
             if (preg_match('/Stasiun ID (\d+)/', $line, $match) && (int) $match[1] !== $this->station?->id) {
                 $owner = Station::query()->find((int) $match[1]);
@@ -126,7 +149,14 @@ class OdpImport extends ImportTarget
     public function boot(): void
     {
         $this->stationNames = Station::query()->pluck('nama', 'id')->all();
-        $this->odpStation = $this->odcStation = $this->storedOdc = $this->members = $this->seen = [];
+        $this->odpStation = $this->odcStation = $this->fileOdc = $this->storedOdc = $this->members = $this->seen = $this->ports = [];
+        $this->odps = null;
+
+        OdpPort::query()->join('odps', 'odps.id', '=', 'odp_ports.odp_id')
+            ->select([...array_map(fn ($field) => "odp_ports.{$field}", self::PORT_FIELDS), 'odps.kode'])->toBase()->cursor()
+            ->each(function ($p) {
+                $this->ports[$p->kode.'|'.$p->port] = array_map(fn ($field) => $p->{$field}, self::PORT_FIELDS);
+            });
 
         foreach (Odp::query()->get(['kode', 'odc', 'station_id']) as $odp) {
             $this->odpStation[$odp->kode] = $odp->station_id;
@@ -138,6 +168,7 @@ class OdpImport extends ImportTarget
 
     public function parse(RowContext $row): ?array
     {
+        $station = $this->stationFor($row);
         $kode = $this->code($row, 'Kode ODP');
         $odc = $this->code($row, 'ODC');
 
@@ -170,15 +201,15 @@ class OdpImport extends ImportTarget
         $serial = $this->identifier($row, 'SN ONT');
         $remark = $row->text('Remark', max: 500);
 
-        if ($kode !== null && $odc !== null) {
-            $this->checkOdp($row, $kode, $values);
+        if ($kode !== null && $odc !== null && $station !== null) {
+            $this->checkOdp($row, $kode, $values, $station);
         }
 
         if ($row->failed()) {
             return null;
         }
 
-        $this->remember($row->line, $kode, $values);
+        $this->remember($row->line, $kode, $values, $station);
 
         if (in_array($status, ['Terisi', 'Isolir'], true) && $customer === null) {
             $row->warnings[] = "Port {$status} tanpa ID Pelanggan";
@@ -189,7 +220,7 @@ class OdpImport extends ImportTarget
 
         return [
             'kode' => $kode,
-            'odp' => $values + ['station_id' => $this->station->id],
+            'odp' => $values + ['station_id' => $station->id],
             'port' => ['port' => $port, 'status' => $status, 'id_pelanggan' => $customer, 'sn_ont' => $serial, 'remark' => $remark],
         ];
     }
@@ -199,22 +230,38 @@ class OdpImport extends ImportTarget
         return $attributes['kode'].'|'.$attributes['port']['port'];
     }
 
+    /**
+     * Port tersimpan diambil dari peta yang dimuat di boot(), tanpa satu query per baris file.
+     * Model berisi nilai tersimpan, jadi port yang isinya tidak berubah tidak ditulis ulang saat disimpan.
+     */
     public function findExisting(array $attributes): ?Model
     {
-        return OdpPort::query()
-            ->where('port', $attributes['port']['port'])
-            ->whereHas('odp', fn ($q) => $q->where('kode', $attributes['kode']))
-            ->first();
+        $stored = $this->ports[$attributes['kode'].'|'.$attributes['port']['port']] ?? null;
+
+        return $stored ? (new OdpPort)->newFromBuilder(array_combine(self::PORT_FIELDS, $stored)) : null;
     }
 
     public function save(array $attributes, ?Model $existing): void
     {
-        $odp = Odp::query()->firstOrNew(['kode' => $attributes['kode']]);
+        $this->odps ??= Odp::query()->get()->keyBy('kode')->all();
+        $odp = $this->odps[$attributes['kode']] ??= new Odp(['kode' => $attributes['kode']]);
         // Sel kosong tidak menghapus data ODP yang sudah ada.
         $odp->fill(array_filter($attributes['odp'], fn ($value) => $value !== null))->save();
 
         // Data port selalu mengikuti file, termasuk yang dikosongkan (mis. setelah dismantle).
         ($existing ?? new OdpPort)->fill($attributes['port'] + ['odp_id' => $odp->id])->save();
+    }
+
+    /** Stasiun tujuan baris ini. Impor per stasiun selalu memakai stasiun halamannya. */
+    protected function stationFor(RowContext $row): ?Station
+    {
+        return $this->station;
+    }
+
+    /** true: ODP boleh pindah stasiun lewat file (impor semua stasiun, file terbaru yang berlaku). */
+    protected function acrossStations(): bool
+    {
+        return false;
     }
 
     private function code(RowContext $row, string $column): ?string
@@ -263,16 +310,33 @@ class OdpImport extends ImportTarget
     }
 
     /** Cek yang melibatkan baris lain dan stasiun lain. */
-    private function checkOdp(RowContext $row, string $kode, array $values): void
+    private function checkOdp(RowContext $row, string $kode, array $values, Station $station): void
     {
         $odc = $values['odc'];
-        $here = $this->station->id;
+        $here = $station->id;
+        $nameOf = fn (int $id) => $this->stationNames[$id] ?? 'lain';
 
-        if (isset($this->odpStation[$kode]) && $this->odpStation[$kode] !== $here) {
-            $row->errors[] = "Kode ODP {$kode} sudah terdaftar di stasiun ".($this->stationNames[$this->odpStation[$kode]] ?? 'lain');
-        }
-        if (isset($this->odcStation[$odc]) && $this->odcStation[$odc] !== $here) {
-            $row->errors[] = "ODC {$odc} milik stasiun ".($this->stationNames[$this->odcStation[$odc]] ?? 'lain');
+        if ($this->acrossStations()) {
+            // Isi file yang berlaku: ODP boleh pindah stasiun, asalkan di dalam file sendiri tidak bertentangan.
+            if (isset($this->odpStation[$kode]) && $this->odpStation[$kode] !== $here && ! isset($this->seen[$kode])) {
+                $row->warnings[] = "ODP {$kode} dipindah dari stasiun {$nameOf($this->odpStation[$kode])} ke {$station->nama}";
+            }
+            $first = $this->fileOdc[$odc] ?? null;
+            if ($first && $first['station'] !== $here) {
+                $row->errors[] = "ODC {$odc} sudah dipakai stasiun {$nameOf($first['station'])} di baris {$first['line']}. Satu ODC hanya untuk satu stasiun";
+            } elseif (! $first && isset($this->odcStation[$odc]) && $this->odcStation[$odc] !== $here) {
+                $row->warnings[] = "ODC {$odc} juga tercatat di stasiun {$nameOf($this->odcStation[$odc])}";
+            }
+            if (isset($this->seen[$kode]) && $this->seen[$kode]['station'] !== $here) {
+                $row->errors[] = "Stasiun berbeda dengan baris {$this->seen[$kode]['line']} untuk ODP {$kode}";
+            }
+        } else {
+            if (isset($this->odpStation[$kode]) && $this->odpStation[$kode] !== $here) {
+                $row->errors[] = "Kode ODP {$kode} sudah terdaftar di stasiun ".$nameOf($this->odpStation[$kode]);
+            }
+            if (isset($this->odcStation[$odc]) && $this->odcStation[$odc] !== $here) {
+                $row->errors[] = "ODC {$odc} milik stasiun ".$nameOf($this->odcStation[$odc]);
+            }
         }
 
         $previous = $this->seen[$kode] ?? null;
@@ -293,7 +357,7 @@ class OdpImport extends ImportTarget
         }
     }
 
-    private function remember(int $line, string $kode, array $values): void
+    private function remember(int $line, string $kode, array $values, Station $station): void
     {
         $odc = $values['odc'];
         $stored = $this->storedOdc[$kode] ?? null;
@@ -301,12 +365,13 @@ class OdpImport extends ImportTarget
             unset($this->members[$stored][$kode]);
         }
         $this->members[$odc][$kode] = true;
-        $this->odcStation[$odc] ??= $this->station->id;
+        $this->odcStation[$odc] ??= $station->id;
+        $this->fileOdc[$odc] ??= ['station' => $station->id, 'line' => $line];
 
         $merged = $this->seen[$kode]['values'] ?? $values;
         foreach ($values as $attribute => $value) {
             $merged[$attribute] ??= $value;
         }
-        $this->seen[$kode] = ['line' => $this->seen[$kode]['line'] ?? $line, 'values' => $merged];
+        $this->seen[$kode] = ['line' => $this->seen[$kode]['line'] ?? $line, 'station' => $station->id, 'values' => $merged];
     }
 }

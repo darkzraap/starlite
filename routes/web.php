@@ -83,6 +83,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('odp')->name('odp.')->middleware('permission:data.import')->group(function () {
         Route::get('/', [OdpController::class, 'index'])->name('index');
         Route::get('/templates', [OdpController::class, 'templates'])->middleware('permission:data.import')->name('templates');
+        Route::delete('/', [OdpController::class, 'destroyEverything'])->middleware('permission:data.import')->name('destroy-everything');
         Route::get('/{station}', [OdpController::class, 'show'])->whereNumber('station')->name('show');
         Route::get('/{station}/template', [OdpController::class, 'template'])->whereNumber('station')
             ->middleware('permission:data.import')->name('template');

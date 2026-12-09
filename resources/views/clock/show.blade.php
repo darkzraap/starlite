@@ -124,7 +124,7 @@
             @include('clock.partials.plan', ['record' => $today])
         @endif
         @if ($stage !== 'in')
-            @include('clock.partials.odp-visits', ['record' => $today])
+            @include('clock.partials.odp-visits', ['record' => $today, 'blocked' => $odpBlocked])
         @endif
         @if ($stage === 'out')
             @include('clock.partials.tracker', ['record' => $today, 'track' => $track])

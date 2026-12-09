@@ -25,8 +25,11 @@
         @endif
     </div>
 
-    @if ($editable && $hasVisits && ! $record->odpSettled())
+    @if ($editable && $blocked)
         <p class="border-b border-slate-divider px-3 py-2 text-[11px] text-slate-muted">
+            @unless ($hasVisits)
+                Titik ODP di stasiun bertugasmu sekarang sudah tersedia. Tekan Tambah ODP untuk memilihnya.
+            @endunless
             Datangi ODP lalu tekan Kirim evidence: foto di lokasi ODP dan posisimu maksimal {{ $radius }} m dari titiknya. Clock-out terbuka setelah minimal 1 ODP punya evidence, atau setelah kamu mengisi alasan tidak mengunjungi ODP.
         </p>
     @endif
@@ -98,7 +101,7 @@
                         data-confirm-title="Hapus alasan tidak berkunjung?" data-confirm="Setelah dihapus, kamu bisa menambah ODP dan mengirim evidence lagi, dan clock-out kembali menunggu evidence minimal 1 ODP." data-confirm-ok="Hapus alasan">Hapus</button>
             @endif
         </div>
-    @elseif ($editable && $hasVisits && $done->isEmpty())
+    @elseif ($editable && ($hasVisits || $blocked) && $done->isEmpty())
         <div class="flex flex-wrap items-center gap-2 border-t border-slate-divider px-3 py-2.5">
             <p class="min-w-0 flex-1 text-[11.5px] text-slate-muted">Tidak bisa mengunjungi ODP hari ini?</p>
             <button type="button" class="ui-btn ui-btn-touch" data-dialog-open="odpSkipDialog">Tidak ada kunjungan ODP</button>

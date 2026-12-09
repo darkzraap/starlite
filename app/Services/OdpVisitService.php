@@ -76,7 +76,7 @@ class OdpVisitService
         $ids = collect($odpIds)->map(fn ($id) => (int) $id)->unique()->values();
 
         if ($ids->isEmpty()) {
-            if ($options->contains(fn (Odp $odp) => ! $taken->has(mb_strtoupper($odp->kode)))) {
+            if ($this->hasFree($options, $taken)) {
                 throw new AttendanceRejected('Pilih minimal 1 ODP yang akan dikunjungi di peta Rencana Kunjungan ODP.');
             }
 
@@ -91,6 +91,15 @@ class OdpVisitService
         $this->assertFree($plan, $taken);
 
         return $plan;
+    }
+
+    /**
+     * @param  Collection<int, Odp>  $options
+     * @param  Collection<string, string>  $taken
+     */
+    private function hasFree(Collection $options, Collection $taken): bool
+    {
+        return $options->contains(fn (Odp $odp) => ! $taken->has(mb_strtoupper($odp->kode)));
     }
 
     /**
@@ -209,13 +218,28 @@ class OdpVisitService
     }
 
     /**
-     * Syarat clock-out bila ada rencana kunjungan ODP: minimal 1 ODP ber-evidence,
-     * atau alasan tidak mengunjungi ODP sudah diisi.
+     * Syarat ODP clock-out sudah terpenuhi: minimal 1 ODP ber-evidence, atau alasan tidak berkunjung sudah diisi.
+     * Tanpa ODP di daftar, syarat ini hanya dilewati selama stasiun bertugas belum punya ODP berkoordinat
+     * yang masih bebas. Begitu Admin melengkapi titik koordinatnya, syarat berlaku lagi.
      */
+    public function settled(Attendance $record): bool
+    {
+        if ($record->odpDone()->isNotEmpty() || filled($record->odp_skip_reason)) {
+            return true;
+        }
+        if ($record->odpVisits->isNotEmpty()) {
+            return false;
+        }
+
+        return ! $this->hasFree($this->selectable($this->stationsOf($record)), $this->takenBy($record->tanggal->toDateString(), $record->id));
+    }
+
     public function assertComplete(Attendance $record): void
     {
-        if (! $record->load('odpVisits')->odpSettled()) {
-            throw new AttendanceRejected('Kirim evidence minimal 1 ODP, atau isi alasan tidak mengunjungi ODP, sebelum clock-out.');
+        if (! $this->settled($record->load('odpVisits'))) {
+            throw new AttendanceRejected($record->odpVisits->isEmpty()
+                ? 'Titik ODP di stasiun bertugasmu sudah tersedia. Tambah ODP lalu kirim evidence minimal 1 ODP, atau isi alasan tidak mengunjungi ODP, sebelum clock-out.'
+                : 'Kirim evidence minimal 1 ODP, atau isi alasan tidak mengunjungi ODP, sebelum clock-out.');
         }
     }
 

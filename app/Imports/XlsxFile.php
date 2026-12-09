@@ -2,24 +2,35 @@
 
 namespace App\Imports;
 
+use DOMDocument;
 use SimpleXMLElement;
+use XMLReader;
 use ZipArchive;
 
 /**
  * Membaca sheet pertama file Excel (.xlsx) tanpa pustaka tambahan.
  * Baris header dicari otomatis, jadi judul dan catatan di atasnya (seperti di template) dilewati.
+ * Baris dibaca satu per satu dari dalam zip, jadi file puluhan ribu baris tidak ditampung utuh di memori.
  */
 final class XlsxFile extends TabularFile
 {
     /** Kolom di luar batas ini diabaikan, supaya file aneh tidak menghabiskan memori. */
     private const MAX_COLUMNS = 200;
 
-    /** @var array<int, list<string>> nomor baris => isi sel */
+    /** Header dicari di baris berisi sebanyak ini dari atas. */
+    private const HEADER_SCAN = 30;
+
+    /** @var array<int, list<string>> nomor baris => isi sel, hanya baris teratas untuk mencari header dan judul */
     private array $cells = [];
+
+    /** @var list<string> */
+    private array $shared;
 
     private int $headerRow;
 
     private string $sheetName;
+
+    private string $sheetUri;
 
     /** @param list<string> $knownKeys header yang dikenali target (sudah dinormalisasi) */
     public function __construct(string $path, array $knownKeys = [])
@@ -31,31 +42,21 @@ final class XlsxFile extends TabularFile
 
         try {
             [$this->sheetName, $sheetPath] = $this->firstSheet($zip);
-            $shared = $this->sharedStrings($zip);
-            $sheet = $this->xml($zip, $sheetPath);
+            if ($zip->locateName($sheetPath) === false) {
+                throw new \RuntimeException('Sheet pertama file Excel tidak ditemukan.');
+            }
+            $this->shared = $this->sharedStrings($zip);
         } finally {
             $zip->close();
         }
 
-        $last = 0;
-        foreach ($sheet->sheetData->row ?? [] as $row) {
-            $number = isset($row['r']) ? (int) $row['r'] : $last + 1;
-            $last = $number;
-            $values = [];
-            $next = 0;
-            foreach ($row->c as $cell) {
-                $index = isset($cell['r']) ? self::columnIndex((string) $cell['r']) : $next;
-                $next = $index + 1;
-                if ($index < self::MAX_COLUMNS) {
-                    $values[$index] = $this->value($cell, $shared);
-                }
+        $this->sheetUri = 'zip://'.str_replace('\\', '/', (string) realpath($path)).'#'.$sheetPath;
+
+        foreach ($this->readRows() as $number => $cells) {
+            $this->cells[$number] = $cells;
+            if (count($this->cells) >= self::HEADER_SCAN) {
+                break;
             }
-            $values = array_filter($values, fn (string $v) => $v !== '');
-            if ($values === []) {
-                continue;
-            }
-            $dense = array_fill(0, max(array_keys($values)) + 1, '');
-            $this->cells[$number] = array_replace($dense, $values);
         }
 
         $this->headerRow = $this->findHeader($knownKeys);
@@ -68,11 +69,55 @@ final class XlsxFile extends TabularFile
 
     public function rows(): \Generator
     {
-        foreach ($this->cells as $number => $cells) {
+        foreach ($this->readRows() as $number => $cells) {
             // Baris yang diawali "#" adalah catatan, bukan data.
             if ($number > $this->headerRow && ! str_starts_with(ltrim($cells[0] ?? ''), '#')) {
                 yield $number => $cells;
             }
+        }
+    }
+
+    /**
+     * Baris berisi di sheet, dibaca berurutan langsung dari dalam zip.
+     *
+     * @return \Generator<int, list<string>>
+     */
+    private function readRows(): \Generator
+    {
+        $reader = new XMLReader;
+        if (! @$reader->open($this->sheetUri, null, LIBXML_NONET | LIBXML_COMPACT)) {
+            throw new \RuntimeException('Sheet file Excel tidak terbaca.');
+        }
+
+        try {
+            $last = 0;
+            $document = new DOMDocument;
+            while ($reader->read()) {
+                if ($reader->nodeType !== XMLReader::ELEMENT || $reader->localName !== 'row') {
+                    continue;
+                }
+                $row = simplexml_import_dom($reader->expand($document));
+                $number = isset($row['r']) ? (int) $row['r'] : $last + 1;
+                $last = $number;
+                $values = [];
+                $next = 0;
+                foreach ($row->c as $cell) {
+                    $index = isset($cell['r']) ? self::columnIndex((string) $cell['r']) : $next;
+                    $next = $index + 1;
+                    if ($index < self::MAX_COLUMNS) {
+                        $values[$index] = $this->value($cell, $this->shared);
+                    }
+                }
+                $values = array_filter($values, fn (string $v) => $v !== '');
+                if ($values === []) {
+                    continue;
+                }
+                $dense = array_fill(0, max(array_keys($values)) + 1, '');
+
+                yield $number => array_replace($dense, $values);
+            }
+        } finally {
+            $reader->close();
         }
     }
 
@@ -97,7 +142,7 @@ final class XlsxFile extends TabularFile
     private function findHeader(array $knownKeys): int
     {
         $needed = min(2, max(1, count($knownKeys)));
-        foreach (array_slice($this->cells, 0, 30, true) as $number => $cells) {
+        foreach ($this->cells as $number => $cells) {
             $hits = count(array_intersect(array_map(Column::normalize(...), $cells), $knownKeys));
             if ($hits >= $needed) {
                 return $number;

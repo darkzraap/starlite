@@ -121,6 +121,26 @@ class OdpVisitTest extends TestCase
         $this->clockOut()->assertSessionHas('status');
     }
 
+    public function test_clock_out_needs_odp_again_once_the_station_gets_located_odps_after_clock_in(): void
+    {
+        $kosong = Station::query()->where('nama', 'Stasiun Kosong')->sole();
+        $odp = Odp::query()->create(['station_id' => $kosong->id, 'kode' => 'ODP-K', 'odc' => 'ODC-K']);
+        $this->clockIn(['stasiun_in' => ['Stasiun Kosong']])->assertSessionHas('status');
+        $this->assertSame(0, AttendanceOdp::query()->count());
+
+        // Admin melengkapi titik koordinat setelah sales clock-in: clock-out kembali wajib ODP atau alasan.
+        $odp->update(['latitude' => -7.2, 'longitude' => 107.9]);
+        $this->actingAs($this->sales)->get('/absen')->assertOk()
+            ->assertSee('Clock-out terkunci')->assertSee('Titik ODP di stasiun bertugasmu sekarang sudah tersedia')
+            ->assertSee('data-dialog-open="odpAddDialog"', false);
+        $this->clockOut()->assertSessionHas('error');
+        $this->assertNull(Attendance::query()->sole()->jam_out);
+
+        $this->actingAs($this->sales)->post('/absen/odp', ['odp_ids' => [$odp->id]])->assertSessionHas('status');
+        $this->actingAs($this->sales)->post('/absen/odp/alasan', ['alasan' => 'Akses ke lokasi ODP tertutup banjir'])->assertSessionHas('status');
+        $this->clockOut()->assertSessionHas('status');
+    }
+
     public function test_evidence_is_rejected_when_far_from_the_odp(): void
     {
         $this->clockIn(['odp_ids' => [$this->odps['ODP-A']->id]]);

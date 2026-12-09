@@ -6,7 +6,13 @@
         @if ($totals['all_stations'] > 0)
             <x-slot:actions>
                 <a href="{{ route('odp.templates') }}" class="ui-btn" data-no-loading
-                   title="Satu file Excel per stasiun. Tiap file hanya bisa diimpor di halaman stasiunnya.">Unduh semua template (ZIP)</a>
+                   title="Satu file Excel berisi semua stasiun, dengan kolom Stasiun. Sudah berisi port yang tersimpan.">Unduh template semua stasiun</a>
+                @if ($totals['odp'] > 0)
+                    <button type="button" class="ui-btn ui-btn-danger"
+                            data-confirm="Semua {{ $fmt($totals['odp']) }} ODP dan {{ $fmt($totals['port']) }} port di {{ $fmt($totals['stations']) }} stasiun akan dihapus permanen. Riwayat kunjungan sales tetap tersimpan. Unduh template semua stasiun dulu kalau datanya masih perlu."
+                            data-confirm-title="Hapus semua ODP di semua stasiun?" data-confirm-ok="Hapus semua"
+                            data-confirm-action="{{ route('odp.destroy-everything') }}">Hapus semua ODP</button>
+                @endif
             </x-slot:actions>
         @endif
     @endcan
@@ -31,6 +37,31 @@
             <div class="ui-stat"><dt class="ui-stat-label">Total port</dt><dd class="ui-stat-value">{{ $fmt($totals['port']) }}</dd></div>
         </dl>
     </section>
+
+    @can('data.import')
+        @if ($totals['all_stations'] > 0)
+            <section class="ui-card" aria-labelledby="importAllTitle">
+                <div class="ui-card-head">
+                    <div>
+                        <h2 id="importAllTitle" class="ui-card-title">Impor semua stasiun</h2>
+                        <p class="ui-card-sub">Satu file untuk semua stasiun. Unduh template semua stasiun, isi kolom Stasiun di tiap baris, lalu unggah.</p>
+                    </div>
+                </div>
+                <form method="POST" action="{{ route('import.upload') }}" enctype="multipart/form-data" class="ui-card-body flex flex-wrap items-end gap-2" data-lock-submit>
+                    @csrf
+                    <input type="hidden" name="target" value="odp-all">
+                    <input type="hidden" name="mode" value="{{ \App\Imports\ImportService::MODE_UPSERT }}">
+                    <div class="min-w-0 flex-1 sm:max-w-md">
+                        <label for="file" class="ui-label">File Excel atau CSV</label>
+                        <input id="file" name="file" type="file" accept=".xlsx,.csv" class="ui-input" required @error('file') aria-invalid="true" aria-describedby="file-error" @enderror>
+                        @include('partials.field-error', ['name' => 'file'])
+                    </div>
+                    <button type="submit" class="ui-btn ui-btn-primary ui-btn-touch" data-busy-label="Membaca file...">Periksa file</button>
+                    <p class="ui-help w-full">Port yang sudah ada diperbarui sesuai file, port baru ditambahkan, dan ODP yang stasiunnya diganti dipindah. Port yang tidak ada di file tidak dihapus. Kalau ada satu baris salah, seluruh file ditolak.</p>
+                </form>
+            </section>
+        @endif
+    @endcan
 
     <section class="ui-card" aria-labelledby="stationTitle">
         <form method="GET" class="ui-card-head flex-wrap" role="search">

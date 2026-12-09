@@ -53,15 +53,6 @@ class Attendance extends Model
         return $this->odpVisits->filter(fn (AttendanceOdp $v) => $v->isActive())->values();
     }
 
-    /**
-     * Syarat clock-out soal ODP sudah terpenuhi: tidak ada rencana ODP, minimal 1 ODP ber-evidence,
-     * atau sales mengisi alasan tidak mengunjungi ODP.
-     */
-    public function odpSettled(): bool
-    {
-        return $this->odpVisits->isEmpty() || $this->odpDone()->isNotEmpty() || filled($this->odp_skip_reason);
-    }
-
     /** @return Collection<int, AttendanceOdp> nilai aktual: kunjungan yang evidence-nya sudah terkirim. */
     public function odpDone(): Collection
     {

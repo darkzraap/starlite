@@ -14,6 +14,7 @@ final class ImportRegistry
         'gps-tracks' => GpsTracksImport::class,
         'leave-requests' => LeaveRequestsImport::class,
         'odp' => OdpImport::class,
+        'odp-all' => OdpAllStationsImport::class,
     ];
 
     /** @return array<string, ImportTarget> */

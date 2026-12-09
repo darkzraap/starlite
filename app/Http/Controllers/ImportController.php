@@ -120,6 +120,8 @@ class ImportController extends Controller
         }
 
         $show = in_array($request->query('show'), ['error', 'warning'], true) ? $request->query('show') : 'all';
+        // File besar (mis. ODP semua stasiun, puluhan ribu baris) dibaca utuh untuk pratinjau.
+        @set_time_limit(600);
 
         try {
             $file = TabularFile::open($path, $target);
@@ -192,6 +194,7 @@ class ImportController extends Controller
             return back()->with('error', $header['problem']);
         }
 
+        @set_time_limit(600);
         try {
             $run = $this->service->run($target, $path, $meta['mode'], $meta['filename'], $request->user());
         } catch (ImportRejected $e) {
@@ -199,7 +202,8 @@ class ImportController extends Controller
         }
         $this->discard($request, $token);
 
-        if ($target->needsStation()) {
+        // Impor dari halaman sendiri (ODP per stasiun dan semua stasiun) kembali ke halaman itu.
+        if (! $target->listed()) {
             return redirect()->to($target->homeUrl())
                 ->with('status', "Impor selesai: {$run->created_rows} baris baru, {$run->updated_rows} diperbarui.");
         }

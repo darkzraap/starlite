@@ -8,13 +8,11 @@ use App\Models\Station;
 use App\Support\ColumnFilter;
 use App\Support\OdpTemplate;
 use App\Support\Pagination;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use ZipArchive;
 
 /** Database ODP Track per stasiun: satu baris per port, diisi lewat impor Excel di halaman stasiunnya. */
 class OdpController extends Controller
@@ -109,42 +107,28 @@ class OdpController extends Controller
         return $this->excel($station, export: false);
     }
 
-    /** Template semua stasiun dalam satu ZIP. Tiap file tetap terkunci ke stasiunnya sendiri. */
+    /** Satu file Excel untuk semua stasiun, dengan kolom Stasiun. Diimpor lewat bagian Impor semua stasiun. */
     public function templates(): BinaryFileResponse|RedirectResponse
     {
-        $stations = Station::query()->orderBy('kota')->orderBy('nama')->get();
-        if ($stations->isEmpty()) {
+        if (! Station::query()->exists()) {
             return redirect()->route('odp.index')->with('error', 'Belum ada stasiun untuk dibuatkan template.');
         }
 
-        $zipPath = tempnam(sys_get_temp_dir(), 'odpzip');
-        $zip = new ZipArchive;
-        $zip->open($zipPath, ZipArchive::OVERWRITE);
+        $path = tempnam(sys_get_temp_dir(), 'odp');
+        (new OdpTemplate)->save(null, $path);
 
-        $parts = [];
-        $names = [];
-        foreach ($stations as $station) {
-            $part = tempnam(sys_get_temp_dir(), 'odp');
-            (new OdpTemplate)->save($station, $part);
-            $parts[] = $part;
+        return response()->download($path, OdpTemplate::filename(null), [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend();
+    }
 
-            // Nama berbeda bisa jadi slug yang sama (mis. "Stasiun A" dan "Stasiun-A"), jadi yang kedua diberi ID stasiun.
-            $name = OdpTemplate::filename($station);
-            if (isset($names[$name])) {
-                $name = str_replace('.xlsx', "-{$station->id}.xlsx", $name);
-            }
-            $names[$name] = true;
-            $zip->addFile($part, $name);
-        }
-        $zip->close();
+    /** Menghapus seluruh ODP di semua stasiun beserta port-nya. Riwayat kunjungan sales tetap tersimpan. */
+    public function destroyEverything(): RedirectResponse
+    {
+        $ports = OdpPort::query()->count();
+        $odps = DB::transaction(fn () => Odp::query()->delete());
 
-        foreach ($parts as $part) {
-            @unlink($part);
-        }
-
-        $filename = 'template-odp-semua-stasiun-'.CarbonImmutable::now('Asia/Jakarta')->format('Ymd-Hi').'.zip';
-
-        return response()->download($zipPath, $filename, ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
+        return redirect()->route('odp.index')->with('status', "Semua ODP dihapus: {$odps} ODP dan {$ports} port.");
     }
 
     /** Data port stasiun ini apa adanya. Formatnya sama dengan template, jadi bisa diimpor ulang. */
