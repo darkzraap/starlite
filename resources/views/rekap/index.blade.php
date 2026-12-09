@@ -29,6 +29,7 @@
                 <label for="q" class="sr-only">Cari</label>
                 <input id="q" name="q" type="search" value="{{ $search }}" class="ui-input w-40" placeholder="Cari sales">
                 <button type="submit" class="ui-btn ui-btn-primary ui-btn-touch">Tampilkan</button>
+                <a href="{{ route('rekap.export', request()->except('page')) }}" class="ui-btn ui-btn-touch" data-no-loading title="Unduh Excel sesuai periode dan filter yang sedang dipakai">Unduh Excel</a>
                 @if ($all)
                     <a href="{{ route('rekap.index', $keep) }}" class="ui-btn ui-btn-touch">Pakai rentang</a>
                 @else

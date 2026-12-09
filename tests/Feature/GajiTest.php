@@ -9,7 +9,9 @@ use App\Support\Roles;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
+use ZipArchive;
 
 class GajiTest extends TestCase
 {
@@ -53,6 +55,23 @@ class GajiTest extends TestCase
             ->assertSee('Rp 4.500.000');  // total
     }
 
+    public function test_salary_export_lists_pay_breakdown_per_sales(): void
+    {
+        $this->actingAs($this->admin)->get('/gaji?bulan=11&tahun=2026')->assertSee(e(route('gaji.export', ['bulan' => 11, 'tahun' => 2026])), false);
+
+        $response = $this->actingAs($this->admin)->get('/gaji/export?bulan=11&tahun=2026')->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $xml = $this->sheetXml($response);
+        $this->assertStringContainsString('Hitung Gaji Sales · November 2026', $xml);
+        $this->assertStringContainsString('Budi Santoso', $xml);
+        $this->assertStringContainsString('Capai target', $xml);
+        $this->assertStringContainsString('<v>4000000</v>', $xml);
+        $this->assertStringContainsString('<v>500000</v>', $xml);
+
+        $this->assertStringNotContainsString('Budi Santoso', $this->sheetXml($this->actingAs($this->admin)->get('/gaji/export?bulan=11&tahun=2026&f[sales]=rina')));
+        $this->actingAs(User::factory()->role(Roles::PIC)->create())->get('/gaji/export')->assertForbidden();
+    }
+
     public function test_only_admin_can_open_salary(): void
     {
         foreach ([Roles::PIC, Roles::SALES] as $role) {
@@ -91,5 +110,16 @@ class GajiTest extends TestCase
         $this->actingAs($this->admin)->get('/gaji?bulan=11&tahun=2026&sales=rina')->assertOk()
             ->assertSee('Rina Marlina')->assertSee('4. Perhitungan')->assertSee('tidak capai')
             ->assertSee('Kurang 46 HC')->assertSee('Izin');
+    }
+
+    /** Isi sheet pertama dari unduhan Excel. */
+    private function sheetXml(TestResponse $response): string
+    {
+        $zip = new ZipArchive;
+        $zip->open($response->baseResponse->getFile()->getPathname());
+        $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+
+        return $xml;
     }
 }

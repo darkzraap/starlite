@@ -13,6 +13,7 @@ use App\Http\Controllers\LeaveManagementController;
 use App\Http\Controllers\OdpController;
 use App\Http\Controllers\OdpHistoryController;
 use App\Http\Controllers\OdpMapController;
+use App\Http\Controllers\OdpPlanMapController;
 use App\Http\Controllers\OdpPortController;
 use App\Http\Controllers\PicStatsController;
 use App\Http\Controllers\RekapController;
@@ -69,6 +70,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/semua', [AttendanceController::class, 'all'])->name('all');
         Route::get('/export', [AttendanceController::class, 'export'])->name('export');
         Route::get('/kunjungan-odp', OdpHistoryController::class)->name('odp-history');
+        Route::get('/peta-odp', OdpPlanMapController::class)->name('odp-map');
     });
     Route::get('/peta', [GpsMapController::class, 'index'])->middleware('permission:dashboard.view')->name('peta.index');
     Route::middleware('permission:attendance.manual')->prefix('attendance/manual')->name('manual.')->group(function () {
@@ -95,12 +97,14 @@ Route::middleware('auth')->group(function () {
         });
     });
     Route::get('/rekap', [RekapController::class, 'index'])->middleware('permission:dashboard.view')->name('rekap.index');
+    Route::get('/rekap/export', [RekapController::class, 'export'])->middleware('permission:dashboard.view')->name('rekap.export');
     Route::get('/attendance/{attendance}/foto/{type}', AttendancePhotoController::class)
         ->whereIn('type', ['in', 'out'])->name('attendance.photo');
     Route::get('/attendance/odp/{visit}/foto', [AttendancePhotoController::class, 'odp'])->whereNumber('visit')->name('attendance.odp-photo');
 
     Route::middleware('permission:gaji.view')->prefix('gaji')->name('gaji.')->group(function () {
         Route::get('/', [GajiController::class, 'index'])->name('index');
+        Route::get('/export', [GajiController::class, 'export'])->name('export');
         Route::put('/{user}/tanggal-masuk', [GajiController::class, 'updateJoinDate'])->name('join')->whereNumber('user');
     });
 

@@ -138,6 +138,9 @@ if (document.getElementById('odpMap')) {
 if (document.querySelector('[data-freeze-panel]')) {
     import('./freeze.js');
 }
+if (document.querySelector('[data-odp-plan-map]')) {
+    import('./odp-plan-map.js');
+}
 if (document.querySelector('[data-odp-picker], [data-odp-evidence-form]')) {
     import('./odp-picker.js');
 }

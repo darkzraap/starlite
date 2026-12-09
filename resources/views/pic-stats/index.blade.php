@@ -16,7 +16,10 @@
                 <h2 id="picTitle" class="ui-card-title">Statistik kehadiran per PIC</h2>
                 <p class="ui-card-sub">Kehadiran {{ $date->translatedFormat('d F Y') }} · HC dan gaji {{ $monthLabel }} (berjalan) · {{ $allPics->count() }} PIC</p>
             </div>
-            @include('attendance._date-filter')
+            <div class="flex flex-wrap items-center gap-2">
+                @include('attendance._date-filter')
+                <button type="button" class="ui-btn ui-btn-touch" data-copy="{{ WhatsAppReport::picStats($filteredPics, $date) }}" title="Salin ringkasan PIC yang tampil (ikut filter kolom)" @disabled($filteredPics->isEmpty())>Salin WhatsApp</button>
+            </div>
         </div>
 
         @if ($pics->isEmpty() && ! \App\Support\ColumnFilter::active())

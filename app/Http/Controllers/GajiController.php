@@ -10,11 +10,14 @@ use App\Support\ColumnFilter;
 use App\Support\GajiCalculator;
 use App\Support\Pagination;
 use App\Support\Roles;
+use App\Support\SheetExport;
+use App\Support\XlsxWriter as X;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /** Hitung gaji sales per bulan (khusus Admin), berbasis Aktual HC di absensi. */
 class GajiController extends Controller
@@ -24,22 +27,12 @@ class GajiController extends Controller
     public function index(Request $request): View
     {
         $today = CarbonImmutable::now('Asia/Jakarta');
-        $year = (int) $request->query('tahun', $today->year);
-        $month = (int) $request->query('bulan', $today->month);
-        if ($month < 1 || $month > 12) {
-            $month = $today->month;
-        }
-        $year = min(max($year, 2000), $today->year + 1);
+        ['year' => $year, 'month' => $month] = $this->period($request);
 
         $start = sprintf('%04d-%02d-01', $year, $month);
         $end = CarbonImmutable::parse($start)->endOfMonth()->toDateString();
 
-        $results = $this->gaji->results($year, $month)->sortBy([
-            fn ($a, $b) => $a['belum_bergabung'] <=> $b['belum_bergabung'],
-            fn ($a, $b) => $b['total'] <=> $a['total'],
-            fn ($a, $b) => strcmp($a['user']->name, $b['user']->name),
-        ])->values();
-
+        $results = $this->results($year, $month);
         $active = $results->reject(fn ($r) => $r['belum_bergabung']);
         $label = GajiCalculator::MONTHS[$month - 1].' '.$year;
 
@@ -48,17 +41,7 @@ class GajiController extends Controller
             : null;
 
         // Filter kolom hanya menyaring tabel dan baris totalnya; kartu ringkasan dan teks rekap tetap satu bulan penuh.
-        $rows = ColumnFilter::collection($results, [
-            'sales' => fn (array $r) => $r['user']->name.' '.$r['user']->username.' '.$r['user']->pic,
-            'masuk' => fn (array $r) => $r['user']->tanggal_masuk ? [$r['user']->tanggal_masuk->format('d/m/Y'), $r['user']->tanggal_masuk->translatedFormat('d M Y')] : '',
-            'target' => fn (array $r) => $r['belum_bergabung'] ? '' : $r['target'],
-            'hc' => fn (array $r) => $r['total_hc'],
-            'status' => fn (array $r) => $r['belum_bergabung'] ? 'Belum bergabung' : ($r['capai'] ? 'Capai target' : 'Tidak capai'),
-            'dasar' => fn (array $r) => $r['belum_bergabung'] ? '' : GajiCalculator::rupiah($r['gaji_dasar']),
-            'tier' => fn (array $r) => $r['tier'] ? ['tier '.$r['tier'], GajiCalculator::rupiah($r['gaji_tier'])] : '',
-            'reward' => fn (array $r) => $r['reward'] ? 'Barang '.GajiCalculator::rupiah($r['reward']) : '',
-            'total' => fn (array $r) => $r['belum_bergabung'] ? '' : GajiCalculator::rupiah($r['total']),
-        ]);
+        $rows = $this->filtered($results);
 
         $minYear = Attendance::query()->min('tanggal');
         $minYear = $minYear ? (int) substr($minYear, 0, 4) : $today->year;
@@ -76,6 +59,88 @@ class GajiController extends Controller
             'izinByDate' => $selected ? $this->leaveDates($selected['user'], $start, $end) : collect(),
             'rekapText' => $this->rekapText($active, $label),
             'today' => $today->toDateString(),
+        ]);
+    }
+
+    /** Excel rincian gaji satu bulan, berisi baris yang sama dengan tabel (ikut filter kolom). */
+    public function export(Request $request): BinaryFileResponse
+    {
+        ['year' => $year, 'month' => $month] = $this->period($request);
+        $label = GajiCalculator::MONTHS[$month - 1].' '.$year;
+        $rows = $this->filtered($this->results($year, $month));
+
+        $columns = [
+            ['No', X::CELL, 5], ['Nama sales', X::CELL, 24], ['Username', X::CELL_TEXT, 16], ['PIC', X::CELL, 18], ['Tanggal masuk', X::CELL, 13],
+            ['Target HC', X::CELL, 9], ['Keterangan target', X::CELL, 18], ['Hari hadir', X::CELL, 9], ['Realisasi HC', X::CELL, 10], ['Status', X::CELL, 15],
+            ['HC dasar', X::CELL, 9], ['Tarif per HC (Rp)', X::CELL, 12], ['Gaji dasar (Rp)', X::CELL, 14], ['Tier', X::CELL, 6], ['HC lebih', X::CELL, 9],
+            ['Fee tier per HC (Rp)', X::CELL, 12], ['Gaji tier (Rp)', X::CELL, 13], ['Reward barang (Rp)', X::CELL, 13], ['Total gaji (Rp)', X::CELL, 14],
+        ];
+
+        return SheetExport::download(
+            sprintf('gaji-sales-%04d-%02d-%s.xlsx', $year, $month, SheetExport::stamp()),
+            'Gaji',
+            'Hitung Gaji Sales · '.$label,
+            $rows->reject(fn ($r) => $r['belum_bergabung'])->count().' sales aktif · total '.GajiCalculator::rupiah($rows->sum('total')),
+            'Capai target: HC sampai '.GajiCalculator::TARGET_PENUH.' dibayar tarif dasar, kelebihannya dibayar fee tier. Tidak capai: semua HC dibayar '.GajiCalculator::rupiah(GajiCalculator::HARGA_TIDAK_CAPAI).'. Reward barang tidak masuk total gaji.',
+            $columns,
+            $rows->values()->map(function (array $r, int $i) {
+                $user = $r['user'];
+                $base = [$i + 1, $user->name, $user->username, $user->pic, $user->tanggal_masuk?->format('d/m/Y')];
+                if ($r['belum_bergabung']) {
+                    return [...$base, null, 'Belum bergabung', null, null, 'Belum bergabung', ...array_fill(0, 9, null)];
+                }
+
+                return [
+                    ...$base,
+                    $r['target'], $r['is_full'] ? 'Full bulan' : "{$r['hari_aktif']} hari x ".GajiCalculator::HC_PER_HARI.' HC',
+                    $r['hari_hadir'], $r['total_hc'], $r['capai'] ? 'Capai target' : 'Tidak capai',
+                    $r['hc_dasar'], round((float) $r['harga_dasar']), $r['gaji_dasar'],
+                    $r['tier'] ?: null, $r['tier'] ? $r['hc_lebih'] : null, $r['tier'] ? $r['fee_tier'] : null, $r['gaji_tier'] ?: null,
+                    $r['reward'] ?: null, $r['total'],
+                ];
+            }),
+        );
+    }
+
+    /** @return array{year: int, month: int} */
+    private function period(Request $request): array
+    {
+        $today = CarbonImmutable::now('Asia/Jakarta');
+        $year = (int) $request->query('tahun', $today->year);
+        $month = (int) $request->query('bulan', $today->month);
+        if ($month < 1 || $month > 12) {
+            $month = $today->month;
+        }
+
+        return ['year' => min(max($year, 2000), $today->year + 1), 'month' => $month];
+    }
+
+    /** @return Collection<int, array<string, mixed>> urut: yang sudah bergabung dulu, total gaji terbesar, lalu nama */
+    private function results(int $year, int $month): Collection
+    {
+        return $this->gaji->results($year, $month)->sortBy([
+            fn ($a, $b) => $a['belum_bergabung'] <=> $b['belum_bergabung'],
+            fn ($a, $b) => $b['total'] <=> $a['total'],
+            fn ($a, $b) => strcmp($a['user']->name, $b['user']->name),
+        ])->values();
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $results
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function filtered(Collection $results): Collection
+    {
+        return ColumnFilter::collection($results, [
+            'sales' => fn (array $r) => $r['user']->name.' '.$r['user']->username.' '.$r['user']->pic,
+            'masuk' => fn (array $r) => $r['user']->tanggal_masuk ? [$r['user']->tanggal_masuk->format('d/m/Y'), $r['user']->tanggal_masuk->translatedFormat('d M Y')] : '',
+            'target' => fn (array $r) => $r['belum_bergabung'] ? '' : $r['target'],
+            'hc' => fn (array $r) => $r['total_hc'],
+            'status' => fn (array $r) => $r['belum_bergabung'] ? 'Belum bergabung' : ($r['capai'] ? 'Capai target' : 'Tidak capai'),
+            'dasar' => fn (array $r) => $r['belum_bergabung'] ? '' : GajiCalculator::rupiah($r['gaji_dasar']),
+            'tier' => fn (array $r) => $r['tier'] ? ['tier '.$r['tier'], GajiCalculator::rupiah($r['gaji_tier'])] : '',
+            'reward' => fn (array $r) => $r['reward'] ? 'Barang '.GajiCalculator::rupiah($r['reward']) : '',
+            'total' => fn (array $r) => $r['belum_bergabung'] ? '' : GajiCalculator::rupiah($r['total']),
         ]);
     }
 

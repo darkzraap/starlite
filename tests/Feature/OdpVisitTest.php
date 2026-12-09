@@ -346,6 +346,33 @@ class OdpVisitTest extends TestCase
         $this->actingAs($this->sales)->get('/attendance/kunjungan-odp')->assertForbidden();
     }
 
+    public function test_plan_versus_actual_map_lists_each_odp_with_its_sales(): void
+    {
+        $this->clockIn(['odp_ids' => [$this->odps['ODP-A']->id, $this->odps['ODP-B']->id]]);
+        $this->evidence($this->visit('ODP-A'), '-6.9', '107.6');
+        $siti = User::factory()->role(Roles::SALES)->create(['username' => 'siti', 'name' => 'Siti', 'provinsi' => 'Jawa Barat']);
+        $this->clockIn(['stasiun_in' => ['Stasiun Gambir'], 'odp_ids' => [$this->odps['ODP-GBR']->id]], $siti);
+
+        $admin = User::factory()->role(Roles::ADMIN)->create();
+        $this->actingAs($admin)->get('/attendance?date=2026-12-07')->assertSee(route('attendance.odp-map', ['date' => '2026-12-07']), false);
+        Attendance::query()->where('username', 'siti')->update(['odp_skip_reason' => 'Hujan deras']);
+        $stats = $this->actingAs($admin)->get('/attendance?date=2026-12-07')->assertSee('Kirim evidence')->assertSee('Alasan saja')->viewData('stats');
+        $this->assertSame([1, 1], [$stats['evidence'], $stats['alasan']]);
+
+        $response = $this->actingAs($admin)->get('/attendance/peta-odp?date=2026-12-07&sales=BUDI')->assertOk();
+        $this->assertSame(['Budi', 'Siti'], $response->viewData('sales')->pluck('nama')->all());
+        $this->assertSame(['plan' => 3, 'visited' => 1, 'extra' => 0, 'missed' => 2, 'unlocated' => 0], $response->viewData('stats'));
+        $this->assertSame(
+            ['ODP-A' => ['Budi', 'visited'], 'ODP-B' => ['Budi', 'missed'], 'ODP-GBR' => ['Siti', 'missed']],
+            $response->viewData('points')->mapWithKeys(fn ($p) => [$p['kode'] => [$p['nama'], $p['cat']]])->sortKeys()->all(),
+        );
+        // Dibuka dari Detail ODP: sales langsung terpilih.
+        $this->assertSame(Attendance::query()->where('username', 'budi')->value('id'), $response->viewData('selected'));
+
+        $this->actingAs($admin)->get('/attendance/peta-odp?date=2026-12-06')->assertOk()->assertSee('Belum ada sales dengan rencana kunjungan ODP');
+        $this->actingAs($this->sales)->get('/attendance/peta-odp')->assertForbidden();
+    }
+
     public function test_monitoring_tables_show_planned_and_visited_odps(): void
     {
         $this->clockIn(['odp_ids' => [$this->odps['ODP-A']->id, $this->odps['ODP-B']->id]]);

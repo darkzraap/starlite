@@ -91,6 +91,35 @@ final class WhatsAppReport
     }
 
     /**
+     * Ringkasan semua PIC dalam satu teks: total di atas, lalu satu blok per PIC.
+     *
+     * @param  Collection<int, array<string, mixed>>  $pics  elemen PicStatsService::forDate()
+     */
+    public static function picStats(Collection $pics, CarbonImmutable $date): string
+    {
+        $month = GajiCalculator::MONTHS[$date->month - 1].' '.$date->year;
+        $total = $pics->sum('total');
+        $hadir = $pics->sum('hadir');
+        $rate = $total ? (int) round($hadir / $total * 100) : 0;
+
+        $text = self::header('STATISTIK KEHADIRAN PER PIC', $date)
+            ."*TOTAL {$pics->count()} PIC*\n"
+            ."- Sales: *{$total}* | Hadir: *{$hadir}* ({$rate}%) | Izin: *{$pics->sum('izin')}* | Belum clock-in: *{$pics->sum('belum')}*\n"
+            ."- Tepat waktu: *{$pics->sum('tepat')}* | Terlambat: *{$pics->sum('telat')}* | Sudah clock-out: *{$pics->sum('pulang')}*\n"
+            ."- HC hari ini: *{$pics->sum('hc_hari')}* | HC {$month}: *{$pics->sum('hc_bulan')}*\n"
+            .'- Total gaji (berjalan): *'.GajiCalculator::rupiah($pics->sum('gaji'))."*\n"
+            .self::RULE."\n\n";
+
+        foreach ($pics->values() as $i => $p) {
+            $text .= ($i + 1).". *PIC {$p['pic']}* - hadir {$p['hadir']}/{$p['total']} ({$p['rate']}%)\n"
+                ."   Izin: {$p['izin']} | Belum clock-in: {$p['belum']} | Terlambat: {$p['telat']} | Clock-out: {$p['pulang']}\n"
+                ."   HC hari ini: {$p['hc_hari']} | HC bulan: {$p['hc_bulan']} | Gaji: ".GajiCalculator::rupiah($p['gaji'])."\n\n";
+        }
+
+        return rtrim($text)."\n";
+    }
+
+    /**
      * Detail satu PIC: ringkasan kehadiran dan baris per sales (hari ini, bulan, target, gaji).
      *
      * @param  array<string, mixed>  $pic  satu elemen dari PicStatsService::forDate()
@@ -103,7 +132,7 @@ final class WhatsAppReport
 '
             .'- Total sales: *'.$pic['total'].'* | Hadir: *'.$pic['hadir'].'* | Izin: *'.$pic['izin'].'* | Belum: *'.$pic['belum'].'* ('.$pic['rate'].'%)
 '
-            .'- Tepat waktu: *'.$pic['tepat'].'* | Terlambat: *'.$pic['telat'].'* | Sudah pulang: *'.$pic['pulang'].'*
+            .'- Tepat waktu: *'.$pic['tepat'].'* | Terlambat: *'.$pic['telat'].'* | Sudah clock-out: *'.$pic['pulang'].'*
 '
             .'- HC hari ini: *'.$pic['hc_hari'].'* | HC '.$month.': *'.$pic['hc_bulan'].'*
 '

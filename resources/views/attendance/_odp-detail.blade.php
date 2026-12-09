@@ -24,7 +24,12 @@
                     dikunjungi <span class="tabular-nums">{{ $a->odpDone()->count() }}</span>
                 </p>
             </div>
-            <button type="button" class="ui-btn ui-btn-touch" data-dialog-close>Tutup</button>
+            <div class="flex shrink-0 gap-1.5">
+                @if ($a->odpVisits->isNotEmpty() && auth()->user()->can('dashboard.view'))
+                    <a href="{{ route('attendance.odp-map', ['date' => $a->tanggal->toDateString(), 'sales' => $a->username]) }}" class="ui-btn ui-btn-touch">Lihat di peta</a>
+                @endif
+                <button type="button" class="ui-btn ui-btn-touch" data-dialog-close>Tutup</button>
+            </div>
         </div>
 
         @if ($a->odp_skip_reason)

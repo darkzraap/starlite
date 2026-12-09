@@ -161,6 +161,20 @@
     .ui-thumb img { @apply size-9 rounded border border-slate-edge bg-page-ground object-cover; }
     .ui-thumb:hover img { @apply border-sky-action; }
     .ui-thumb[data-failed] img { @apply hidden; }
+    /*
+     * Varian rapat untuk tabel yang sangat lebar (Attendance Harian), permintaan pengguna:
+     * teks 10.5px, kepala 28px, sel 4px x 8px, foto 28px. Tabel lain tetap memakai ukuran standar.
+     */
+    .ui-table-compact th { @apply h-7 px-2 text-[9.5px] tracking-[.04em]; }
+    .ui-table-compact td { @apply px-2 py-1 text-[10.5px] leading-snug; }
+    .ui-table-compact .mono { @apply text-[10px]; }
+    .ui-table-compact .ui-badge { @apply h-4 px-1 text-[9.5px]; }
+    .ui-table-compact .ui-thumb { @apply min-w-9 text-[9px]; }
+    .ui-table-compact .ui-thumb img { @apply size-7; }
+    .ui-table-compact .ui-filter-row th { @apply top-7 px-1 py-0.5; }
+    .ui-table-compact .ui-filter-input { @apply h-5 text-[10px]; }
+    .ui-table-compact.ui-table-grouped thead tr:nth-child(2) th { @apply top-7; }
+    .ui-table-compact.ui-table-grouped .ui-filter-row th { @apply top-14; }
     /* Bar di atas tabel yang punya filter kolom: keterangan di kiri, Cari dan Reset di pojok kanan. */
     .ui-filter-bar { @apply flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-slate-divider px-3 py-1.5; }
     .ui-filter-note { @apply min-w-0 text-[10.5px] text-slate-muted; }

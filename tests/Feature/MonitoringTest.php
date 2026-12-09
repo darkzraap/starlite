@@ -9,7 +9,9 @@ use App\Support\Roles;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
+use ZipArchive;
 
 class MonitoringTest extends TestCase
 {
@@ -108,8 +110,34 @@ class MonitoringTest extends TestCase
         $this->actingAs($this->budi)->get('/rekap')->assertForbidden();
     }
 
+    public function test_rekap_export_follows_period_and_column_filter(): void
+    {
+        $admin = User::factory()->role(Roles::ADMIN)->create();
+        $this->actingAs($admin)->get('/rekap?dari=2026-12-01&sampai=2026-12-03')->assertSee(e(route('rekap.export', ['dari' => '2026-12-01', 'sampai' => '2026-12-03'])), false);
+
+        $response = $this->actingAs($admin)->get('/rekap/export?dari=2026-12-01&sampai=2026-12-03&f[sales]=budi')->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $xml = $this->sheetXml($response);
+        $this->assertStringContainsString('Rekap Akumulasi', $xml);
+        $this->assertStringContainsString('Budi Santoso', $xml);
+        $this->assertStringNotContainsString('Rina Marlina', $xml);
+
+        $this->actingAs($this->budi)->get('/rekap/export')->assertForbidden();
+    }
+
     public function test_sales_cannot_open_monitoring(): void
     {
         $this->actingAs($this->budi)->get('/attendance')->assertForbidden();
+    }
+
+    /** Isi sheet pertama dari unduhan Excel. */
+    private function sheetXml(TestResponse $response): string
+    {
+        $zip = new ZipArchive;
+        $zip->open($response->baseResponse->getFile()->getPathname());
+        $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+
+        return $xml;
     }
 }

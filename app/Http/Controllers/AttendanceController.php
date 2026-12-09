@@ -148,6 +148,9 @@ class AttendanceController extends Controller
                     || $izinToday->contains(strtolower($s->username)))->count(),
                 'belumOut' => $counts['belum-out'],
                 'izin' => $izinToday->count(),
+                // Sales yang sudah mengirim evidence minimal 1 ODP, dan yang hanya mengisi alasan tidak berkunjung.
+                'evidence' => $records->filter(fn (Attendance $a) => $a->odpDone()->isNotEmpty())->count(),
+                'alasan' => $records->filter(fn (Attendance $a) => filled($a->odp_skip_reason) && $a->odpDone()->isEmpty())->count(),
             ],
         ];
     }

@@ -23,6 +23,7 @@
                 </select>
                 <noscript><button type="submit" class="ui-btn">Tampilkan</button></noscript>
                 <button type="button" class="ui-btn ui-btn-touch" data-copy="{{ $rekapText }}">Salin rekap</button>
+                <a href="{{ route('gaji.export', request()->except(['page', 'sales'])) }}" class="ui-btn ui-btn-touch" data-no-loading title="Unduh Excel rincian gaji bulan ini, sesuai filter kolom yang sedang dipakai">Unduh Excel</a>
             </form>
         </div>
         <dl class="grid grid-cols-2 divide-x divide-y divide-slate-divider sm:grid-cols-4 sm:divide-y-0">

@@ -52,6 +52,17 @@ class PicStatsTest extends TestCase
             ->assertSee('Yoga Pratama');
     }
 
+    public function test_pic_stats_can_be_copied_to_whatsapp(): void
+    {
+        $admin = User::factory()->role(Roles::ADMIN)->create();
+        $html = $this->actingAs($admin)->get('/statistik-pic?date=2026-12-07')->assertOk()->assertSee('Salin WhatsApp')->getContent();
+
+        $this->assertStringContainsString('STATISTIK KEHADIRAN PER PIC', $html);
+        $this->assertStringContainsString('Sales: *4* | Hadir: *2* (50%)', $html);
+        $this->assertStringContainsString('*PIC Arya* - hadir 2/2 (100%)', $html);
+        $this->assertStringNotContainsString('Sudah pulang', $html);
+    }
+
     public function test_only_admin_can_open_pic_stats(): void
     {
         foreach ([Roles::PIC, Roles::SALES] as $role) {
