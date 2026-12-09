@@ -105,7 +105,8 @@ class PermissionAccessTest extends TestCase
     {
         $html = $this->actingAs($this->superAdmin())->get('/attendance')->assertOk()->getContent();
 
-        $this->assertStringNotContainsString('Ringkasan', $html);
+        // Ringkasan semua sales (rentang tanggal) ada di atas Attendance Harian.
+        $this->assertLessThan(strpos($html, '>Attendance Harian<'), strpos($html, 'href="'.route('attendance.overview').'"'));
         foreach (['Data Harian', 'Data Pengajuan Izin &amp; Absensi Manual', 'Data Keseluruhan &amp; Gaji Sales', 'Hak Akses'] as $label) {
             $this->assertStringContainsString($label, $html);
         }

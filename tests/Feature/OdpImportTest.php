@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Imports\OdpImport;
 use App\Models\Odp;
 use App\Models\OdpPort;
 use App\Models\Station;
@@ -57,6 +58,20 @@ class OdpImportTest extends TestCase
         $this->assertSame(['Dismantle', null], [$port->status, $port->id_pelanggan]);
         $this->assertSame(-6.9, $odp->refresh()->latitude);
         $this->assertSame(2, OdpPort::query()->count());
+    }
+
+    public function test_sn_ont_can_hold_many_serial_numbers_but_id_pelanggan_stays_short(): void
+    {
+        $serials = collect(range(1, 25))->map(fn (int $n) => sprintf('ZTEGC%07d', $n))->implode(' / ');
+        $this->assertGreaterThan(60, strlen($serials));
+
+        $this->import(["1;ODP-1;ODC-1;1;Terisi;ID001;{$serials};;;"])->assertSessionHas('status');
+        $this->assertSame($serials, OdpPort::query()->sole()->sn_ont);
+        $this->get("/odp/{$this->station->id}")->assertOk()->assertSee('ZTEGC0000025');
+
+        $this->import(['1;ODP-1;ODC-1;1;Terisi;'.str_repeat('9', 61).';SN001;;;'])->assertSessionHas('error');
+        $this->import(['1;ODP-1;ODC-1;1;Terisi;ID001;'.str_repeat('Z', OdpImport::MAX_SN_ONT + 1).';;;'])->assertSessionHas('error');
+        $this->assertSame($serials, OdpPort::query()->sole()->sn_ont);
     }
 
     public function test_station_list_totals_coordinates_and_ports_per_column(): void

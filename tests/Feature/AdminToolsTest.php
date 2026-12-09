@@ -55,7 +55,7 @@ class AdminToolsTest extends TestCase
 
         GpsTrack::query()->create(['attendance_legacy_id' => $in->legacy_id, 'username' => 'budi', 'tanggal' => '2026-12-05', 'status_koneksi' => 'CONNECTED']);
 
-        $this->manual(['type' => 'OUT', 'jam' => '18:15', 'aktual_wo' => 2, 'aktual_hc' => 1, 'pending_wo' => 0, 'cid' => "C-1, C-2\nC-3"])->assertSessionHas('status');
+        $this->manual(['type' => 'OUT', 'jam' => '18:15', 'aktual_wo' => 2, 'aktual_hc' => 1, 'cid' => "C-1, C-2\nC-3"])->assertSessionHas('status');
         $out = $in->fresh();
         $this->assertSame('18:15:00', $out->jam_out);
         $this->assertSame('Completed', $out->status_out);

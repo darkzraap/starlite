@@ -48,17 +48,29 @@ class ClockTest extends TestCase
 
     private function clockOutPayload(array $extra = []): array
     {
-        return [
-            'stasiun_out' => ['Stasiun Bandung'], 'visit_kemana_out' => 'Pasar Baru', 'aktual_wo' => 2, 'aktual_hc' => 1, 'pending_wo' => 0,
-            'cid' => ['C-101', 'C-102', ''], 'lat' => '-6.9', 'lng' => '107.6',
-            'foto' => UploadedFile::fake()->image('selfie.jpg', 900, 1200), ...$extra,
-        ];
+        return ['lat' => '-6.9', 'lng' => '107.6', 'foto' => UploadedFile::fake()->image('selfie.jpg', 900, 1200), ...$extra];
     }
 
     public function test_sales_home_redirects_to_clock_page(): void
     {
         $this->actingAs($this->sales)->get('/')->assertRedirect('/absen');
         $this->actingAs($this->sales)->get('/absen')->assertOk()->assertSee('Clock-in sekarang');
+    }
+
+    public function test_app_can_be_installed_from_the_sales_page(): void
+    {
+        $manifest = json_decode((string) file_get_contents(public_path('manifest.json')), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(['standalone', '/'], [$manifest['display'], $manifest['scope']]);
+        foreach ($manifest['icons'] as $icon) {
+            $this->assertFileExists(public_path(ltrim($icon['src'], '/')));
+        }
+        $this->assertFileExists(public_path('sw.js'));
+        $this->assertFileExists(public_path('offline.html'));
+
+        $this->get('/login')->assertOk()->assertSee(asset('manifest.json'), false);
+        $this->actingAs($this->sales)->get('/absen')->assertOk()
+            ->assertSee(asset('manifest.json'), false)->assertSee('Install aplikasi')->assertSee('Pasang STARLITE di iPhone')
+            ->assertSee('Izinkan akses lokasi');
     }
 
     public function test_total_hc_defaults_to_current_month_and_can_be_filtered(): void
@@ -129,11 +141,13 @@ class ClockTest extends TestCase
         $this->actingAs($this->sales)->post('/absen/out', $this->clockOutPayload())->assertSessionHas('error');
 
         $this->at('2026-12-07 18:05:00');
-        $this->actingAs($this->sales)->post('/absen/out', $this->clockOutPayload(['cid' => ['C-101']]))->assertSessionHasErrors('cid');
-        $this->actingAs($this->sales)->post('/absen/out', $this->clockOutPayload())->assertRedirect('/absen')->assertSessionHas('status');
+        $this->actingAs($this->sales)->post('/absen/out', $this->clockOutPayload(['lat' => '', 'foto' => null]))->assertSessionHasErrors(['lat', 'foto']);
+        // WO, HC, dan pending tidak lagi diketik: angka yang dikirim diabaikan, aktual dihitung dari data rumah.
+        $this->actingAs($this->sales)->post('/absen/out', $this->clockOutPayload(['aktual_wo' => 9, 'aktual_hc' => 9, 'pending_wo' => 3]))
+            ->assertRedirect('/absen')->assertSessionHas('status');
 
         $a->refresh();
-        $this->assertSame(['18:05:00', 'Completed', 'C-101, C-102', 2], [$a->jam_out, $a->status_out, $a->cid_list, $a->aktual_wo]);
+        $this->assertSame(['18:05:00', 'Completed', 0, 0, 0, null, 'Stasiun Bandung'], [$a->jam_out, $a->status_out, $a->aktual_wo, $a->aktual_hc, $a->aktual_ditolak, $a->pending_wo, $a->stasiun_out]);
         Storage::disk('local')->assertExists($a->foto_out);
         $this->assertSame('COMPLETED', GpsTrack::query()->sole()->status_koneksi);
 

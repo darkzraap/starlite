@@ -181,10 +181,13 @@
     .ui-filter-input { @apply h-6 w-full min-w-14 rounded-[5px] border border-slate-edge-strong bg-surface px-1.5 text-[11px] font-medium tracking-normal text-ink normal-case outline-none placeholder:text-slate-faint focus:border-sky-action focus:ring-2 focus:ring-sky-action/12; }
 
     /* Navigasi sidebar: aktif = latar biru pucat + garis indikator 2px kiri (DESIGN.md) */
-    .ui-nav-item { @apply flex w-full items-center gap-2.5 rounded-[7px] px-2.5 py-[7px] text-[12px] font-medium text-slate-body transition-colors duration-[120ms] hover:bg-slate-divider hover:text-ink; }
-    .ui-nav-item i { @apply w-4 text-center text-[13px] text-slate-muted; }
-    .ui-nav-item[aria-current='page'] { @apply bg-sky-wash font-bold text-sky-action-deep shadow-[inset_2px_0_0_var(--color-sky-action)]; }
-    .ui-nav-item[aria-current='page'] i { @apply text-sky-action; }
+    .ui-nav-item { @apply flex w-full items-center gap-2.5 rounded-[7px] px-2.5 py-[7px] text-[12px] font-medium text-slate-body transition-colors duration-[120ms] hover:bg-sky-action hover:text-white; }
+    .ui-nav-item i { @apply w-4 text-center text-[13px] text-slate-muted transition-colors duration-[120ms]; }
+    .ui-nav-item:hover i { @apply text-white; }
+    /* Hover dan halaman aktif sama: pil biru penuh dengan teks putih. Aktif ditebalkan supaya tetap terbaca bedanya. */
+    .ui-nav-item[aria-current='page'] { @apply bg-sky-action font-bold text-white; }
+    .ui-nav-item[aria-current='page'] i { @apply text-white; }
+    .ui-nav-item:hover .ui-nav-count, .ui-nav-item[aria-current='page'] .ui-nav-count { @apply text-white; }
     /* Angka kecil merah di kanan atas label menu dan ikon bar bawah, seperti pangkat (permintaan pengguna). */
     .ui-nav-count { @apply ml-0.5 align-super text-[9.5px] leading-none font-bold text-alert-red tabular-nums; }
     .bn-item { @apply relative; }

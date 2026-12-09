@@ -52,7 +52,6 @@ class ManualAttendanceController extends Controller
             'target_closing_hc' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'aktual_wo' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'aktual_hc' => ['nullable', 'integer', 'min:0', 'max:1000'],
-            'pending_wo' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'cid' => ['nullable', 'string', 'max:2000'],
             'odp' => ['nullable', 'string', 'max:3000'],
             'alasan_odp' => ['nullable', 'string', 'max:500'],

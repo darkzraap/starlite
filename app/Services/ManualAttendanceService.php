@@ -60,7 +60,10 @@ class ManualAttendanceService
     }
 
     /**
-     * @param  array{tanggal: string, jam: string, alasan: string, stasiun?: ?string, visit_kemana?: ?string, aktual_wo?: ?int, aktual_hc?: ?int, pending_wo?: ?int, cid?: ?string, odp?: ?string, alasan_odp?: ?string}  $data
+     * WO dan HC yang diketik Admin hanya dipakai bila sales belum mencatat rumah di Kunjungan ODP.
+     * Kalau sudah ada data rumah, angkanya mengikuti data rumah seperti clock-out biasa.
+     *
+     * @param  array{tanggal: string, jam: string, alasan: string, stasiun?: ?string, visit_kemana?: ?string, aktual_wo?: ?int, aktual_hc?: ?int, cid?: ?string, odp?: ?string, alasan_odp?: ?string}  $data
      */
     public function clockOut(User $admin, User $sales, array $data): Attendance
     {
@@ -83,8 +86,10 @@ class ManualAttendanceService
         $cids = collect(preg_split('/[,\n]/', (string) ($data['cid'] ?? '')))->map(fn ($c) => trim($c))->filter()->implode(', ');
 
         $odps = $this->visits->findCodes(self::codes($data['odp'] ?? null));
+        $houses = $record->load('odpVisits.houses')->houseCounts();
+        $fromHouses = $houses['rumah'] > 0;
 
-        DB::transaction(function () use ($record, $admin, $data, $time, $cids, $odps) {
+        DB::transaction(function () use ($record, $admin, $data, $time, $cids, $odps, $houses, $fromHouses) {
             $record->update([
                 'jam_out' => $time,
                 'status_out' => 'Completed',
@@ -93,10 +98,12 @@ class ManualAttendanceService
                 'foto_out' => null,
                 'stasiun_out' => trim((string) ($data['stasiun'] ?? '')) ?: $record->stasiun_in,
                 'visit_kemana_out' => trim((string) ($data['visit_kemana'] ?? '')) ?: null,
-                'aktual_wo' => $data['aktual_wo'] ?? null,
-                'aktual_hc' => $data['aktual_hc'] ?? null,
-                'pending_wo' => $data['pending_wo'] ?? null,
-                'cid_list' => $cids ?: null,
+                'aktual_wo' => $fromHouses ? $houses['wo'] : ($data['aktual_wo'] ?? null),
+                'aktual_hc' => $fromHouses ? $houses['hc'] : ($data['aktual_hc'] ?? null),
+                'aktual_ditolak' => $fromHouses ? $houses['ditolak'] : null,
+                // CID dari rumah WO dan HC digabung dengan CID yang diketik Admin.
+                'cid_list' => collect(explode(', ', (string) OdpHouseService::cidList($record)))->merge(explode(', ', $cids))
+                    ->filter()->unique(fn (string $cid) => strtoupper($cid))->implode(', ') ?: null,
             ]);
             if (filled($data['alasan_odp'] ?? null)) {
                 $record->update(['odp_skip_reason' => trim($data['alasan_odp']), 'odp_skip_at' => now()]);

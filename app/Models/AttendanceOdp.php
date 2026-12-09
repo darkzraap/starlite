@@ -5,12 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Satu ODP dalam kunjungan sales pada satu absensi.
  * planned: dipilih saat clock-in. removed_at: dihapus sales dari daftar kunjungan.
  * evidence_at: foto dan lokasi di dekat ODP sudah terkirim (atau dicatat Admin lewat absen manual).
  * ports: salinan status tiap port ODP saat evidence dikirim.
+ * houses: rumah yang dikunjungi di sekitar ODP ini, dicatat setelah evidence terkirim.
  */
 #[Fillable([
     'attendance_id', 'odp_id', 'kode', 'stasiun', 'odp_lat', 'odp_lng', 'planned', 'removed_at',
@@ -42,6 +44,11 @@ class AttendanceOdp extends Model
     public function odp(): BelongsTo
     {
         return $this->belongsTo(Odp::class);
+    }
+
+    public function houses(): HasMany
+    {
+        return $this->hasMany(OdpHouse::class)->orderBy('id');
     }
 
     public function isActive(): bool

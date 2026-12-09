@@ -11,6 +11,12 @@
         ],
         "createdAt": "2026-12-07T03:02:02.590Z",
         "reason": "DESIGN.md Navigation spec: sidebar active item uses 'garis indikator 2px di sisi kiri' (sky-wash bg + sky-action-deep text); ported from the old Styles.html nav item"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "jakarta sans\",-apple-system,blinkmacsystemfont,sans-serif",
+        "createdAt": "2026-12-09T08:14:46.325Z",
+        "reason": "Claude: this is the exact body stack DESIGN.md declares (Plus Jakarta Sans with -apple-system, BlinkMacSystemFont, sans-serif); the hook split the quoted family name"
       }
     ]
   }

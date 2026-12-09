@@ -56,7 +56,7 @@ class AttendanceExportTest extends TestCase
         $response = $this->actingAs($admin)->get(route('attendance.export', ['date' => '2026-12-07']))->assertOk();
         $this->assertStringContainsString('attendance-harian-2026-12-07', $response->headers->get('content-disposition'));
 
-        [1 => $absensi, 2 => $odp, 3 => $missing, 4 => $summary] = $this->sheets($response);
+        [1 => $absensi, 2 => $odp, 3 => $houses, 4 => $missing, 5 => $summary] = $this->sheets($response);
         $this->assertStringContainsString('Budi Telat', $absensi);
         $this->assertStringContainsString('Rina Tepat', $absensi);
         $this->assertStringContainsString('Jam clock-in', $absensi);
@@ -64,6 +64,7 @@ class AttendanceExportTest extends TestCase
         $this->assertStringContainsString('C-77', $absensi);
         $this->assertStringContainsString('ODP-ZX-1', $odp);
         $this->assertStringContainsString('Dikunjungi', $odp);
+        $this->assertStringContainsString('Alasan tidak berminat', $houses);
         $this->assertStringContainsString('Tono Absen', $missing);
         $this->assertStringContainsString('Arya', $summary);
     }
@@ -79,7 +80,7 @@ class AttendanceExportTest extends TestCase
         $filtered = $this->sheets($this->actingAs($admin)->get(route('attendance.export', ['date' => '2026-12-07', 'f' => ['sales' => 'rina']])));
         $this->assertStringContainsString('Rina Tepat', $filtered[1]);
         $this->assertStringNotContainsString('Budi Telat', $filtered[1]);
-        $this->assertStringContainsString('Filter kolom sales: rina', $filtered[4]);
+        $this->assertStringContainsString('Filter kolom sales: rina', $filtered[5]);
     }
 
     public function test_pic_only_exports_their_own_sales(): void

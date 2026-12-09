@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Masuk · STARLITE - DADS</title>
     <link rel="icon" type="image/png" href="{{ asset('images/starlitelogo.png') }}">
+    @include('partials.pwa-head')
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

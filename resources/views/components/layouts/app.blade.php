@@ -3,11 +3,13 @@
     $isSales = $me->hasRole(\App\Support\Roles::SALES);
     // 'can' = permission yang dibutuhkan, 'sales' = hanya untuk akun Sales, 'all' = semua akun (Sales membukanya dari tombol di header).
     $nav = collect([
+        ['route' => 'attendance.overview', 'match' => 'attendance.overview', 'label' => 'Ringkasan', 'short' => 'Ringkasan', 'icon' => 'fa-chart-column', 'can' => 'dashboard.view', 'section' => 'Data Harian'],
         ['route' => 'attendance.index', 'match' => 'attendance.index', 'label' => 'Attendance Harian', 'short' => 'Harian', 'icon' => 'fa-calendar-check', 'can' => 'dashboard.view', 'section' => 'Data Harian'],
-        ['route' => 'attendance.odp-history', 'match' => 'attendance.odp-history', 'label' => 'Histori Kunjungan ODP', 'short' => 'Kunjungan', 'icon' => 'fa-location-dot', 'can' => 'dashboard.view', 'section' => 'Data Harian'],
         ['route' => 'attendance.missing', 'match' => 'attendance.missing', 'label' => 'Belum Clock-In', 'short' => 'Belum In', 'icon' => 'fa-user-clock', 'can' => 'dashboard.view', 'section' => 'Data Harian'],
         ['route' => 'peta.index', 'match' => 'peta.*', 'label' => 'Peta Rute', 'short' => 'Peta', 'icon' => 'fa-map-location-dot', 'can' => 'dashboard.view', 'section' => 'Data Harian'],
         ['route' => 'pic-stats.index', 'match' => 'pic-stats.*', 'label' => 'Statistik PIC', 'short' => 'PIC', 'icon' => 'fa-people-group', 'can' => 'gaji.view', 'section' => 'Data Harian'],
+        ['route' => 'attendance.odp-history', 'match' => 'attendance.odp-history', 'label' => 'Histori Kunjungan ODP', 'short' => 'Kunjungan', 'icon' => 'fa-location-dot', 'can' => 'dashboard.view', 'section' => 'Histori ODP & Rumah'],
+        ['route' => 'attendance.prospects', 'match' => 'attendance.prospects', 'label' => 'Prospek Rumah', 'short' => 'Prospek', 'icon' => 'fa-house-user', 'can' => 'dashboard.view', 'section' => 'Histori ODP & Rumah'],
         ['route' => 'izin.index', 'match' => 'izin.index', 'label' => 'Pengajuan Izin', 'short' => 'Izin', 'icon' => 'fa-envelope-open-text', 'can' => ['izin.approve', 'izin.view-all'], 'section' => 'Data Pengajuan Izin & Absensi Manual'],
         ['route' => 'manual.index', 'match' => 'manual.*', 'label' => 'Absen Manual', 'short' => 'Manual', 'icon' => 'fa-pen-to-square', 'can' => 'attendance.manual', 'section' => 'Data Pengajuan Izin & Absensi Manual'],
         ['route' => 'rekap.index', 'match' => 'rekap.*', 'label' => 'Rekap Akumulasi', 'short' => 'Rekap', 'icon' => 'fa-table-list', 'can' => 'dashboard.view', 'section' => 'Data Keseluruhan & Gaji Sales'],
@@ -43,6 +45,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'STARLITE' }} · STARLITE</title>
     <link rel="icon" type="image/png" href="{{ asset('images/starlitelogo.png') }}">
+    @include('partials.pwa-head')
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

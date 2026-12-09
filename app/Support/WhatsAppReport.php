@@ -23,13 +23,16 @@ final class WhatsAppReport
     public static function attendance(Collection $rows, array $picByUsername, CarbonImmutable $date): string
     {
         $out = $rows->filter(fn (Attendance $a) => (bool) $a->jam_out)->count();
+        $late = $rows->filter(fn (Attendance $a) => $a->isLateOut())->count();
         $text = self::header('LAPORAN ATTENDANCE HARIAN', $date)
             ."*RINGKASAN KEHADIRAN*\n"
             ."- Clock-in: *{$rows->count()} sales*\n"
             .'- Tepat waktu: *'.$rows->where('status_in', 'On Time')->count()."*\n"
             .'- Terlambat: *'.$rows->where('status_in', 'Late')->count()."*\n"
-            ."- Clock-out: *{$out}*\n"
+            ."- Clock-out: *{$out}*".($late ? " ({$late} susulan)" : '')."\n"
             .'- Belum clock-out: *'.($rows->count() - $out)."*\n"
+            .'- Rumah: *'.$rows->sum(fn (Attendance $a) => $a->odpHouses()->count()).'* | WO: *'.(int) $rows->sum('aktual_wo')
+            .'* | HC: *'.(int) $rows->sum('aktual_hc').'* | Ditolak: *'.(int) $rows->sum('aktual_ditolak')."*\n"
             .self::RULE."\n\n";
 
         if ($rows->isEmpty()) {
@@ -41,16 +44,22 @@ final class WhatsAppReport
             $text .= "PIC {$pic}\n\n";
             foreach ($members->values() as $i => $a) {
                 $val = fn ($v) => ($v === null || $v === '') ? '-' : $v;
+                $houses = $a->houseCounts();
                 $text .= ($i + 1).". *{$a->nama_sales}* (".($a->status_sales ?: 'Sales').' | '.($a->provinsi ?: '-').")\n"
                     .'   Stasiun   : '.($a->stasiun_in ?: $a->stasiun ?: '-')."\n"
                     .'   Wilayah   : '.$val($a->visit_kemana_in)."\n"
                     .'   Clock-in  : '.self::hm($a->jam_in).' - '.match ($a->status_in) {
                         'On Time' => 'Tepat waktu', 'Late' => 'Terlambat', default => '-'
                     }."\n"
-                    .'   Clock-out : '.self::hm($a->jam_out).' - '.($a->jam_out ? 'Sudah clock-out' : 'Belum clock-out')."\n"
+                    .'   Clock-out : '.self::hm($a->jam_out).' - '.match (true) {
+                        ! $a->jam_out => 'Belum clock-out',
+                        $a->isLateOut() => 'Clock-out susulan '.$a->late_out_at?->timezone(Timezone::forProvinsi($a->provinsi)['tz'])->translatedFormat('j M'),
+                        default => 'Sudah clock-out',
+                    }."\n"
                     .'   Durasi    : '.self::duration($a)."\n"
-                    ."   WO : target *{$val($a->target_visit)}* | realisasi *{$val($a->aktual_wo)}* | pending *{$val($a->pending_wo)}*\n"
+                    ."   WO : target *{$val($a->target_visit)}* | realisasi *{$val($a->aktual_wo)}*\n"
                     ."   HC : target *{$val($a->target_closing_hc)}* | realisasi *{$val($a->aktual_hc)}*\n"
+                    .($houses['rumah'] ? "   Rumah : *{$houses['rumah']}* | ditolak *{$houses['ditolak']}* ({$houses['prospek']} prospek)\n" : '')
                     .'   ODP : plan *'.$a->odpPlan()->count().'* | evidence *'.$a->odpDone()->count().'*'
                     .($a->odp_skip_reason ? ' | tidak berkunjung: '.$a->odp_skip_reason : '')."\n\n";
             }
@@ -179,9 +188,10 @@ final class WhatsAppReport
     }
 
     /** Lama kerja dari clock-in sampai clock-out, mis. "8 jam 15 menit". */
+    /** Clock-out susulan terjadi di hari berikutnya, jadi tidak punya durasi kerja. */
     public static function duration(Attendance $a): string
     {
-        if (! $a->jam_in || ! $a->jam_out) {
+        if (! $a->jam_in || ! $a->jam_out || $a->isLateOut()) {
             return '-';
         }
         $minutes = (strtotime($a->jam_out) - strtotime($a->jam_in)) / 60;

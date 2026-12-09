@@ -1,5 +1,7 @@
 // Peta plan vs aktual ODP (Attendance Harian > Lihat Maps). Data titik ada di <script id="odpPlanData">.
 // Filter per sales dan per kategori berjalan di browser; peta menyesuaikan ke titik yang tampil.
+// Rumah yang dicatat sales tampil sebagai titik kecil bertepi gelap di posisi GPS saat dicatat,
+// dengan garis dari ODP-nya ke rumah itu (warna garis = hasil rumah).
 
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -9,10 +11,11 @@ const root = document.querySelector('[data-odp-plan-map]');
 const data = document.getElementById('odpPlanData');
 
 if (root && data) {
-    const { points, sales } = JSON.parse(data.textContent);
+    const { points, houses = [], sales } = JSON.parse(data.textContent);
     const byId = new Map(sales.map((s) => [s.id, s]));
     const FILL = { visited: color('hadir-green'), extra: color('telat-amber'), missed: color('belum-red'), removed: color('slate-faint') };
     const ink = color('ink');
+    const HOUSE = { HC: color('hadir-green'), WO: color('sky-action'), Ditolak: color('belum-red') };
 
     const map = L.map('odpPlanMap', { zoomControl: true }).setView([-2.5, 118], 5);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -24,6 +27,7 @@ if (root && data) {
     const evidenceLayer = L.layerGroup().addTo(map);
 
     const boxes = [...root.querySelectorAll('[data-plan-category]')];
+    const houseBox = root.querySelector('[data-plan-houses]');
     const picks = [...root.querySelectorAll('[data-plan-pick]')];
     const allBtn = root.querySelector('[data-plan-all]');
     const detail = root.querySelector('[data-plan-detail]');
@@ -63,6 +67,38 @@ if (root && data) {
         return wrap;
     }
 
+    const houseLabel = (h) => `Rumah ${h.no} · Sales: ${h.nama}`;
+    function housePopup(h) {
+        const wrap = el('div', undefined, 'min-w-[200px] space-y-0.5 text-[11.5px] text-slate-body');
+        const title = el('div', `Rumah ${h.no} · `, 'font-semibold text-ink');
+        title.append(el('span', h.kode, 'font-mono'));
+        wrap.append(title, el('div', `Sales: ${h.nama}`, 'font-semibold text-ink'));
+        const result = el('div', h.tolak ? `${h.hasil} · ${h.tolak}` : h.hasil, 'font-semibold');
+        result.style.color = HOUSE[h.hasil];
+        wrap.append(result);
+        if (h.detail) wrap.append(el('div', h.detail));
+        if (h.catatan) wrap.append(el('div', `Catatan: ${h.catatan}`, 'text-slate-muted'));
+        const meta = [`Dicatat ${h.jam}`];
+        if (h.jarak !== null) meta.push(`${h.jarak} m dari ODP`);
+        if (h.akurasi !== null) meta.push(`akurasi ±${h.akurasi} m`);
+        wrap.append(el('div', meta.join(' · '), 'text-slate-muted'));
+        const links = el('div', undefined, 'pt-1');
+        links.append(mapsLink(h.lat, h.lng, 'Buka di Google Maps'));
+        wrap.append(links);
+        return wrap;
+    }
+    const houseMarkers = houses.map((h) => ({
+        h,
+        marker: L.circleMarker([h.lat, h.lng], {
+            renderer, radius: 5, weight: 2, color: ink, fillColor: HOUSE[h.hasil] || ink, fillOpacity: 1, bubblingMouseEvents: false,
+        })
+            .bindTooltip(houseLabel(h), { direction: 'top', offset: [0, -6] })
+            .bindPopup(() => housePopup(h)),
+        line: h.odp_lat === null || h.odp_lng === null ? null : L.polyline([[h.odp_lat, h.odp_lng], [h.lat, h.lng]], {
+            renderer, color: HOUSE[h.hasil] || ink, weight: 2, opacity: 0.8, interactive: false,
+        }),
+    }));
+
     // Titik yang dihapus sales digambar dulu, supaya tidak menutupi titik lain di posisi yang sama.
     const order = { removed: 0, missed: 1, extra: 2, visited: 3 };
     const markers = [...points].sort((a, b) => order[a.cat] - order[b.cat]).map((p) => ({
@@ -81,6 +117,9 @@ if (root && data) {
         const counts = { visited: 0, extra: 0, missed: 0, removed: 0 };
         layer.clearLayers();
         evidenceLayer.clearLayers();
+        const shownHouses = houseMarkers.filter(({ h }) => !current || h.sales === current);
+        // Garis ODP ke rumah digambar paling awal, supaya berada di bawah semua titik.
+        if (houseBox?.checked) shownHouses.forEach(({ line }) => line?.addTo(evidenceLayer));
 
         markers.forEach(({ p, marker }) => {
             if (current && p.sales !== current) return;
@@ -93,6 +132,9 @@ if (root && data) {
                 L.circleMarker([p.ev_lat, p.ev_lng], { renderer, radius: 3.5, weight: 1, color: '#fff', fillColor: ink, fillOpacity: 1, interactive: false }).addTo(evidenceLayer);
             }
         });
+        // Rumah digambar setelah ODP supaya titik kecilnya tidak tertutup titik ODP.
+        counts.house = shownHouses.length;
+        if (houseBox?.checked) shownHouses.forEach(({ marker }) => marker.addTo(layer));
         root.querySelectorAll('[data-plan-count]').forEach((n) => (n.textContent = String(counts[n.dataset.planCount])));
 
         picks.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.planPick) === current)));
@@ -115,6 +157,7 @@ if (root && data) {
         const mine = points.filter((p) => p.sales === current);
         const plan = mine.filter((p) => p.jenis === 'Plan');
         const actual = mine.filter((p) => p.cat === 'visited' || p.cat === 'extra');
+        const myHouses = houseMarkers.filter(({ h }) => h.sales === current);
 
         const column = (title, list, empty) => {
             const box = el('div', undefined, 'min-w-0');
@@ -145,8 +188,32 @@ if (root && data) {
 
         const head = el('p', undefined, 'mb-2 font-semibold text-ink');
         head.append(document.createTextNode(s.nama), el('span', ` · ${s.stasiun || '-'}`, 'font-normal text-slate-muted'));
-        const grid = el('div', undefined, 'grid grid-cols-2 gap-3');
-        grid.append(column(`Plan (${plan.length})`, plan, 'Tidak ada ODP plan.'), column(`Aktual (${actual.length})`, actual, 'Belum ada ODP yang dikunjungi.'));
+        const houseColumn = () => {
+            const box = el('div', undefined, 'col-span-2 min-w-0 sm:col-span-1');
+            box.append(el('p', `Rumah (${myHouses.length})`, 'ui-stat-label mb-1'));
+            if (!myHouses.length) {
+                box.append(el('p', 'Belum ada rumah dengan lokasi.', 'text-slate-muted'));
+                return box;
+            }
+            const ul = el('ul', undefined, 'space-y-0.5');
+            myHouses.forEach(({ h, marker }) => {
+                const li = el('li', undefined, 'flex items-center gap-1.5');
+                const dot = el('i', undefined, 'inline-block size-2 shrink-0 rounded-full');
+                dot.style.background = HOUSE[h.hasil];
+                const name = el('button', `Rumah ${h.no}`, 'font-semibold text-ink hover:text-sky-action-deep');
+                name.type = 'button';
+                name.addEventListener('click', () => {
+                    map.setView([h.lat, h.lng], Math.max(map.getZoom(), 18));
+                    if (layer.hasLayer(marker)) marker.openPopup();
+                });
+                li.append(dot, name, el('span', `${h.kode} · ${h.tolak || h.hasil}`, 'truncate text-[10.5px] text-slate-muted'));
+                ul.append(li);
+            });
+            box.append(ul);
+            return box;
+        };
+        const grid = el('div', undefined, 'grid grid-cols-2 gap-3 sm:grid-cols-3');
+        grid.append(column(`Plan (${plan.length})`, plan, 'Tidak ada ODP plan.'), column(`Aktual (${actual.length})`, actual, 'Belum ada ODP yang dikunjungi.'), houseColumn());
         const parts = [head, grid];
         if (s.skip) parts.push(el('p', `Tidak berkunjung: ${s.skip}`, 'mt-2 font-semibold text-telat-amber'));
         if (s.unlocated) parts.push(el('p', `${s.unlocated} ODP tanpa koordinat tidak tampil di peta.`, 'mt-1 text-telat-amber'));
@@ -163,6 +230,7 @@ if (root && data) {
         render(true);
     });
     boxes.forEach((b) => b.addEventListener('change', () => render(false)));
+    houseBox?.addEventListener('change', () => render(false));
 
     root.querySelector('[data-plan-search]')?.addEventListener('input', (e) => {
         const q = e.target.value.trim().toLowerCase();

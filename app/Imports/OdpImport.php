@@ -47,6 +47,9 @@ class OdpImport extends ImportTarget
     private array $seen = [];
 
     /** Kolom port yang disimpan di peta $ports, urut sesuai isi tiap entri. */
+    /** SN ONT bisa berisi beberapa nomor seri sekaligus, jadi batasnya jauh lebih longgar dari ID Pelanggan. */
+    public const MAX_SN_ONT = 10000;
+
     private const PORT_FIELDS = ['id', 'odp_id', 'port', 'status', 'id_pelanggan', 'sn_ont', 'remark'];
 
     /** @var array<string, list<mixed>> "KODE|port" => isi port tersimpan (PORT_FIELDS), supaya pencarian tidak satu query per baris */
@@ -198,7 +201,7 @@ class OdpImport extends ImportTarget
 
         $status = $this->status($row);
         $customer = $this->identifier($row, 'ID Pelanggan');
-        $serial = $this->identifier($row, 'SN ONT');
+        $serial = $this->identifier($row, 'SN ONT', self::MAX_SN_ONT);
         $remark = $row->text('Remark', max: 500);
 
         if ($kode !== null && $odc !== null && $station !== null) {
@@ -299,9 +302,9 @@ class OdpImport extends ImportTarget
         return $value === null ? null : round($value, 7);
     }
 
-    private function identifier(RowContext $row, string $column): ?string
+    private function identifier(RowContext $row, string $column, int $max = 60): ?string
     {
-        $value = $row->text($column, max: 60);
+        $value = $row->text($column, max: $max);
         if ($value !== null && preg_match('/^\d+([.,]\d+)?E\+\d+$/i', $value)) {
             $row->errors[] = "{$column}: angka sudah diubah Excel ({$value}). Format sel sebagai Teks lalu isi ulang";
         }

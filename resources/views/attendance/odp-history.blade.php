@@ -2,7 +2,7 @@
     $fmt = fn ($n) => number_format($n, 0, ',', '.');
     $keep = request()->except('page');
 @endphp
-<x-layouts.app title="Histori Kunjungan ODP" breadcrumb="Data Harian">
+<x-layouts.app title="Histori Kunjungan ODP" breadcrumb="Histori ODP & Rumah">
     <section class="ui-card" aria-labelledby="odpHistoryTitle">
         <form method="GET" class="ui-card-head flex-wrap" role="search">
             <div>
@@ -21,10 +21,12 @@
                 @if ($keep)<a href="{{ route('attendance.odp-history') }}" class="ui-btn ui-btn-touch">Reset</a>@endif
             </div>
         </form>
-        <dl class="grid grid-cols-2 divide-x divide-y divide-slate-divider border-b border-slate-divider sm:grid-cols-4 sm:divide-y-0">
+        <dl class="grid grid-cols-2 divide-x divide-y divide-slate-divider border-b border-slate-divider sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
             <div class="ui-stat"><dt class="ui-stat-label">Kunjungan ODP</dt><dd class="ui-stat-value">{{ $fmt($summary['visits']) }}</dd><dd class="ui-stat-sub">ODP ber-evidence</dd></div>
             <div class="ui-stat"><dt class="ui-stat-label">Sales</dt><dd class="ui-stat-value">{{ $fmt($summary['sales']) }}</dd><dd class="ui-stat-sub">yang tercatat</dd></div>
-            <div class="ui-stat"><dt class="ui-stat-label">Hasil HC</dt><dd class="ui-stat-value">{{ $fmt($summary['hc']) }}</dd><dd class="ui-stat-sub">total realisasi</dd></div>
+            <div class="ui-stat"><dt class="ui-stat-label">Rumah</dt><dd class="ui-stat-value">{{ $fmt($summary['rumah']) }}</dd><dd class="ui-stat-sub">dikunjungi di sekitar ODP</dd></div>
+            <div class="ui-stat"><dt class="ui-stat-label">Hasil HC</dt><dd class="ui-stat-value">{{ $fmt($summary['hc']) }}</dd><dd class="ui-stat-sub">WO {{ $fmt($summary['wo']) }}</dd></div>
+            <div class="ui-stat"><dt class="ui-stat-label">Ditolak</dt><dd class="ui-stat-value">{{ $fmt($summary['ditolak']) }}</dd><dd class="ui-stat-sub">{{ $fmt($summary['prospek']) }} prospek bisa dikunjungi lagi</dd></div>
             <div class="ui-stat"><dt class="ui-stat-label">Tidak berkunjung</dt><dd class="ui-stat-value {{ $summary['skipped'] ? 'text-telat-amber' : '' }}">{{ $fmt($summary['skipped']) }}</dd><dd class="ui-stat-sub">hari dengan alasan</dd></div>
         </dl>
 
@@ -39,12 +41,15 @@
                             <th data-filter="odp" data-filter-label="Kode ODP dikunjungi">ODP aktual dikunjungi</th>
                             <th class="num">Total kunjungan</th>
                             <th data-filter="sales">Nama sales</th>
+                            <th class="num">Rumah</th>
+                            <th data-filter="wo" class="num">WO</th>
                             <th data-filter="hc" class="num">Hasil HC</th>
+                            <th data-filter="ditolak" data-filter-label="Rumah ditolak" class="num">Ditolak</th>
                             <th>Detail</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @include('partials.filter-empty', ['rows' => $rows, 'colspan' => 6])
+                        @include('partials.filter-empty', ['rows' => $rows, 'colspan' => 9])
                         @foreach ($rows as $a)
                             @php $done = $a->odpDone(); @endphp
                             <tr>
@@ -63,7 +68,10 @@
                                     <span class="block font-semibold text-ink">{{ $a->nama_sales }}</span>
                                     <span class="mono text-[10.5px] text-slate-muted">{{ $a->username }}</span>
                                 </td>
+                                <td class="num">{{ $a->odpHouses()->count() ?: '-' }}</td>
+                                <td class="num">{{ $a->aktual_wo ?? ($a->jam_out ? 0 : '-') }}</td>
                                 <td class="num">{{ $a->aktual_hc ?? ($a->jam_out ? 0 : '-') }}</td>
+                                <td class="num">{{ $a->aktual_ditolak ?? ($a->jam_out ? 0 : '-') }}</td>
                                 <td class="whitespace-nowrap">@include('attendance._odp-detail', ['a' => $a])</td>
                             </tr>
                         @endforeach

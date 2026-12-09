@@ -11,6 +11,8 @@
         $badge = ['Dikunjungi' => 'ui-badge-hadir', 'Tidak dikunjungi' => 'ui-badge-belum', 'Belum ada evidence' => 'ui-badge-telat', 'Dihapus dari kunjungan' => ''];
         $dialogId = 'odpDetail'.$a->id;
         $portBadge = ['Terisi' => 'ui-badge-sky', 'Kosong' => '', 'Isolir' => 'ui-badge-telat', 'Dismantle' => 'ui-badge-belum'];
+        $houseBadge = [\App\Models\OdpHouse::WO => 'ui-badge-sky', \App\Models\OdpHouse::HC => 'ui-badge-hadir', \App\Models\OdpHouse::DITOLAK => 'ui-badge-belum'];
+        $houseTotal = $a->odpHouses()->count();
     @endphp
     <button type="button" class="ui-btn mt-1 h-6! px-2! text-[10.5px]!" data-dialog-open="{{ $dialogId }}">Detail ODP</button>
 
@@ -22,6 +24,7 @@
                     {{ $a->tanggal->translatedFormat('l, d M Y') }} ·
                     plan <span class="tabular-nums">{{ $a->odpPlan()->count() }}</span> ·
                     dikunjungi <span class="tabular-nums">{{ $a->odpDone()->count() }}</span>
+                    @if ($houseTotal) · <span class="tabular-nums">{{ $houseTotal }}</span> rumah @endif
                 </p>
             </div>
             <div class="flex shrink-0 gap-1.5">
@@ -95,7 +98,7 @@
                                                         <td class="px-2 py-1 text-right tabular-nums">{{ $port['port'] }}</td>
                                                         <td class="px-2 py-1"><span class="ui-badge {{ $portBadge[$port['status']] ?? '' }}">{{ $port['status'] }}</span></td>
                                                         <td class="mono px-2 py-1 whitespace-nowrap">{{ $port['id_pelanggan'] ?: '-' }}</td>
-                                                        <td class="mono px-2 py-1 whitespace-nowrap">{{ $port['sn_ont'] ?: '-' }}</td>
+                                                        <td class="mono max-w-56 px-2 py-1 break-all">{{ $port['sn_ont'] ?: '-' }}</td>
                                                         <td class="px-2 py-1 text-slate-muted">{{ $port['remark'] ?: '-' }}</td>
                                                     </tr>
                                                 @endforeach
@@ -105,6 +108,51 @@
                                 </div>
                             @elseif ($v->hasEvidence())
                                 <p class="text-slate-faint">Status port tidak tercatat untuk evidence ini.</p>
+                            @endif
+                            @if ($v->houses->isNotEmpty())
+                                <div class="pt-1">
+                                    <p class="text-slate-muted">
+                                        Rumah dikunjungi <span class="font-semibold tabular-nums text-slate-body">{{ $v->houses->count() }}</span>
+                                        · WO <span class="font-semibold tabular-nums text-slate-body">{{ $v->houses->where('hasil', \App\Models\OdpHouse::WO)->count() }}</span>
+                                        · HC <span class="font-semibold tabular-nums text-slate-body">{{ $v->houses->where('hasil', \App\Models\OdpHouse::HC)->count() }}</span>
+                                        · Ditolak <span class="font-semibold tabular-nums text-slate-body">{{ $v->houses->where('hasil', \App\Models\OdpHouse::DITOLAK)->count() }}</span>
+                                    </p>
+                                    <div class="mt-1 overflow-x-auto rounded-md border border-slate-edge">
+                                        <table class="w-full text-left text-[11px]">
+                                            <thead>
+                                                <tr class="border-b border-slate-divider bg-page-ground text-[10px] font-semibold tracking-[.04em] text-slate-muted uppercase">
+                                                    <th class="px-2 py-1 text-right">Rumah</th><th class="px-2 py-1">Hasil</th><th class="px-2 py-1">Keterangan</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-divider">
+                                                @foreach ($v->houses as $house)
+                                                    <tr class="align-top">
+                                                        <td class="px-2 py-1 text-right tabular-nums">{{ $loop->iteration }}</td>
+                                                        <td class="px-2 py-1 whitespace-nowrap">
+                                                            <span class="ui-badge {{ $houseBadge[$house->hasil] ?? '' }}">{{ $house->hasil }}</span>
+                                                            @if ($house->tolak)<span class="block pt-0.5 text-slate-muted">{{ $house->tolak }}</span>@endif
+                                                        </td>
+                                                        <td class="px-2 py-1">
+                                                            @if (in_array($house->hasil, \App\Models\OdpHouse::WITH_CID, true))
+                                                                <span class="text-slate-muted">CID</span> <span class="mono font-semibold {{ $house->cid ? 'text-ink' : 'text-belum-red' }}">{{ $house->cid ?: 'belum diisi' }}</span>
+                                                            @elseif ($house->tolak === \App\Models\OdpHouse::PROSPEK)
+                                                                <span class="font-semibold text-ink">{{ $house->nama }}</span>
+                                                                · <a href="tel:{{ preg_replace('/[^0-9+]/', '', (string) $house->no_hp) }}" class="mono font-semibold text-sky-action-deep hover:text-sky-action">{{ $house->no_hp }}</a>
+                                                                <span class="block text-slate-body">{{ $house->alamat }}</span>
+                                                                @if ($house->tanggal_kembali)<span class="block font-semibold text-slate-body">Visit kembali: {{ $house->tanggal_kembali->translatedFormat('D, d M Y') }}</span>@endif
+                                                                @if ($house->catatan)<span class="block text-slate-muted">Catatan: {{ $house->catatan }}</span>@endif
+                                                            @elseif ($house->tolak === \App\Models\OdpHouse::TIDAK_BERMINAT)
+                                                                <span class="text-slate-body">{{ $house->alasan }}</span>
+                                                            @else
+                                                                <span class="text-slate-muted">-</span>
+                                                            @endif
+                                                        </td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
                             @endif
                         </div>
                         @if ($v->foto)

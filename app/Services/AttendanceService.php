@@ -36,6 +36,29 @@ class AttendanceService
     }
 
     /**
+     * Absensi terakhir sebelum hari ini yang belum clock-out (sales lupa clock-out).
+     * Selama masih ada, sales harus menyelesaikan clock-out itu dulu sebelum bisa clock-in lagi.
+     */
+    public function overdue(User $user): ?Attendance
+    {
+        $last = Attendance::query()
+            ->whereRaw('LOWER(username) = ?', [strtolower($user->username)])
+            ->whereDate('tanggal', '<', Timezone::nowFor($user->provinsi)->toDateString())
+            ->orderByDesc('tanggal')->orderByDesc('id')
+            ->first();
+
+        return $last && $last->jam_in && ! $last->jam_out ? $last : null;
+    }
+
+    /** Mis. "kemarin (Senin, 8 Des)" atau "Jumat, 5 Des" bila sudah lebih dari sehari. */
+    public static function dayLabel(Attendance $record, string $today): string
+    {
+        $day = $record->tanggal->translatedFormat('l, j M');
+
+        return $record->tanggal->copy()->addDay()->toDateString() === $today ? "kemarin ({$day})" : $day;
+    }
+
+    /**
      * @param  array{stasiun_in: list<string>, target_visit: int, target_closing_hc: ?int, visit_kemana_in: string, odp_ids?: list<int>, lat: float, lng: float}  $data
      */
     public function clockIn(User $user, array $data, UploadedFile $photo): Attendance
@@ -45,6 +68,9 @@ class AttendanceService
 
             if ($this->today($user)) {
                 throw new AttendanceRejected("Kamu sudah clock-in hari ini ({$now->format('d/m/Y')}).");
+            }
+            if ($overdue = $this->overdue($user)) {
+                throw new AttendanceRejected('Selesaikan dulu clock-out '.self::dayLabel($overdue, $now->toDateString()).', baru bisa clock-in hari ini.');
             }
 
             // Dicek sebelum apa pun disimpan, supaya clock-in yang ditolak tidak meninggalkan data.
@@ -83,7 +109,10 @@ class AttendanceService
     }
 
     /**
-     * @param  array{stasiun_out: list<string>, visit_kemana_out: string, aktual_wo: int, aktual_hc: int, pending_wo: int, cid: list<string>, lat: float, lng: float}  $data
+     * Clock-out hanya mengirim foto dan lokasi. Hasil hari itu (WO, HC, ditolak) diambil dari data rumah
+     * di Kunjungan ODP, dan stasiun yang dikunjungi dari ODP yang punya evidence.
+     *
+     * @param  array{lat: float, lng: float}  $data
      */
     public function clockOut(User $user, array $data, UploadedFile $photo): Attendance
     {
@@ -119,12 +148,7 @@ class AttendanceService
                     'koordinat_out' => $this->coords($data),
                     'maps_out' => $this->mapsUrl($data),
                     'foto_out' => $this->storePhoto($photo, $user, $now->toDateString(), 'OUT', $time),
-                    'stasiun_out' => implode(', ', $data['stasiun_out']),
-                    'visit_kemana_out' => $data['visit_kemana_out'],
-                    'aktual_wo' => $data['aktual_wo'],
-                    'aktual_hc' => $data['aktual_hc'],
-                    'pending_wo' => $data['pending_wo'],
-                    'cid_list' => implode(', ', $data['cid']),
+                    ...$this->results($record),
                 ]);
 
                 // Sama dengan aplikasi lama: rute GPS hari itu ditutup dengan titik akhir dan ditandai selesai.
@@ -133,6 +157,71 @@ class AttendanceService
 
             return $record;
         });
+    }
+
+    /**
+     * Clock-out susulan untuk absensi yang terlewat (lihat overdue()). Jamnya jam saat dikirim, ditandai Susulan,
+     * dan alasannya wajib. Bila hari itu belum ada evidence ODP, alasan tidak berkunjung juga wajib diisi di sini.
+     *
+     * @param  array{alasan_susulan: string, alasan_odp?: ?string, lat: float, lng: float}  $data
+     */
+    public function lateClockOut(User $user, array $data, UploadedFile $photo): Attendance
+    {
+        return $this->locked($user, function () use ($user, $data, $photo) {
+            $record = $this->overdue($user)?->load('odpVisits.houses');
+            if (! $record) {
+                throw new AttendanceRejected('Tidak ada clock-out yang tertunda.');
+            }
+
+            $odpReason = trim((string) ($data['alasan_odp'] ?? ''));
+            $needsOdpReason = ! $this->visits->settled($record);
+            if ($needsOdpReason && $odpReason === '') {
+                throw new AttendanceRejected('Tanggal itu belum ada evidence ODP. Isi alasan tidak ada kunjungan ODP.');
+            }
+
+            $time = Timezone::nowFor($user->provinsi)->format('H:i:s');
+
+            DB::transaction(function () use ($record, $data, $photo, $user, $time, $odpReason, $needsOdpReason) {
+                if ($needsOdpReason) {
+                    $record->update(['odp_skip_reason' => $odpReason, 'odp_skip_at' => now()]);
+                }
+                $record->update([
+                    'jam_out' => $time,
+                    'status_out' => Attendance::OUT_LATE,
+                    'late_out_reason' => trim($data['alasan_susulan']),
+                    'late_out_at' => now(),
+                    'koordinat_out' => $this->coords($data),
+                    'maps_out' => $this->mapsUrl($data),
+                    'foto_out' => $this->storePhoto($photo, $user, $record->tanggal->toDateString(), 'OUT', $time),
+                    ...$this->results($record),
+                ]);
+
+                // Rute hari itu ditutup tanpa titik akhir: posisi sekarang bukan bagian dari perjalanan hari itu.
+                GpsTrack::query()->where('attendance_legacy_id', $record->legacy_id)->update(['status_koneksi' => 'COMPLETED']);
+            });
+
+            return $record;
+        });
+    }
+
+    /**
+     * Nilai aktual saat clock-out: hasil rumah, dan stasiun dari ODP yang punya evidence
+     * (stasiun bertugas bila tidak ada evidence).
+     *
+     * @return array<string, mixed>
+     */
+    private function results(Attendance $record): array
+    {
+        $record->load('odpVisits.houses');
+        $counts = $record->houseCounts();
+        $stations = $record->odpDone()->pluck('stasiun')->filter()->unique()->implode(', ');
+
+        return [
+            'stasiun_out' => $stations ?: ($record->stasiun_in ?: $record->stasiun),
+            'aktual_wo' => $counts['wo'],
+            'aktual_hc' => $counts['hc'],
+            'aktual_ditolak' => $counts['ditolak'],
+        ];
     }
 
     /** Satu sales tidak bisa mengirim dua absen bersamaan (mis. tombol ditekan dua kali). */

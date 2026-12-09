@@ -162,6 +162,11 @@ class OdpVisitService
     public function remove(User $user, AttendanceOdp $visit): void
     {
         $this->guardOpen($user, $visit->attendance);
+        // Data rumah menempel pada ODP ini; jangan sampai ikut hilang karena salah tekan.
+        $houses = $visit->houses()->count();
+        if ($houses > 0) {
+            throw new AttendanceRejected("{$visit->kode} sudah punya {$houses} data rumah. Hapus data rumahnya dulu kalau ODP ini memang mau dihapus.");
+        }
         $this->deletePhoto($visit);
 
         if (! $visit->planned) {
@@ -247,7 +252,17 @@ class OdpVisitService
     public function skip(User $user, Attendance $record, string $reason): void
     {
         $this->guardOpen($user, $record);
+        if ($record->load('odpVisits')->odpDone()->isNotEmpty()) {
+            throw new AttendanceRejected('Sudah ada ODP dengan evidence hari ini, jadi alasan tidak berkunjung tidak diperlukan.');
+        }
         $record->update(['odp_skip_reason' => trim($reason), 'odp_skip_at' => now()]);
+    }
+
+    /** Kunjungan hari ini masih boleh diubah: milik sales ini, belum clock-out, dan belum dinyatakan tanpa kunjungan. */
+    public function assertEditable(User $user, Attendance $record): void
+    {
+        $this->guardOpen($user, $record);
+        $this->guardNotSkipped($record);
     }
 
     public function unskip(User $user, Attendance $record): void

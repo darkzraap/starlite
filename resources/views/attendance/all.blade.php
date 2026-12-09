@@ -44,13 +44,14 @@
                             <th data-filter="tanggal" data-filter-label="Tanggal (contoh 07/12/2026)">Tanggal</th><th data-filter="sales">Sales</th><th data-filter="provinsi">Provinsi</th><th data-filter="stasiun">Stasiun dan wilayah</th>
                             <th data-filter="masuk" class="num">Clock-in</th><th data-filter="status">Status</th><th data-filter="pulang" class="num">Clock-out</th>
                             <th data-filter="odp_plan" data-filter-label="Kode ODP plan">ODP plan</th><th data-filter="odp_aktual" data-filter-label="Kode ODP dengan evidence">ODP evidence</th>
-                            <th data-filter="target_hc" class="num">Target HC</th><th data-filter="wo" class="num">WO</th><th data-filter="hc" class="num">HC</th>
+                            <th data-filter="target_hc" class="num">Target HC</th><th class="num">Rumah</th><th data-filter="wo" class="num">WO</th><th data-filter="hc" class="num">HC</th><th data-filter="ditolak" data-filter-label="Rumah ditolak" class="num">Ditolak</th>
                             <th>Foto</th><th>Lokasi</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @include('partials.filter-empty', ['rows' => $rows, 'colspan' => 14])
+                        @include('partials.filter-empty', ['rows' => $rows, 'colspan' => 16])
                         @foreach ($rows as $a)
+                            @php $houses = $a->houseCounts(); @endphp
                             <tr>
                                 <td class="whitespace-nowrap tabular-nums">{{ $a->tanggal->translatedFormat('d M Y') }}</td>
                                 <td class="whitespace-nowrap">
@@ -64,12 +65,14 @@
                                 </td>
                                 <td class="num font-mono">{{ $a->jam_in ? substr($a->jam_in, 0, 5) : '-' }}</td>
                                 <td class="whitespace-nowrap">@include('partials.attendance-status', ['a' => $a])</td>
-                                <td class="num font-mono">{{ $a->jam_out ? substr($a->jam_out, 0, 5) : '-' }}</td>
+                                <td class="num font-mono">@include('partials.jam-out', ['a' => $a])</td>
                                 <td class="min-w-[130px]">@include('attendance._odp-list', ['visits' => $a->odpPlan(), 'photos' => false])</td>
                                 <td class="min-w-[130px]">@include('attendance._odp-list', ['visits' => $a->odpDone(), 'photos' => true])@if ($a->odp_skip_reason)<span class="block text-[10.5px] font-semibold text-telat-amber" title="{{ $a->odp_skip_reason }}">Tidak berkunjung</span>@endif @include('attendance._odp-detail', ['a' => $a])</td>
                                 <td class="num">{{ $a->target_closing_hc ?? '-' }}</td>
+                                <td class="num">{{ $houses['rumah'] ?: '-' }}</td>
                                 <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
                                 <td class="num">{{ $a->aktual_hc ?? '-' }}</td>
+                                <td class="num">{{ $a->aktual_ditolak ?? '-' }}@if ($houses['prospek'])<span class="block text-[10.5px] whitespace-nowrap text-slate-muted">{{ $houses['prospek'] }} prospek</span>@endif</td>
                                 <td class="whitespace-nowrap">
                                     @if ($a->foto_in)@include('attendance._photo', ['type' => 'in'])@endif
                                     @if ($a->foto_out)@include('attendance._photo', ['type' => 'out'])@endif

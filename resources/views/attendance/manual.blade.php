@@ -56,10 +56,12 @@
                             <div><label for="thc" class="ui-label">Target closing HC</label><input id="thc" name="target_closing_hc" type="number" min="0" value="{{ $o($f, 'target_closing_hc') }}" class="ui-input tabular-nums"></div>
                         </div>
                     @else
-                        <div class="grid grid-cols-3 gap-2">
-                            <div><label for="awo" class="ui-label">Realisasi WO</label><input id="awo" name="aktual_wo" type="number" min="0" value="{{ $o($f, 'aktual_wo') }}" class="ui-input text-center tabular-nums"></div>
-                            <div><label for="ahc" class="ui-label">Realisasi HC</label><input id="ahc" name="aktual_hc" type="number" min="0" value="{{ $o($f, 'aktual_hc') }}" class="ui-input text-center tabular-nums"></div>
-                            <div><label for="pwo" class="ui-label">Pending WO</label><input id="pwo" name="pending_wo" type="number" min="0" value="{{ $o($f, 'pending_wo') }}" class="ui-input text-center tabular-nums"></div>
+                        <div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label for="awo" class="ui-label">Realisasi WO</label><input id="awo" name="aktual_wo" type="number" min="0" value="{{ $o($f, 'aktual_wo') }}" class="ui-input text-center tabular-nums"></div>
+                                <div><label for="ahc" class="ui-label">Realisasi HC</label><input id="ahc" name="aktual_hc" type="number" min="0" value="{{ $o($f, 'aktual_hc') }}" class="ui-input text-center tabular-nums"></div>
+                            </div>
+                            <p class="ui-help">Dipakai bila sales belum mencatat rumah di Kunjungan ODP. Kalau sudah ada data rumah, WO, HC, dan ditolak diambil dari data rumah.</p>
                         </div>
                         <div>
                             <label for="alasan_odp" class="ui-label">Alasan tidak mengunjungi ODP</label>

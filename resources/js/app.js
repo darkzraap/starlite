@@ -1,4 +1,5 @@
 // Kerangka aplikasi: sembunyikan sidebar (desktop), bottom sheet menu (HP), dan dialog konfirmasi.
+import './pwa.js';
 
 const body = document.body;
 const sidebar = document.getElementById('appSidebar');
@@ -143,6 +144,18 @@ if (document.querySelector('[data-odp-plan-map]')) {
 }
 if (document.querySelector('[data-odp-picker], [data-odp-evidence-form]')) {
     import('./odp-picker.js');
+}
+if (document.querySelector('[data-house-form]')) {
+    import('./odp-house.js');
+}
+if (document.getElementById('salesSummary')) {
+    import('./sales-summary.js');
+}
+if (document.querySelector('[data-chart-tip]')) {
+    import('./chart-tip.js');
+}
+if (document.querySelector('canvas[data-chart]')) {
+    import('./overview-charts.js');
 }
 
 // Tombol dengan data-copy menyalin teksnya ke clipboard (untuk ditempel ke WhatsApp).

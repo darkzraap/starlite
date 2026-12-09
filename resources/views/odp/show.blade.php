@@ -129,7 +129,7 @@
                                 <td class="num" data-field="port">{{ $row->port }}</td>
                                 <td class="whitespace-nowrap" data-field="status_port"><span class="ui-badge {{ $badge[$row->status] ?? '' }}">{{ $row->status }}</span></td>
                                 <td class="whitespace-nowrap" data-field="id_pelanggan"><span class="mono">{{ $row->id_pelanggan ?: '-' }}</span></td>
-                                <td class="whitespace-nowrap" data-field="sn_ont"><span class="mono">{{ $row->sn_ont ?: '-' }}</span></td>
+                                <td class="min-w-32 max-w-80 break-all" data-field="sn_ont"><span class="mono">{{ $row->sn_ont ?: '-' }}</span></td>
                                 <td class="min-w-[160px]" data-field="remark">{{ $row->remark ?: '-' }}</td>
                                 <td class="whitespace-nowrap" data-field="status_odp">{{ $odp->status ?: '-' }}</td>
                                 <td class="whitespace-nowrap" data-field="kota">{{ $odp->kota ?: '-' }}</td>

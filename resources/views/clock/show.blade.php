@@ -1,7 +1,8 @@
 @php
     $hm = fn ($t) => $t ? substr($t, 0, 5) : '--:--';
     $isLate = $today && strcasecmp((string) $today->status_in, 'Late') === 0;
-    $stage = ! $today ? 'in' : (! $today->jam_out ? 'out' : 'done');
+    // overdue: belum clock-in hari ini, tetapi absensi sebelumnya belum clock-out.
+    $stage = $today ? (! $today->jam_out ? 'out' : 'done') : ($overdue ? 'overdue' : 'in');
     $outOpen = $now->format('H:i') >= $minClockOut;
     $userStations = collect(explode(',', (string) $user->stasiun))->map(fn ($s) => trim($s))->filter();
     $izinPending = $izinRequests->where('status', 'Pending')->count();
@@ -27,6 +28,8 @@
             </dl>
         </section>
 
+        @include('clock.partials.app-setup')
+
         {{-- Tombol aksi: form terbuka sebagai pop up --}}
         <div class="grid grid-cols-2 gap-3">
             @if ($stage === 'in')
@@ -34,6 +37,12 @@
                     <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
                     <span class="ui-action-label">Clock-In</span>
                     <span class="ui-action-sub">Batas {{ $maxClockIn }} {{ $zone['label'] }}</span>
+                </button>
+            @elseif ($stage === 'overdue')
+                <button type="button" class="ui-action ui-action-in" data-dialog-open="lateOutDialog">
+                    <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
+                    <span class="ui-action-label">Clock-In</span>
+                    <span class="ui-action-sub">Clock-out {{ $overdue->tanggal->translatedFormat('j M') }} belum selesai</span>
                 </button>
             @elseif ($stage === 'out')
                 <button type="button" class="ui-action ui-action-out" data-dialog-open="clockOutDialog">
@@ -64,6 +73,14 @@
                     <button type="button" class="ui-btn h-auto! min-h-11 px-2! py-1.5 text-center text-[12px]! leading-tight whitespace-normal" data-dialog-open="odpSkipDialog">Tidak ada kunjungan</button>
                 </div>
             </div>
+        @endif
+
+        {{-- Pekerjaan hari ini ditaruh paling atas: kirim evidence ODP lalu catat rumah. --}}
+        @if ($today)
+            @include('clock.partials.odp-visits', ['record' => $today, 'blocked' => $odpBlocked])
+        @endif
+        @if ($stage === 'out')
+            @include('clock.partials.tracker', ['record' => $today, 'track' => $track])
         @endif
 
         {{-- Status hari ini --}}
@@ -120,14 +137,8 @@
             </div>
         </section>
 
-        @if ($stage !== 'in')
+        @if ($today)
             @include('clock.partials.plan', ['record' => $today])
-        @endif
-        @if ($stage !== 'in')
-            @include('clock.partials.odp-visits', ['record' => $today, 'blocked' => $odpBlocked])
-        @endif
-        @if ($stage === 'out')
-            @include('clock.partials.tracker', ['record' => $today, 'track' => $track])
         @endif
 
         {{-- Pengajuan izin saya --}}
@@ -174,7 +185,7 @@
                             </tr>
                             <tr>
                                 <th class="ui-th-plan">Stasiun</th><th class="ui-th-plan">Rencana wilayah</th><th class="ui-th-plan">ODP</th><th class="num ui-th-plan">Target visit</th><th class="num ui-th-plan">Target HC</th>
-                                <th class="ui-th-aktual">Stasiun</th><th class="ui-th-aktual">Wilayah</th><th class="ui-th-aktual">ODP</th><th class="num ui-th-aktual">WO</th><th class="num ui-th-aktual">HC</th><th class="num ui-th-aktual">Pending</th>
+                                <th class="ui-th-aktual">Stasiun</th><th class="ui-th-aktual">ODP</th><th class="num ui-th-aktual">Rumah</th><th class="num ui-th-aktual">WO</th><th class="num ui-th-aktual">HC</th><th class="num ui-th-aktual">Ditolak</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -183,18 +194,18 @@
                                     <td class="whitespace-nowrap tabular-nums">{{ $a->tanggal->translatedFormat('D, d M') }}</td>
                                     <td class="num">{{ $a->jam_in ? substr($a->jam_in, 0, 5) : '-' }}</td>
                                     <td>@include('partials.attendance-status', ['a' => $a])</td>
-                                    <td class="num">{{ $a->jam_out ? substr($a->jam_out, 0, 5) : '-' }}</td>
+                                    <td class="num">@include('partials.jam-out', ['a' => $a])</td>
                                     <td class="min-w-[130px]">{{ $a->stasiun_in ?: $a->stasiun ?: '-' }}</td>
                                     <td class="min-w-[150px]">{{ $a->visit_kemana_in ?: '-' }}</td>
                                     <td class="min-w-[120px]">@include('attendance._odp-list', ['visits' => $a->odpPlan(), 'photos' => false])</td>
                                     <td class="num">{{ $a->target_visit ?? '-' }}</td>
                                     <td class="num">{{ $a->target_closing_hc ?? '-' }}</td>
-                                    <td class="min-w-[130px]">{{ $a->stasiun_out ?: '-' }}</td>
-                                    <td class="min-w-[150px]">{{ $a->visit_kemana_out ?: '-' }}</td>
+                                    <td class="min-w-[130px]">{{ $a->stasiun_out ?: '-' }}@if ($a->visit_kemana_out)<span class="block text-[10.5px] text-slate-muted">{{ $a->visit_kemana_out }}</span>@endif</td>
                                     <td class="min-w-[120px]">@include('attendance._odp-list', ['visits' => $a->odpDone(), 'photos' => false])@if ($a->odp_skip_reason)<span class="block text-[10.5px] font-semibold text-telat-amber" title="{{ $a->odp_skip_reason }}">Tidak berkunjung</span>@endif @include('attendance._odp-detail', ['a' => $a])</td>
+                                    <td class="num">{{ $a->odpHouses()->count() ?: '-' }}</td>
                                     <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
                                     <td class="num">{{ $a->aktual_hc ?? '-' }}</td>
-                                    <td class="num">{{ $a->pending_wo ?? '-' }}</td>
+                                    <td class="num">{{ $a->aktual_ditolak ?? '-' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -246,6 +257,47 @@
         </dialog>
     @endif
 
+    {{-- Pop up: clock-out susulan. Dibuka dari tombol Clock-In selama absensi sebelumnya belum clock-out. --}}
+    @if ($stage === 'overdue')
+        <dialog id="lateOutDialog" class="ui-sheet" aria-labelledby="lateOutTitle" @if ($openForm === 'late-out') data-auto-open @endif>
+            <form method="POST" action="{{ route('clock.out-late') }}" enctype="multipart/form-data" data-clock-form data-lock-submit novalidate>
+                @csrf
+                <input type="hidden" name="_form" value="late-out">
+                <div class="ui-sheet-head">
+                    <div class="min-w-0">
+                        <h2 id="lateOutTitle" class="ui-card-title">Selesaikan clock-out {{ $overdueLabel }}</h2>
+                        <p class="ui-card-sub">Clock-in hari ini terbuka setelah clock-out ini terkirim</p>
+                    </div>
+                    <button type="button" class="ui-btn ui-btn-touch" data-dialog-close>Tutup</button>
+                </div>
+                <div class="ui-card-body space-y-3">
+                    <div class="ui-note ui-note-belum" role="alert">
+                        <p>Kamu harus menyelesaikan clock-out {{ $overdue->tanggal->translatedFormat('l, j F Y') }} dulu (clock-in pukul {{ $hm($overdue->jam_in) }}). Jam clock-out tercatat saat dikirim dan ditandai susulan.</p>
+                    </div>
+                    @include('clock.partials.summary', ['record' => $overdue, 'summaryId' => 'lateOutSummary', 'title' => 'Hasil '.$overdue->tanggal->translatedFormat('l, j M')])
+                    @if ($overdueNeedsOdpReason)
+                        <div>
+                            <label for="alasan_odp" class="ui-label">Alasan tidak ada kunjungan ODP</label>
+                            <textarea id="alasan_odp" name="alasan_odp" rows="3" maxlength="500" class="ui-input h-auto py-1.5" placeholder="Contoh: hujan deras dan akses ke lokasi ODP tertutup banjir" required @error('alasan_odp') aria-invalid="true" @enderror>{{ old('alasan_odp') }}</textarea>
+                            @include('partials.field-error', ['name' => 'alasan_odp'])
+                            <p class="ui-help">Tanggal itu belum ada evidence ODP. Minimal 10 karakter.</p>
+                        </div>
+                    @endif
+                    <div>
+                        <label for="alasan_susulan" class="ui-label">Alasan tidak clock-out {{ $overdueLabel }}</label>
+                        <textarea id="alasan_susulan" name="alasan_susulan" rows="3" maxlength="500" class="ui-input h-auto py-1.5" placeholder="Contoh: baterai HP habis saat masih di lapangan" required @error('alasan_susulan') aria-invalid="true" @enderror>{{ old('alasan_susulan') }}</textarea>
+                        @include('partials.field-error', ['name' => 'alasan_susulan'])
+                        <p class="ui-help">Minimal 10 karakter. Alasan ini terlihat oleh PIC dan Admin.</p>
+                    </div>
+                    @include('clock.partials.capture')
+                    <button type="submit" class="ui-btn ui-btn-dark h-12! w-full text-[13px]!" data-busy-label="Mengirim clock-out..." data-requires-capture disabled>
+                        <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Kirim clock-out susulan
+                    </button>
+                </div>
+            </form>
+        </dialog>
+    @endif
+
     {{-- Pop up: Clock-out --}}
     @if ($stage === 'out')
         <dialog id="clockOutDialog" class="ui-sheet" aria-labelledby="clockOutTitle" @if ($openForm === 'out') data-auto-open @endif>
@@ -255,7 +307,7 @@
                 <div class="ui-sheet-head">
                     <div>
                         <h2 id="clockOutTitle" class="ui-card-title">Clock-out</h2>
-                        <p class="ui-card-sub">Isi capaian hari ini, ambil foto selfie, lalu kirim</p>
+                        <p class="ui-card-sub">Cek hasil hari ini, ambil foto selfie, lalu kirim</p>
                     </div>
                     <button type="button" class="ui-btn ui-btn-touch" data-dialog-close>Tutup</button>
                 </div>
@@ -271,28 +323,8 @@
                             <p>Clock-out dibuka mulai pukul <span class="font-semibold tabular-nums">{{ $minClockOut }} {{ $zone['label'] }}</span>. Formulir bisa diisi dulu, tombol kirim aktif setelah jam itu.</p>
                         </div>
                     @endunless
-                    @include('clock.partials.stations', ['name' => 'stasiun_out', 'legend' => 'Stasiun yang dikunjungi', 'checked' => old('stasiun_out', collect(explode(',', (string) $today->stasiun_in))->map(fn ($s) => trim($s))->filter()->all())])
-                    <div>
-                        <label for="visit_kemana_out" class="ui-label">Realisasi wilayah kunjungan</label>
-                        <input id="visit_kemana_out" name="visit_kemana_out" class="ui-input" value="{{ old('visit_kemana_out', $today->visit_kemana_in) }}" required @error('visit_kemana_out') aria-invalid="true" @enderror>
-                        @include('partials.field-error', ['name' => 'visit_kemana_out'])
-                    </div>
-                    <div class="grid grid-cols-3 gap-2">
-                        @foreach (['aktual_wo' => 'Realisasi WO', 'aktual_hc' => 'Realisasi HC', 'pending_wo' => 'Pending WO'] as $field => $label)
-                            <div>
-                                <label for="{{ $field }}" class="ui-label">{{ $label }}</label>
-                                <input id="{{ $field }}" name="{{ $field }}" type="number" inputmode="numeric" min="0" class="ui-input text-center tabular-nums" value="{{ old($field) }}" required
-                                       @if ($field === 'aktual_wo') data-cid-count @endif @error($field) aria-invalid="true" @enderror>
-                                @include('partials.field-error', ['name' => $field])
-                            </div>
-                        @endforeach
-                    </div>
-                    <fieldset>
-                        <legend class="ui-label">Nomor Customer ID</legend>
-                        <p class="ui-help mt-0! mb-1.5" data-cid-empty>Kolom muncul sesuai angka Realisasi WO.</p>
-                        <div class="grid grid-cols-2 gap-2" data-cid-list data-old='@json(old('cid', []))'></div>
-                        @include('partials.field-error', ['name' => 'cid'])
-                    </fieldset>
+                    @include('clock.partials.summary', ['record' => $today, 'summaryId' => 'clockOutSummary', 'title' => 'Hasil hari ini'])
+                    <p class="ui-help mt-0!">Dihitung dari data rumah di kartu Kunjungan ODP. Kalau ada rumah yang belum dicatat, tambahkan dulu sebelum clock-out.</p>
                     @include('clock.partials.capture')
                     <button type="submit" class="ui-btn ui-btn-dark h-12! w-full text-[13px]!" data-busy-label="Mengirim clock-out..." data-requires-capture
                             @unless ($outOpen) data-opens-at="{{ $minClockOut }}" @endunless disabled>

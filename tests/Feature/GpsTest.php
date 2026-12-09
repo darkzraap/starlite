@@ -107,8 +107,7 @@ class GpsTest extends TestCase
 
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-07 18:10:00', 'Asia/Jakarta'));
         $out = fn () => $this->actingAs($this->sales)->post('/absen/out', [
-            'stasiun_out' => ['Stasiun Bandung'], 'visit_kemana_out' => 'Pasar', 'aktual_wo' => 1, 'aktual_hc' => 1, 'pending_wo' => 0,
-            'cid' => ['C-1'], 'lat' => '-6.90', 'lng' => '107.60', 'foto' => UploadedFile::fake()->image('o.jpg', 600, 800),
+            'lat' => '-6.90', 'lng' => '107.60', 'foto' => UploadedFile::fake()->image('o.jpg', 600, 800),
         ]);
 
         $out()->assertSessionHas('error');

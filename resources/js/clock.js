@@ -119,32 +119,6 @@ document.querySelectorAll('[data-clock-form]').forEach((form) => {
     // Form evidence ODP membaca lokasi saat pop up dibuka, bukan saat halaman dimuat.
     if (form.dataset.freshLocation === undefined) readLocation();
 
-    // Kolom Customer ID mengikuti angka Realisasi WO (aturan aplikasi lama).
-    const woInput = form.querySelector('[data-cid-count]');
-    const cidList = form.querySelector('[data-cid-list]');
-    const cidEmpty = form.querySelector('[data-cid-empty]');
-    if (woInput && cidList) {
-        let values = JSON.parse(cidList.dataset.old || '[]');
-        const render = () => {
-            values = [...cidList.querySelectorAll('input')].map((i) => i.value).concat(values.slice(cidList.children.length));
-            const n = Math.max(0, Math.min(50, parseInt(woInput.value, 10) || 0));
-            cidList.replaceChildren(
-                ...Array.from({ length: n }, (_, i) => {
-                    const wrap = document.createElement('div');
-                    const id = `cid_${i}`;
-                    wrap.innerHTML = `<label for="${id}" class="sr-only">Customer ID ${i + 1}</label>`;
-                    const input = document.createElement('input');
-                    Object.assign(input, { id, name: 'cid[]', className: 'ui-input font-mono', placeholder: `CID ${i + 1}`, value: values[i] || '', required: true, autocomplete: 'off' });
-                    wrap.append(input);
-                    return wrap;
-                }),
-            );
-            cidEmpty.classList.toggle('hidden', n > 0);
-        };
-        woInput.addEventListener('input', render);
-        render();
-    }
-
     refresh();
 });
 

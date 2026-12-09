@@ -49,8 +49,9 @@ class RekapController extends Controller
             ['No', X::CELL, 5], ['Nama sales', X::CELL, 24], ['Username', X::CELL_TEXT, 16], ['Kontrak', X::CELL, 11], ['PIC', X::CELL, 18],
             ['Stasiun', X::CELL, 22], ['Provinsi', X::CELL, 16], ['Belum clock-in (hari)', X::CELL, 12], ['Izin (hari)', X::CELL, 10],
             ['Hadir', X::CELL, 9], ['Tepat waktu', X::CELL, 10], ['Terlambat', X::CELL, 10], ['Belum clock-out', X::CELL, 11], ['Lengkap', X::CELL, 10],
-            ['Jarak rute GPS (km)', X::CELL, 12], ['Target visit', X::CELL, 10], ['ODP plan', X::CELL, 10], ['ODP evidence', X::CELL, 11],
-            ['Realisasi WO', X::CELL, 11], ['Target HC', X::CELL, 10], ['Realisasi HC', X::CELL, 11],
+            ['Clock-out susulan', X::CELL, 11], ['Jarak rute GPS (km)', X::CELL, 12], ['Target visit', X::CELL, 10], ['ODP plan', X::CELL, 10], ['ODP evidence', X::CELL, 11],
+            ['Rumah dikunjungi', X::CELL, 11], ['Realisasi WO', X::CELL, 11], ['Target HC', X::CELL, 10], ['Realisasi HC', X::CELL, 11],
+            ['Ditolak', X::CELL, 9], ['Prospek', X::CELL, 9],
         ];
 
         return SheetExport::download(
@@ -58,14 +59,14 @@ class RekapController extends Controller
             'Rekap',
             'Rekap Akumulasi',
             "{$period} · {$data['days']} hari · {$scope}",
-            'Satu baris untuk satu sales. Lengkap: hari dengan clock-in dan clock-out. Isi mengikuti filter yang sedang dipakai di layar.',
+            'Satu baris untuk satu sales. Lengkap: hari dengan clock-in dan clock-out, termasuk clock-out susulan. Rumah, WO, HC, dan ditolak dihitung dari data rumah di Kunjungan ODP. Isi mengikuti filter yang sedang dipakai di layar.',
             $columns,
             $data['rows']->values()->map(fn (array $r, int $i) => [
                 $i + 1, $r['user']->name, $r['user']->username, $r['user']->status, $r['user']->pic,
                 $r['user']->stasiun, $r['user']->provinsi, $r['belum_in'], $r['izin'],
                 $r['hadir'], $r['tepat'], $r['telat'], $r['belum_out'], $r['lengkap'],
-                round((float) $r['km'], 2), $r['target_visit'], $r['odp_plan'], $r['odp_aktual'],
-                $r['wo'], $r['target_hc'], $r['hc'],
+                $r['susulan'], round((float) $r['km'], 2), $r['target_visit'], $r['odp_plan'], $r['odp_aktual'],
+                $r['rumah'], $r['wo'], $r['target_hc'], $r['hc'], $r['ditolak'], $r['prospek'],
             ]),
         );
     }
@@ -119,9 +120,11 @@ class RekapController extends Controller
                 'visit' => fn (array $r) => $r['target_visit'],
                 'odp_plan' => fn (array $r) => $r['odp_plan'],
                 'odp_aktual' => fn (array $r) => $r['odp_aktual'],
+                'rumah' => fn (array $r) => $r['rumah'],
                 'wo' => fn (array $r) => $r['wo'],
                 'target_hc' => fn (array $r) => $r['target_hc'],
                 'hc' => fn (array $r) => $r['hc'],
+                'ditolak' => fn (array $r) => $r['ditolak'],
             ]),
         ];
     }

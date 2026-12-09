@@ -272,7 +272,7 @@ Penanda status satu baris setinggi 18px, sudut 4px, teks 10.5px tebal 600. Selal
 - **Label:** 11px tebal 600 di atas field; teks bantuan 10.5px abu redup di bawahnya.
 
 ### Navigation
-- **Sidebar:** item 12px dengan ikon 16px, sudut 7px. Aktif memakai latar biru pucat, teks biru langit dalam, dan garis indikator 2px di sisi kiri. Badge hitungan di sisi kanan item.
+- **Sidebar:** item 12px dengan ikon 16px, sudut 7px. Hover dan item aktif sama-sama berupa pil biru langit penuh dengan teks dan ikon putih (aktif ditebalkan). Badge hitungan di sisi kanan item berubah putih di atas latar biru.
 - **Bar bawah (HP):** lima slot berlabel 10px dengan ikon 15px; aktif berwarna biru langit; titik notifikasi merah. Tombol Menu di tengah berupa lingkaran tinta 48px, berubah biru langit saat terbuka.
 
 ### Tabel Data

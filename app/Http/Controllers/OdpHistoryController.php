@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Attendance;
 use App\Models\AttendanceOdp;
+use App\Models\OdpHouse;
 use App\Models\User;
 use App\Support\ColumnFilter;
 use App\Support\Pagination;
@@ -44,19 +45,26 @@ class OdpHistoryController extends Controller
                     ->whereHas('odpVisits', fn ($v) => $done($v)->where('kode', 'like', ColumnFilter::like($term)))
                     ->orWhere('odp_skip_reason', 'like', ColumnFilter::like($term))
                     ->when(str_contains('tidak berkunjung', mb_strtolower($term)), fn ($q) => $q->orWhereNotNull('odp_skip_reason'))),
+                'wo' => 'aktual_wo',
                 'hc' => 'aktual_hc',
+                'ditolak' => 'aktual_ditolak',
             ]));
 
         // Ringkasan dari semua baris yang cocok dengan filter, bukan hanya halaman ini.
         $ids = (clone $query)->select('attendances.id');
+        $visitIds = AttendanceOdp::query()->whereIn('attendance_id', $ids)->tap($done)->select('id');
         $summary = [
             'visits' => AttendanceOdp::query()->whereIn('attendance_id', $ids)->tap($done)->count(),
             'sales' => (int) (clone $query)->selectRaw('COUNT(DISTINCT LOWER(username)) as total')->value('total'),
+            'rumah' => OdpHouse::query()->whereIn('attendance_odp_id', $visitIds)->count(),
+            'wo' => (int) (clone $query)->sum('aktual_wo'),
             'hc' => (int) (clone $query)->sum('aktual_hc'),
+            'ditolak' => (int) (clone $query)->sum('aktual_ditolak'),
+            'prospek' => OdpHouse::query()->whereIn('attendance_odp_id', $visitIds)->where('tolak', OdpHouse::PROSPEK)->count(),
             'skipped' => (clone $query)->whereNotNull('odp_skip_reason')->whereDoesntHave('odpVisits', $done)->count(),
         ];
 
-        $rows = $query->with('odpVisits')
+        $rows = $query->with('odpVisits.houses')
             ->withCount(['odpVisits as visits_count' => $done])
             ->orderByDesc('tanggal')->orderBy('nama_sales')->orderBy('id')
             ->paginate(Pagination::PER_PAGE)->withQueryString();

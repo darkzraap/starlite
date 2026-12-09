@@ -14,10 +14,13 @@ use Illuminate\Support\Collection;
     'jam_out', 'status_out', 'koordinat_out', 'maps_out', 'foto_out',
     'stasiun_in', 'target_visit', 'visit_kemana_in', 'target_closing_hc',
     'stasiun_out', 'visit_kemana_out', 'aktual_wo', 'aktual_hc', 'pending_wo', 'cid_list',
-    'odp_skip_reason', 'odp_skip_at',
+    'odp_skip_reason', 'odp_skip_at', 'aktual_ditolak', 'late_out_reason', 'late_out_at',
 ])]
 class Attendance extends Model
 {
+    /** status_out untuk clock-out yang baru dikirim di hari berikutnya. */
+    public const OUT_LATE = 'Susulan';
+
     protected function casts(): array
     {
         return [
@@ -27,7 +30,9 @@ class Attendance extends Model
             'aktual_wo' => 'integer',
             'aktual_hc' => 'integer',
             'pending_wo' => 'integer',
+            'aktual_ditolak' => 'integer',
             'odp_skip_at' => 'datetime',
+            'late_out_at' => 'datetime',
         ];
     }
 
@@ -57,5 +62,36 @@ class Attendance extends Model
     public function odpDone(): Collection
     {
         return $this->odpActive()->filter(fn (AttendanceOdp $v) => $v->hasEvidence())->values();
+    }
+
+    /** @return Collection<int, OdpHouse> rumah yang dicatat di ODP dalam daftar kunjungan. */
+    public function odpHouses(): Collection
+    {
+        return $this->odpActive()->flatMap(fn (AttendanceOdp $v) => $v->houses)->values();
+    }
+
+    /**
+     * Jumlah rumah per hasil. Sumber angka aktual WO, HC, dan ditolak sejak clock-out tidak lagi diketik.
+     *
+     * @return array{rumah: int, wo: int, hc: int, ditolak: int, tidak_berminat: int, prospek: int}
+     */
+    public function houseCounts(): array
+    {
+        $houses = $this->odpHouses();
+
+        return [
+            'rumah' => $houses->count(),
+            'wo' => $houses->where('hasil', OdpHouse::WO)->count(),
+            'hc' => $houses->where('hasil', OdpHouse::HC)->count(),
+            'ditolak' => $houses->where('hasil', OdpHouse::DITOLAK)->count(),
+            'tidak_berminat' => $houses->where('tolak', OdpHouse::TIDAK_BERMINAT)->count(),
+            'prospek' => $houses->where('tolak', OdpHouse::PROSPEK)->count(),
+        ];
+    }
+
+    /** Clock-out dikirim di hari berikutnya karena sales lupa clock-out. */
+    public function isLateOut(): bool
+    {
+        return $this->status_out === self::OUT_LATE;
     }
 }

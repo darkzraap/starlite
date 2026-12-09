@@ -16,11 +16,12 @@
                 @include('attendance._date-filter')
             </div>
         </div>
-        <dl class="grid grid-cols-2 divide-x divide-y divide-slate-divider sm:grid-cols-4 sm:divide-y-0">
+        <dl class="grid grid-cols-2 divide-x divide-y divide-slate-divider sm:grid-cols-5 sm:divide-y-0">
             <div class="ui-stat"><dt class="ui-stat-label">ODP plan</dt><dd class="ui-stat-value">{{ $fmt($stats['plan']) }}</dd><dd class="ui-stat-sub">dipilih saat clock-in</dd></div>
             <div class="ui-stat"><dt class="ui-stat-label">Plan dikunjungi</dt><dd class="ui-stat-value text-hadir-green">{{ $fmt($stats['visited']) }}</dd><dd class="ui-stat-sub tabular-nums">{{ $planRate }}% dari plan</dd></div>
             <div class="ui-stat"><dt class="ui-stat-label">Tambahan</dt><dd class="ui-stat-value {{ $stats['extra'] ? 'text-telat-amber' : '' }}">{{ $fmt($stats['extra']) }}</dd><dd class="ui-stat-sub">dikunjungi di luar plan</dd></div>
             <div class="ui-stat"><dt class="ui-stat-label">Belum dikunjungi</dt><dd class="ui-stat-value {{ $stats['missed'] ? 'text-belum-red' : '' }}">{{ $fmt($stats['missed']) }}</dd><dd class="ui-stat-sub">tanpa evidence</dd></div>
+            <div class="ui-stat col-span-2 sm:col-span-1"><dt class="ui-stat-label">Rumah</dt><dd class="ui-stat-value">{{ $fmt($stats['rumah']) }}</dd><dd class="ui-stat-sub">dicatat di sekitar ODP</dd></div>
         </dl>
     </section>
 
@@ -50,6 +51,7 @@
                                     Plan {{ $s['plan'] }} · <span class="text-hadir-green">dikunjungi {{ $s['counts']['visited'] }}</span>
                                     @if ($s['counts']['extra']) · <span class="text-telat-amber">tambahan {{ $s['counts']['extra'] }}</span>@endif
                                     @if ($s['counts']['missed']) · <span class="text-belum-red">belum {{ $s['counts']['missed'] }}</span>@endif
+                                    @if ($s['rumah']) · rumah {{ $s['rumah'] }}@endif
                                 </span>
                             </button>
                         </li>
@@ -68,11 +70,20 @@
                             <span class="font-normal text-slate-muted tabular-nums" data-plan-count="{{ $key }}">0</span>
                         </label>
                     @endforeach
+                    {{-- Titik rumah: lebih kecil dan bertepi gelap supaya beda dari titik ODP. Isi warna mengikuti hasil. --}}
+                    <label class="ui-map-check">
+                        <input type="checkbox" value="house" class="ui-check" checked data-plan-houses>
+                        <i class="inline-block size-2.5 shrink-0 rounded-full border-2 border-ink bg-surface" aria-hidden="true"></i>
+                        <span>Rumah</span>
+                        <span class="font-normal text-slate-muted tabular-nums" data-plan-count="house">0</span>
+                    </label>
                 </div>
                 <div id="odpPlanMap" class="isolate z-0 h-[380px] w-full lg:h-[calc(100vh-330px)]" role="application" aria-label="Peta ODP plan dan aktual"></div>
                 <p class="border-t border-slate-divider px-3 py-2 text-[10.5px] text-slate-muted">
-                    Titik di posisi ODP. Pilih satu sales untuk melihat juga lokasi saat evidence dikirim (titik hitam kecil dengan garis ke ODP-nya).
+                    Titik besar di posisi ODP. Titik kecil bertepi gelap adalah rumah, di posisi GPS sales saat rumah dicatat, dengan garis lurus dari ODP-nya: hijau HC, biru WO, merah ditolak.
+                    Pilih satu sales untuk melihat juga lokasi saat evidence dikirim (titik hitam kecil dengan garis putus-putus ke ODP-nya).
                     @if ($stats['unlocated']) <span class="text-telat-amber">{{ $fmt($stats['unlocated']) }} ODP tanpa koordinat tidak tampil di peta.</span>@endif
+                    @if ($stats['rumah_tanpa_lokasi']) <span class="text-telat-amber">{{ $fmt($stats['rumah_tanpa_lokasi']) }} rumah dicatat sebelum ada lokasi GPS, jadi tidak tampil di peta.</span>@endif
                 </p>
                 <div class="border-t border-slate-divider p-3 text-[11.5px]" data-plan-detail aria-live="polite">
                     <p class="text-slate-muted">Pilih sales di daftar untuk melihat perbandingan plan dan aktualnya.</p>
@@ -80,6 +91,6 @@
             </section>
         </div>
 
-        <script type="application/json" id="odpPlanData">@json(['points' => $points, 'sales' => $sales], JSON_HEX_TAG | JSON_HEX_AMP)</script>
+        <script type="application/json" id="odpPlanData">@json(['points' => $points, 'houses' => $houses, 'sales' => $sales], JSON_HEX_TAG | JSON_HEX_AMP)</script>
     @endif
 </x-layouts.app>

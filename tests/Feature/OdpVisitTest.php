@@ -78,7 +78,6 @@ class OdpVisitTest extends TestCase
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-07 18:30:00', 'Asia/Jakarta'));
 
         return $this->actingAs($this->sales)->post('/absen/out', [
-            'stasiun_out' => ['Stasiun Bandung'], 'visit_kemana_out' => 'Dago', 'aktual_wo' => 0, 'aktual_hc' => 0, 'pending_wo' => 0,
             'lat' => '-6.9', 'lng' => '107.6', 'foto' => UploadedFile::fake()->image('selfie.jpg'),
         ]);
     }
@@ -347,8 +346,13 @@ class OdpVisitTest extends TestCase
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-07 12:00:00', 'Asia/Jakarta'));
         $this->evidence($this->visit('ODP-A'), '-6.9', '107.6');
         $this->evidence($this->visit('ODP-B'), '-6.91', '107.61');
+        foreach (['HC', 'HC', 'HC', 'WO'] as $i => $hasil) {
+            $this->actingAs($this->sales)->post("/absen/odp/{$this->visit('ODP-A')->id}/rumah", ['hasil' => $hasil, 'cid' => 'CID'.$i, 'lat' => '-6.9', 'lng' => '107.6'])->assertSessionHas('status');
+        }
+        $this->actingAs($this->sales)->post("/absen/odp/{$this->visit('ODP-B')->id}/rumah", [
+            'hasil' => 'Ditolak', 'tolak' => 'Prospek', 'nama' => 'Ibu Sari', 'no_hp' => '081234567890', 'alamat' => 'Jl. Melati 12', 'tanggal_kembali' => '2026-12-14', 'lat' => '-6.91', 'lng' => '107.61',
+        ])->assertSessionHas('status');
         $this->clockOut()->assertSessionHas('status');
-        Attendance::query()->sole()->update(['aktual_hc' => 3]);
 
         $siti = User::factory()->role(Roles::SALES)->create(['username' => 'siti', 'name' => 'Siti', 'provinsi' => 'Jawa Barat']);
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-07 08:40:00', 'Asia/Jakarta'));
@@ -359,7 +363,7 @@ class OdpVisitTest extends TestCase
             ->assertSee('Histori Kunjungan ODP')->assertSee('ODP-A, ODP-B')->assertSee('Budi')->assertDontSee('Siti');
         $this->assertSame(1, $response->viewData('rows')->total());
         $this->assertSame(2, $response->viewData('rows')->first()->visits_count);
-        $this->assertSame(['visits' => 2, 'sales' => 1, 'hc' => 3, 'skipped' => 0], $response->viewData('summary'));
+        $this->assertSame(['visits' => 2, 'sales' => 1, 'rumah' => 5, 'wo' => 1, 'hc' => 3, 'ditolak' => 1, 'prospek' => 1, 'skipped' => 0], $response->viewData('summary'));
 
         $this->actingAs($admin)->get('/attendance/kunjungan-odp?q=ODP-B')->assertSee('Budi');
         $this->assertSame(0, $this->actingAs($admin)->get('/attendance/kunjungan-odp?dari=2026-12-08')->viewData('rows')->total());
@@ -381,7 +385,7 @@ class OdpVisitTest extends TestCase
 
         $response = $this->actingAs($admin)->get('/attendance/peta-odp?date=2026-12-07&sales=BUDI')->assertOk();
         $this->assertSame(['Budi', 'Siti'], $response->viewData('sales')->pluck('nama')->all());
-        $this->assertSame(['plan' => 3, 'visited' => 1, 'extra' => 0, 'missed' => 2, 'unlocated' => 0], $response->viewData('stats'));
+        $this->assertSame(['plan' => 3, 'visited' => 1, 'extra' => 0, 'missed' => 2, 'unlocated' => 0, 'rumah' => 0, 'rumah_tanpa_lokasi' => 0], $response->viewData('stats'));
         $this->assertSame(
             ['ODP-A' => ['Budi', 'visited'], 'ODP-B' => ['Budi', 'missed'], 'ODP-GBR' => ['Siti', 'missed']],
             $response->viewData('points')->mapWithKeys(fn ($p) => [$p['kode'] => [$p['nama'], $p['cat']]])->sortKeys()->all(),

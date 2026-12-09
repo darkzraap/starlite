@@ -65,8 +65,8 @@
                             <th rowspan="2" data-filter="sales">Sales</th><th rowspan="2" data-filter="pic">PIC</th>
                             <th rowspan="2" data-filter="masuk" class="num">Clock-in</th><th rowspan="2" data-filter="status">Status</th><th rowspan="2" data-filter="pulang" class="num">Clock-out</th>
                             <th colspan="5" scope="colgroup" class="ui-th-group ui-th-plan">Plan</th>
-                            <th colspan="6" scope="colgroup" class="ui-th-group ui-th-aktual">Aktual</th>
-                            <th rowspan="2">Foto</th><th rowspan="2">Lokasi</th>
+                            <th colspan="7" scope="colgroup" class="ui-th-group ui-th-aktual">Aktual</th>
+                            <th rowspan="2">Foto</th><th rowspan="2">Lokasi</th><th rowspan="2"><span class="sr-only">Detail</span></th>
                         </tr>
                         <tr>
                             <th data-filter="stasiun_plan" data-filter-label="Stasiun plan" class="ui-th-plan">Stasiun</th>
@@ -75,16 +75,26 @@
                             <th data-filter="target_visit" data-filter-label="Target visit" class="num ui-th-plan">Target visit</th>
                             <th data-filter="target_hc" data-filter-label="Target HC" class="num ui-th-plan">Target HC</th>
                             <th data-filter="stasiun_aktual" data-filter-label="Stasiun aktual" class="ui-th-aktual">Stasiun</th>
-                            <th data-filter="wilayah_aktual" data-filter-label="Wilayah aktual" class="ui-th-aktual">Wilayah</th>
                             <th data-filter="odp_aktual" data-filter-label="Kode ODP dengan evidence" class="ui-th-aktual">ODP evidence</th>
+                            <th data-filter="rumah" data-filter-label="Jumlah rumah dikunjungi" class="num ui-th-aktual">Rumah</th>
                             <th data-filter="wo" data-filter-label="WO aktual" class="num ui-th-aktual">WO</th>
                             <th data-filter="hc" data-filter-label="HC aktual" class="num ui-th-aktual">HC</th>
-                            <th data-filter="pending" data-filter-label="Pending WO" class="num ui-th-aktual">Pending</th>
+                            <th data-filter="ditolak" data-filter-label="Rumah ditolak" class="num ui-th-aktual">Ditolak</th>
+                            <th data-filter="cid" data-filter-label="CID pelanggan" class="ui-th-aktual">CID</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @include('partials.filter-empty', ['rows' => $rows, 'colspan' => 18])
+                        @include('partials.filter-empty', ['rows' => $rows, 'colspan' => 20])
                         @foreach ($rows as $a)
+                            @php
+                                $houses = $a->houseCounts();
+                                // CID per rumah WO dan HC; absensi lama (import atau input manual tanpa rumah) memakai daftar CID-nya.
+                                $cids = $a->odpHouses()->filter(fn ($h) => in_array($h->hasil, \App\Models\OdpHouse::WITH_CID, true))
+                                    ->map(fn ($h) => ['cid' => $h->cid, 'hasil' => $h->hasil])->values();
+                                if ($cids->isEmpty() && $a->cid_list) {
+                                    $cids = collect(explode(',', $a->cid_list))->map(fn ($c) => ['cid' => trim($c), 'hasil' => null])->filter(fn ($c) => $c['cid'] !== '')->values();
+                                }
+                            @endphp
                             <tr>
                                 <td class="whitespace-nowrap">
                                     <span class="block font-semibold text-ink">{{ $a->nama_sales }}</span>
@@ -93,18 +103,28 @@
                                 <td class="whitespace-nowrap">{{ $picByUsername[strtolower($a->username)] ?: '-' }}</td>
                                 <td class="num font-mono">{{ $a->jam_in ? substr($a->jam_in, 0, 5) : '-' }}</td>
                                 <td class="whitespace-nowrap [&>.ui-badge]:flex [&>.ui-badge]:w-fit [&>.ui-badge+.ui-badge]:mt-0.5">@include('partials.attendance-status', ['a' => $a])</td>
-                                <td class="num font-mono">{{ $a->jam_out ? substr($a->jam_out, 0, 5) : '-' }}</td>
+                                <td class="num font-mono">@include('partials.jam-out', ['a' => $a])</td>
                                 <td class="min-w-[100px]">{{ $a->stasiun_in ?: $a->stasiun ?: '-' }}</td>
                                 <td class="min-w-[110px]">{{ $a->visit_kemana_in ?: '-' }}</td>
                                 <td class="min-w-[96px]">@include('attendance._odp-list', ['visits' => $a->odpPlan(), 'photos' => false])</td>
                                 <td class="num">{{ $a->target_visit ?? '-' }}</td>
                                 <td class="num">{{ $a->target_closing_hc ?? '-' }}</td>
-                                <td class="min-w-[100px]">{{ $a->stasiun_out ?: '-' }}</td>
-                                <td class="min-w-[110px]">{{ $a->visit_kemana_out ?: '-' }}</td>
+                                <td class="min-w-[100px]">{{ $a->stasiun_out ?: '-' }}@if ($a->visit_kemana_out)<span class="block text-slate-muted">{{ $a->visit_kemana_out }}</span>@endif</td>
                                 <td class="min-w-[110px]">@include('attendance._odp-list', ['visits' => $a->odpDone(), 'photos' => true])@if ($a->odp_skip_reason)<span class="block font-semibold text-telat-amber" title="{{ $a->odp_skip_reason }}">Tidak berkunjung</span>@endif @include('attendance._odp-detail', ['a' => $a])</td>
+                                <td class="num">{{ $houses['rumah'] ?: '-' }}</td>
                                 <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
                                 <td class="num">{{ $a->aktual_hc ?? '-' }}</td>
-                                <td class="num">{{ $a->pending_wo ?? '-' }}</td>
+                                <td class="num">{{ $a->aktual_ditolak ?? '-' }}@if ($houses['prospek'])<span class="block whitespace-nowrap text-slate-muted">{{ $houses['prospek'] }} prospek</span>@endif</td>
+                                <td class="whitespace-nowrap">
+                                    @forelse ($cids as $c)
+                                        <span class="block leading-5">
+                                            @if ($c['hasil'])<span class="inline-block w-6 text-[10px] font-semibold text-slate-muted">{{ $c['hasil'] }}</span>@endif
+                                            <span class="mono {{ $c['cid'] ? 'text-ink' : 'text-belum-red' }}">{{ $c['cid'] ?: 'belum diisi' }}</span>
+                                        </span>
+                                    @empty
+                                        -
+                                    @endforelse
+                                </td>
                                 <td class="whitespace-nowrap">
                                     @if ($a->foto_in)@include('attendance._photo', ['type' => 'in'])@endif
                                     @if ($a->foto_out)@include('attendance._photo', ['type' => 'out'])@endif
@@ -117,6 +137,9 @@
                                         <span class="text-slate-muted">{{ str_starts_with((string) $a->koordinat_in, 'MANUAL') ? 'Input manual' : '-' }}</span>
                                     @endunless
                                 </td>
+                                <td class="whitespace-nowrap">
+                                    <button type="button" class="ui-btn h-6! px-2! text-[10.5px]!" data-summary-url="{{ route('attendance.summary', $a) }}" data-summary-name="{{ $a->nama_sales }}">Detail</button>
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -126,5 +149,9 @@
         @endif
     </section>
 
+    {{-- Pop up Detail sales: isinya dimuat saat tombol Detail di ujung kanan baris ditekan. --}}
+    <dialog id="salesSummary" class="ui-dialog m-auto! w-[min(760px,calc(100vw-24px))]! text-left" aria-labelledby="salesSummaryTitle">
+        <div data-summary-body></div>
+    </dialog>
     @include('attendance._photo-dialog')
 </x-layouts.app>

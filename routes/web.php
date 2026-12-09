@@ -16,11 +16,15 @@ use App\Http\Controllers\OdpMapController;
 use App\Http\Controllers\OdpPlanMapController;
 use App\Http\Controllers\OdpPortController;
 use App\Http\Controllers\PicStatsController;
+use App\Http\Controllers\ProspectController;
 use App\Http\Controllers\RekapController;
 use App\Http\Controllers\Sales\ClockController;
 use App\Http\Controllers\Sales\GpsController;
 use App\Http\Controllers\Sales\LeaveController;
+use App\Http\Controllers\Sales\OdpHouseController;
 use App\Http\Controllers\Sales\OdpVisitController;
+use App\Http\Controllers\SalesOverviewController;
+use App\Http\Controllers\SalesSummaryController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StationController;
 use App\Http\Controllers\UserController;
@@ -40,6 +44,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [ClockController::class, 'show'])->name('show');
         Route::post('/in', [ClockController::class, 'clockIn'])->name('in');
         Route::post('/out', [ClockController::class, 'clockOut'])->name('out');
+        Route::post('/out-susulan', [ClockController::class, 'lateClockOut'])->name('out-late');
         Route::post('/gps', [GpsController::class, 'sync'])->middleware('throttle:90,1')->name('gps');
         Route::get('/odp', [OdpVisitController::class, 'options'])->name('odps');
         Route::post('/odp', [OdpVisitController::class, 'store'])->name('odp.store');
@@ -47,6 +52,9 @@ Route::middleware('auth')->group(function () {
         Route::delete('/odp/alasan', [OdpVisitController::class, 'unskip'])->name('odp.unskip');
         Route::post('/odp/{visit}/evidence', [OdpVisitController::class, 'evidence'])->whereNumber('visit')->name('odp.evidence');
         Route::delete('/odp/{visit}', [OdpVisitController::class, 'destroy'])->whereNumber('visit')->name('odp.destroy');
+        Route::post('/odp/{visit}/rumah', [OdpHouseController::class, 'store'])->whereNumber('visit')->name('house.store');
+        Route::patch('/rumah/{house}', [OdpHouseController::class, 'update'])->whereNumber('house')->name('house.update');
+        Route::delete('/rumah/{house}', [OdpHouseController::class, 'destroy'])->whereNumber('house')->name('house.destroy');
     });
 
     // Sales: pengajuan izin
@@ -70,6 +78,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/semua', [AttendanceController::class, 'all'])->name('all');
         Route::get('/export', [AttendanceController::class, 'export'])->name('export');
         Route::get('/kunjungan-odp', OdpHistoryController::class)->name('odp-history');
+        Route::get('/prospek-rumah', ProspectController::class)->name('prospects');
+        Route::get('/ringkasan', SalesOverviewController::class)->name('overview');
+        // Isi pop up Detail di Attendance Harian, dimuat saat tombolnya ditekan.
+        Route::get('/ringkasan/{attendance}', SalesSummaryController::class)->whereNumber('attendance')->name('summary');
         Route::get('/peta-odp', OdpPlanMapController::class)->name('odp-map');
     });
     Route::get('/peta', [GpsMapController::class, 'index'])->middleware('permission:dashboard.view')->name('peta.index');

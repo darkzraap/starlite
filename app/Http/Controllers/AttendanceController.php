@@ -130,11 +130,12 @@ class AttendanceController extends Controller
                 'target_visit' => fn (Attendance $a) => $a->target_visit,
                 'target_hc' => fn (Attendance $a) => $a->target_closing_hc,
                 'odp_plan' => fn (Attendance $a) => $a->odpPlan()->pluck('kode')->push($a->odpPlan()->count().' ODP')->all(),
-                'stasiun_aktual' => fn (Attendance $a) => $a->stasiun_out,
-                'wilayah_aktual' => fn (Attendance $a) => $a->visit_kemana_out,
+                'stasiun_aktual' => fn (Attendance $a) => $a->stasiun_out.' '.$a->visit_kemana_out,
+                'rumah' => fn (Attendance $a) => $a->odpHouses()->count() ?: null,
                 'wo' => fn (Attendance $a) => $a->aktual_wo,
                 'hc' => fn (Attendance $a) => $a->aktual_hc,
-                'pending' => fn (Attendance $a) => $a->pending_wo,
+                'ditolak' => fn (Attendance $a) => $a->aktual_ditolak,
+                'cid' => fn (Attendance $a) => $a->odpHouses()->pluck('cid')->push($a->cid_list)->filter()->implode(' '),
                 'odp_aktual' => fn (Attendance $a) => $a->odpDone()->pluck('kode')->push($a->odpDone()->count().' ODP')
                     ->when($a->odp_skip_reason, fn ($c) => $c->push('Tidak berkunjung '.$a->odp_skip_reason))->all(),
             ]),
@@ -191,7 +192,7 @@ class AttendanceController extends Controller
         $out = in_array($request->query('pulang'), ['selesai', 'belum'], true) ? $request->query('pulang') : null;
 
         $query = Attendance::query()
-            ->with('odpVisits')
+            ->with('odpVisits.houses')
             ->whereIn(DB::raw('LOWER(username)'), $usernames ?: [''])
             ->when($from, fn ($q) => $q->whereDate('tanggal', '>=', $from))
             ->when($to, fn ($q) => $q->whereDate('tanggal', '<=', $to))
@@ -215,6 +216,7 @@ class AttendanceController extends Controller
                 'target_hc' => 'target_closing_hc',
                 'wo' => 'aktual_wo',
                 'hc' => 'aktual_hc',
+                'ditolak' => 'aktual_ditolak',
                 'odp_plan' => fn ($q, $term) => $q->whereHas('odpVisits', fn ($v) => $v->where('planned', true)->where('kode', 'like', ColumnFilter::like($term))),
                 'odp_aktual' => fn ($q, $term) => $q->where(fn ($w) => $w
                     ->whereHas('odpVisits', fn ($v) => $v->whereNull('removed_at')->whereNotNull('evidence_at')->where('kode', 'like', ColumnFilter::like($term)))
@@ -296,7 +298,7 @@ class AttendanceController extends Controller
         $usernames = $sales->map(fn (User $s) => strtolower($s->username))->all();
 
         return Attendance::query()
-            ->with('odpVisits')
+            ->with('odpVisits.houses')
             ->whereDate('tanggal', $date->toDateString())
             ->get()
             ->filter(fn (Attendance $a) => in_array(strtolower($a->username), $usernames, true))
@@ -330,6 +332,7 @@ class AttendanceController extends Controller
             'Terlambat' => fn ($q) => $q->whereNotNull('jam_in')->where('status_in', 'Late'),
             'Tepat waktu' => fn ($q) => $q->whereNotNull('jam_in')->where(fn ($w) => $w->whereNull('status_in')->orWhere('status_in', '!=', 'Late')),
             'Belum clock-out' => fn ($q) => $q->whereNotNull('jam_in')->whereNull('jam_out'),
+            'Clock-out susulan' => fn ($q) => $q->where('status_out', Attendance::OUT_LATE),
         ];
     }
 
@@ -338,7 +341,7 @@ class AttendanceController extends Controller
     {
         $in = ! $a->jam_in ? 'Belum clock-in' : ($this->isLate($a) ? 'Terlambat' : 'Tepat waktu');
 
-        return $in.($a->jam_in && ! $a->jam_out ? ' Belum clock-out' : '');
+        return $in.($a->jam_in && ! $a->jam_out ? ' Belum clock-out' : '').($a->isLateOut() ? ' Clock-out susulan' : '');
     }
 
     private function isLate(Attendance $a): bool

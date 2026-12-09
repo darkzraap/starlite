@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Sales;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ClockInRequest;
 use App\Http\Requests\ClockOutRequest;
+use App\Http\Requests\LateClockOutRequest;
 use App\Models\Attendance;
 use App\Models\GpsTrack;
 use App\Models\Setting;
@@ -37,9 +38,11 @@ class ClockController extends Controller
         $month = $months->contains($request->query('bulan')) ? $request->query('bulan') : $now->format('Y-m');
         $monthRows = $byMonth->get($month, collect());
 
-        $today = $this->attendance->today($user)?->load('odpVisits.odp:id,latitude,longitude');
+        $today = $this->attendance->today($user)?->load('odpVisits.odp:id,latitude,longitude', 'odpVisits.houses');
         // Clock-out menunggu evidence minimal 1 ODP atau alasan tidak berkunjung, juga bila titik ODP baru tersedia setelah clock-in.
         $odpBlocked = $today && ! $today->jam_out && ! $this->visits->settled($today);
+        // Belum clock-in hari ini tetapi absensi sebelumnya belum clock-out: clock-in menunggu clock-out susulan.
+        $overdue = $today ? null : $this->attendance->overdue($user)?->load('odpVisits.houses');
 
         return view('clock.show', $this->leaves->dashboard($user) + [
             'months' => $months,
@@ -51,6 +54,9 @@ class ClockController extends Controller
             'now' => $now,
             'today' => $today,
             'odpBlocked' => $odpBlocked,
+            'overdue' => $overdue,
+            'overdueLabel' => $overdue ? AttendanceService::dayLabel($overdue, $now->toDateString()) : null,
+            'overdueNeedsOdpReason' => $overdue && ! $this->visits->settled($overdue),
             'radius' => OdpVisitService::radius(),
             'track' => $today ? GpsTrack::query()->where('attendance_legacy_id', $today->legacy_id)->first() : null,
             'maxClockIn' => Setting::value(Setting::MAX_CLOCK_IN),
@@ -58,7 +64,7 @@ class ClockController extends Controller
             'stations' => Station::query()->orderBy('kota')->orderBy('nama')->get(['kota', 'nama']),
             'history' => Attendance::query()
                 ->whereRaw('LOWER(username) = ?', [strtolower($user->username)])
-                ->with('odpVisits')->orderByDesc('tanggal')->limit(31)->get(),
+                ->with('odpVisits.houses')->orderByDesc('tanggal')->limit(31)->get(),
         ]);
     }
 
@@ -87,5 +93,16 @@ class ClockController extends Controller
         $label = Timezone::forProvinsi($request->user()->provinsi)['label'];
 
         return redirect()->route('clock.show')->with('status', 'Clock-out tercatat pukul '.substr($record->jam_out, 0, 5)." {$label}. Kehadiran hari ini lengkap.");
+    }
+
+    public function lateClockOut(LateClockOutRequest $request): RedirectResponse
+    {
+        try {
+            $record = $this->attendance->lateClockOut($request->user(), $request->safe()->except('foto'), $request->file('foto'));
+        } catch (AttendanceRejected $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('clock.show')->with('status', 'Clock-out susulan '.$record->tanggal->translatedFormat('l, j M').' tercatat. Sekarang kamu bisa clock-in hari ini.');
     }
 }

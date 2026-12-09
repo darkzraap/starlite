@@ -58,11 +58,12 @@
                             <th data-filter="sales">Sales</th><th data-filter="kontrak">Kontrak</th><th data-filter="stasiun">Stasiun</th>
                             <th data-filter="belum_in" class="num">Belum in</th><th data-filter="izin" class="num">Izin</th><th data-filter="hadir" class="num">Hadir</th><th data-filter="tepat" class="num">Tepat</th><th data-filter="telat" class="num">Telat</th>
                             <th data-filter="belum_out" class="num">Belum out</th><th data-filter="lengkap" class="num">Lengkap</th><th data-filter="km" class="num">Km</th>
-                            <th data-filter="visit" class="num">Visit</th><th data-filter="odp_plan" class="num">ODP plan</th><th data-filter="odp_aktual" class="num">ODP evidence</th><th data-filter="wo" class="num">WO</th><th data-filter="target_hc" class="num">Target HC</th><th data-filter="hc" class="num">HC</th>
+                            <th data-filter="visit" class="num">Visit</th><th data-filter="odp_plan" class="num">ODP plan</th><th data-filter="odp_aktual" class="num">ODP evidence</th>
+                            <th data-filter="rumah" class="num">Rumah</th><th data-filter="wo" class="num">WO</th><th data-filter="target_hc" class="num">Target HC</th><th data-filter="hc" class="num">HC</th><th data-filter="ditolak" class="num">Ditolak</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @include('partials.filter-empty', ['rows' => $rows, 'colspan' => 17])
+                        @include('partials.filter-empty', ['rows' => $rows, 'colspan' => 19])
                         @foreach ($rows as $r)
                             @php $u = $r['user']; @endphp
                             <tr>
@@ -75,14 +76,16 @@
                                 <td class="num">{{ $r['tepat'] }}</td>
                                 <td class="num {{ $r['telat'] ? 'text-telat-amber font-semibold' : '' }}">{{ $r['telat'] }}</td>
                                 <td class="num {{ $r['belum_out'] ? 'text-belum-red' : '' }}">{{ $r['belum_out'] }}</td>
-                                <td class="num">{{ $r['lengkap'] }}</td>
+                                <td class="num">{{ $r['lengkap'] }}@if ($r['susulan'])<span class="block text-[10px] whitespace-nowrap text-telat-amber">{{ $r['susulan'] }} susulan</span>@endif</td>
                                 <td class="num">{{ $km($r['km']) }}<span class="block text-[10px] text-slate-muted">rata {{ $km($r['km_avg']) }}</span></td>
                                 <td class="num">{{ $r['target_visit'] }}</td>
                                 <td class="num">{{ $r['odp_plan'] }}</td>
                                 <td class="num {{ $r['odp_aktual'] < $r['odp_plan'] ? 'font-semibold text-telat-amber' : '' }}">{{ $r['odp_aktual'] }}</td>
-                                <td class="num">{{ $r['wo'] }}<span class="block text-[10px] text-slate-muted">pending {{ $r['pending_wo'] }}</span></td>
+                                <td class="num">{{ $r['rumah'] }}</td>
+                                <td class="num">{{ $r['wo'] }}</td>
                                 <td class="num">{{ $r['target_hc'] }}</td>
                                 <td class="num font-semibold {{ $r['target_hc'] && $r['hc'] >= $r['target_hc'] ? 'text-hadir-green' : 'text-ink' }}">{{ $r['hc'] }}</td>
+                                <td class="num">{{ $r['ditolak'] }}@if ($r['prospek'])<span class="block text-[10px] whitespace-nowrap text-slate-muted">{{ $r['prospek'] }} prospek</span>@endif</td>
                             </tr>
                         @endforeach
                     </tbody>
