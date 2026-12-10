@@ -4,7 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-/** Clock-out susulan: foto, lokasi, dan alasan tidak clock-out. Alasan tanpa kunjungan ODP dicek di service. */
+/** Clock-out susulan: foto, lokasi, dan alasan tidak clock-out. Alasan tidak ada rumah dicek di service. */
 class LateClockOutRequest extends FormRequest
 {
     public function rules(): array
@@ -20,7 +20,7 @@ class LateClockOutRequest extends FormRequest
     {
         return [
             'alasan_susulan' => 'alasan tidak clock-out',
-            'alasan_odp' => 'alasan tidak ada kunjungan ODP',
+            'alasan_odp' => 'alasan tidak ada rumah',
             ...LocationRules::attributes(),
         ];
     }

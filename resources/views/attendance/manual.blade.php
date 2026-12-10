@@ -5,7 +5,7 @@
 @endphp
 <x-layouts.app title="Absen Manual" breadcrumb="Menu Utama">
     <div class="ui-note ui-note-telat" role="note">
-        <p>Untuk sales yang terkendala HP. Data ditandai "MANUAL" beserta alasan dan nama admin, tanpa foto dan peta. Clock-out manual tidak menunggu evidence ODP.</p>
+        <p>Untuk sales yang terkendala HP. Data ditandai "MANUAL" beserta alasan dan nama admin, tanpa foto dan peta. Clock-out manual tidak menunggu data rumah.</p>
     </div>
 
     <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -64,8 +64,8 @@
                             <p class="ui-help">Dipakai bila sales belum mencatat rumah di Kunjungan ODP. Kalau sudah ada data rumah, WO, HC, dan ditolak diambil dari data rumah.</p>
                         </div>
                         <div>
-                            <label for="alasan_odp" class="ui-label">Alasan tidak mengunjungi ODP</label>
-                            <input id="alasan_odp" name="alasan_odp" maxlength="500" value="{{ $o($f, 'alasan_odp') }}" class="ui-input" placeholder="Isi bila sales tidak mengunjungi ODP sama sekali">
+                            <label for="alasan_odp" class="ui-label">Alasan tidak ada rumah</label>
+                            <input id="alasan_odp" name="alasan_odp" maxlength="500" value="{{ $o($f, 'alasan_odp') }}" class="ui-input" placeholder="Isi bila sales tidak mengunjungi rumah sama sekali">
                             @if ($err($bag, 'alasan_odp'))<p class="ui-error">{{ $err($bag, 'alasan_odp') }}</p>@endif
                         </div>
                         <div>

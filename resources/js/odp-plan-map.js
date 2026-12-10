@@ -215,7 +215,7 @@ if (root && data) {
         const grid = el('div', undefined, 'grid grid-cols-2 gap-3 sm:grid-cols-3');
         grid.append(column(`Plan (${plan.length})`, plan, 'Tidak ada ODP plan.'), column(`Aktual (${actual.length})`, actual, 'Belum ada ODP yang dikunjungi.'), houseColumn());
         const parts = [head, grid];
-        if (s.skip) parts.push(el('p', `Tidak berkunjung: ${s.skip}`, 'mt-2 font-semibold text-telat-amber'));
+        if (s.skip) parts.push(el('p', `Tanpa rumah: ${s.skip}`, 'mt-2 font-semibold text-telat-amber'));
         if (s.unlocated) parts.push(el('p', `${s.unlocated} ODP tanpa koordinat tidak tampil di peta.`, 'mt-1 text-telat-amber'));
         detail.replaceChildren(...parts);
     }

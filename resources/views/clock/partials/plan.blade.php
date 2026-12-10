@@ -33,7 +33,7 @@
             @if ($record->visit_kemana_out)
                 <div class="col-span-2 sm:col-span-1"><dt class="text-slate-muted">Realisasi wilayah</dt><dd class="font-semibold text-ink">{{ $record->visit_kemana_out }}</dd></div>
             @endif
-            <div class="col-span-2"><dt class="text-slate-muted">ODP dikunjungi (ada evidence)</dt><dd>@include('attendance._odp-list', ['visits' => $record->odpDone(), 'photos' => false])@if ($record->odp_skip_reason)<span class="block text-[11px] text-telat-amber">Tidak berkunjung: {{ $record->odp_skip_reason }}</span>@endif</dd></div>
+            <div class="col-span-2"><dt class="text-slate-muted">ODP dikunjungi (ada evidence)</dt><dd>@include('attendance._odp-list', ['visits' => $record->odpDone(), 'photos' => false])@if ($record->odp_skip_reason)<span class="block text-[11px] text-telat-amber">Tanpa rumah: {{ $record->odp_skip_reason }}</span>@endif</dd></div>
             @if ($record->isLateOut())
                 <div class="col-span-2"><dt class="text-slate-muted">Alasan clock-out susulan</dt><dd class="text-slate-body">{{ $record->late_out_reason }}</dd></div>
             @endif

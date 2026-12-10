@@ -16,7 +16,7 @@ use Illuminate\View\View;
 
 /**
  * Histori kunjungan ODP: satu baris per sales per tanggal yang punya kunjungan ODP aktual (ber-evidence)
- * atau alasan tidak berkunjung. Datanya dari riwayat absensi, jadi tetap ada walau ODP Track dihapus.
+ * atau alasan tidak ada rumah. Datanya dari riwayat absensi, jadi tetap ada walau ODP Track dihapus.
  */
 class OdpHistoryController extends Controller
 {
@@ -44,7 +44,7 @@ class OdpHistoryController extends Controller
                 'odp' => fn ($q, $term) => $q->where(fn ($w) => $w
                     ->whereHas('odpVisits', fn ($v) => $done($v)->where('kode', 'like', ColumnFilter::like($term)))
                     ->orWhere('odp_skip_reason', 'like', ColumnFilter::like($term))
-                    ->when(str_contains('tidak berkunjung', mb_strtolower($term)), fn ($q) => $q->orWhereNotNull('odp_skip_reason'))),
+                    ->when(str_contains('tanpa rumah', mb_strtolower($term)), fn ($q) => $q->orWhereNotNull('odp_skip_reason'))),
                 'wo' => 'aktual_wo',
                 'hc' => 'aktual_hc',
                 'ditolak' => 'aktual_ditolak',
@@ -61,7 +61,7 @@ class OdpHistoryController extends Controller
             'hc' => (int) (clone $query)->sum('aktual_hc'),
             'ditolak' => (int) (clone $query)->sum('aktual_ditolak'),
             'prospek' => OdpHouse::query()->whereIn('attendance_odp_id', $visitIds)->where('tolak', OdpHouse::PROSPEK)->count(),
-            'skipped' => (clone $query)->whereNotNull('odp_skip_reason')->whereDoesntHave('odpVisits', $done)->count(),
+            'skipped' => (clone $query)->whereNotNull('odp_skip_reason')->count(),
         ];
 
         $rows = $query->with('odpVisits.houses')

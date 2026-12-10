@@ -5,7 +5,7 @@
     $removedPlan = $record->odpPlan()->reject(fn ($v) => $v->isActive());
     $editable = ! $record->jam_out;
     $hasVisits = $record->odpVisits->isNotEmpty();
-    // Alasan tidak berkunjung tersimpan: hari ini dianggap tanpa kunjungan ODP, jadi tambah ODP dan evidence ditutup.
+    // Alasan tidak ada rumah tersimpan: tambah ODP, evidence, dan catat rumah ditutup.
     $canVisit = $editable && blank($record->odp_skip_reason);
     $houseTotal = $active->sum(fn ($v) => $v->houses->count());
     // Satu petunjuk langkah berikutnya, supaya sales tidak perlu membaca seluruh kartu.
@@ -44,7 +44,7 @@
                     @if ($step === 'evidence')
                         <strong>Langkah 1.</strong> Datangi ODP, lalu tekan <strong>Kirim evidence</strong>. Foto di lokasi ODP, posisimu maksimal {{ $radius }} m dari titiknya.
                     @elseif ($step === 'rumah')
-                        <strong>Langkah 2.</strong> Setiap selesai mendatangi satu rumah, tekan <strong>Tambah Rumah</strong> di ODP-nya lalu pilih hasilnya.
+                        <strong>Langkah 2.</strong> Setiap selesai mendatangi satu rumah, tekan <strong>Tambah Rumah</strong> di ODP-nya lalu pilih hasilnya. Clock-out butuh minimal 1 rumah.
                     @else
                         <strong class="tabular-nums">{{ $houseTotal }} rumah tercatat.</strong> Tambah rumah lagi bila masih ada{{ isset($minClockOut) ? ', atau clock-out mulai pukul '.$minClockOut.' '.($zone['label'] ?? '') : '' }}.
                     @endif
@@ -144,49 +144,49 @@
         </p>
     @endif
 
-    {{-- Pilihan tidak ada kunjungan aktual: alasan menggantikan evidence sebagai syarat clock-out. --}}
+    {{-- Pilihan tidak ada rumah: alasan menggantikan data rumah sebagai syarat clock-out. --}}
     @if ($record->odp_skip_reason)
         <div class="flex flex-wrap items-start gap-2 border-t border-slate-divider px-3 py-2.5">
             <div class="min-w-0 flex-1 text-[11.5px]">
-                <p class="font-semibold text-telat-amber">Tidak ada kunjungan ODP</p>
+                <p class="font-semibold text-telat-amber">Tidak ada rumah dikunjungi</p>
                 <p class="text-slate-body">{{ $record->odp_skip_reason }}</p>
                 @if ($editable)
-                    <p class="mt-1 text-[11px] text-slate-muted">Tambah ODP dan kirim evidence ditutup karena hari ini dinyatakan tanpa kunjungan ODP. Hapus alasan ini untuk membukanya lagi.</p>
+                    <p class="mt-1 text-[11px] text-slate-muted">Tambah ODP, kirim evidence, dan tambah rumah ditutup karena hari ini dinyatakan tanpa rumah. Hapus alasan ini untuk membukanya lagi.</p>
                 @endif
             </div>
             @if ($editable)
                 <button type="button" class="ui-btn ui-btn-touch" data-dialog-open="odpSkipDialog">Ubah alasan</button>
                 <button type="button" class="ui-btn ui-btn-danger ui-btn-touch" data-keep-scroll data-confirm-action="{{ route('clock.odp.unskip') }}"
-                        data-confirm-title="Hapus alasan tidak berkunjung?" data-confirm="Setelah dihapus, kamu bisa menambah ODP dan mengirim evidence lagi, dan clock-out kembali menunggu evidence minimal 1 ODP." data-confirm-ok="Hapus alasan">Hapus</button>
+                        data-confirm-title="Hapus alasan tidak ada rumah?" data-confirm="Setelah dihapus, kamu bisa menambah ODP, mengirim evidence, dan mencatat rumah lagi, dan clock-out kembali menunggu minimal 1 rumah." data-confirm-ok="Hapus alasan">Hapus</button>
             @endif
         </div>
-    @elseif ($editable && ($hasVisits || $blocked) && $done->isEmpty())
+    @elseif ($editable && ($hasVisits || $blocked) && $houseTotal === 0)
         <div class="flex flex-wrap items-center gap-2 border-t border-slate-divider px-3 py-2.5">
-            <p class="min-w-0 flex-1 text-[11.5px] text-slate-muted">Tidak bisa mengunjungi ODP hari ini?</p>
-            <button type="button" class="ui-btn ui-btn-touch" data-dialog-open="odpSkipDialog">Tidak ada kunjungan ODP</button>
+            <p class="min-w-0 flex-1 text-[11.5px] text-slate-muted">Tidak bisa mengunjungi rumah hari ini?</p>
+            <button type="button" class="ui-btn ui-btn-touch" data-dialog-open="odpSkipDialog">Tidak ada rumah</button>
         </div>
     @endif
 </section>
 
 @if ($editable)
-    {{-- Pop up: alasan tidak mengunjungi ODP --}}
+    {{-- Pop up: alasan tidak ada rumah --}}
     <dialog id="odpSkipDialog" class="ui-sheet" aria-labelledby="odpSkipTitle" @if (old('_form') === 'odp-skip') data-auto-open @endif>
         <form method="POST" action="{{ route('clock.odp.skip') }}" data-lock-submit data-keep-scroll novalidate>
             @csrf
             <input type="hidden" name="_form" value="odp-skip">
             <div class="ui-sheet-head">
                 <div>
-                    <h2 id="odpSkipTitle" class="ui-card-title">Tidak ada kunjungan ODP</h2>
+                    <h2 id="odpSkipTitle" class="ui-card-title">Tidak ada rumah dikunjungi</h2>
                     <p class="ui-card-sub">Alasan ini tercatat di riwayat absensi dan terlihat oleh PIC dan Admin</p>
                 </div>
                 <button type="button" class="ui-btn ui-btn-touch" data-dialog-close>Tutup</button>
             </div>
             <div class="ui-card-body space-y-3">
                 <div>
-                    <label for="odpSkipReason" class="ui-label">Alasan tidak mengunjungi ODP</label>
+                    <label for="odpSkipReason" class="ui-label">Alasan tidak ada rumah</label>
                     <textarea id="odpSkipReason" name="alasan" rows="4" maxlength="500" class="ui-input h-auto py-1.5" placeholder="Contoh: hujan deras dan akses ke lokasi ODP tertutup banjir" required @error('alasan') aria-invalid="true" @enderror>{{ old('alasan', $record->odp_skip_reason) }}</textarea>
                     @include('partials.field-error', ['name' => 'alasan'])
-                    <p class="ui-help">Minimal 10 karakter. Setelah disimpan, clock-out bisa diproses tanpa evidence ODP, tetapi ODP tidak bisa ditambah dan evidence tidak bisa dikirim lagi.</p>
+                    <p class="ui-help">Minimal 10 karakter. Setelah disimpan, clock-out bisa diproses tanpa data rumah, tetapi ODP, evidence, dan rumah tidak bisa ditambah lagi.</p>
                 </div>
                 <button type="submit" class="ui-btn ui-btn-primary h-12! w-full text-[13px]!" data-busy-label="Menyimpan...">Simpan alasan</button>
             </div>

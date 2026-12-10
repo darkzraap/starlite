@@ -137,7 +137,7 @@ class AttendanceController extends Controller
                 'ditolak' => fn (Attendance $a) => $a->aktual_ditolak,
                 'cid' => fn (Attendance $a) => $a->odpHouses()->pluck('cid')->push($a->cid_list)->filter()->implode(' '),
                 'odp_aktual' => fn (Attendance $a) => $a->odpDone()->pluck('kode')->push($a->odpDone()->count().' ODP')
-                    ->when($a->odp_skip_reason, fn ($c) => $c->push('Tidak berkunjung '.$a->odp_skip_reason))->all(),
+                    ->when($a->odp_skip_reason, fn ($c) => $c->push('Tanpa rumah '.$a->odp_skip_reason))->all(),
             ]),
             'counts' => $counts,
             'picByUsername' => $picByUsername,
@@ -149,9 +149,9 @@ class AttendanceController extends Controller
                     || $izinToday->contains(strtolower($s->username)))->count(),
                 'belumOut' => $counts['belum-out'],
                 'izin' => $izinToday->count(),
-                // Sales yang sudah mengirim evidence minimal 1 ODP, dan yang hanya mengisi alasan tidak berkunjung.
+                // Sales yang sudah mengirim evidence minimal 1 ODP, dan yang mengisi alasan tidak ada rumah.
                 'evidence' => $records->filter(fn (Attendance $a) => $a->odpDone()->isNotEmpty())->count(),
-                'alasan' => $records->filter(fn (Attendance $a) => filled($a->odp_skip_reason) && $a->odpDone()->isEmpty())->count(),
+                'alasan' => $records->filter(fn (Attendance $a) => filled($a->odp_skip_reason))->count(),
             ],
         ];
     }
@@ -221,7 +221,7 @@ class AttendanceController extends Controller
                 'odp_aktual' => fn ($q, $term) => $q->where(fn ($w) => $w
                     ->whereHas('odpVisits', fn ($v) => $v->whereNull('removed_at')->whereNotNull('evidence_at')->where('kode', 'like', ColumnFilter::like($term)))
                     ->orWhere('odp_skip_reason', 'like', ColumnFilter::like($term))
-                    ->when(str_contains('tidak berkunjung', mb_strtolower($term)), fn ($q) => $q->orWhereNotNull('odp_skip_reason'))),
+                    ->when(str_contains('tanpa rumah', mb_strtolower($term)), fn ($q) => $q->orWhereNotNull('odp_skip_reason'))),
             ]))
             ->orderByDesc('tanggal')->orderByDesc('jam_in')->orderByDesc('id');
 

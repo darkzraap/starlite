@@ -37,7 +37,7 @@
 
         @if ($a->odp_skip_reason)
             <div class="border-b border-slate-divider px-3 py-2.5 text-[11.5px]">
-                <p class="font-semibold text-telat-amber">Tidak ada kunjungan ODP{{ $a->odp_skip_at ? ' · dicatat '.$a->odp_skip_at->timezone($tz['tz'])->format('H:i').' '.$tz['label'] : '' }}</p>
+                <p class="font-semibold text-telat-amber">Tidak ada rumah dikunjungi{{ $a->odp_skip_at ? ' · dicatat '.$a->odp_skip_at->timezone($tz['tz'])->format('H:i').' '.$tz['label'] : '' }}</p>
                 <p class="text-slate-body">{{ $a->odp_skip_reason }}</p>
             </div>
         @endif

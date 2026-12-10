@@ -174,12 +174,12 @@ class OdpHouseTest extends TestCase
         $this->addHouse($visit, ['hasil' => 'HC'], $siti)->assertNotFound();
         $this->assertSame(0, OdpHouse::query()->count());
 
-        // ODP yang sudah punya data rumah tidak bisa dihapus, dan alasan tidak berkunjung tidak lagi diterima.
+        // ODP yang sudah punya data rumah tidak bisa dihapus, dan alasan tidak ada rumah tidak lagi diterima.
         $this->addHouse($visit, ['hasil' => 'HC'])->assertSessionHas('status');
         $this->actingAs($this->sales)->delete("/absen/odp/{$visit->id}")->assertSessionHas('error');
         $this->assertNull($visit->fresh()->removed_at);
         $this->actingAs($this->sales)->post('/absen/odp/alasan', ['alasan' => 'Hujan deras seharian di lokasi'])
-            ->assertSessionHas('error', 'Sudah ada ODP dengan evidence hari ini, jadi alasan tidak berkunjung tidak diperlukan.');
+            ->assertSessionHas('error', 'Sudah ada rumah tercatat hari ini, jadi alasan tidak ada rumah tidak diperlukan.');
     }
 
     public function test_each_new_house_saves_the_sales_location_and_appears_on_the_daily_map(): void

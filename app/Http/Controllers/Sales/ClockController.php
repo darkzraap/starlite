@@ -39,7 +39,7 @@ class ClockController extends Controller
         $monthRows = $byMonth->get($month, collect());
 
         $today = $this->attendance->today($user)?->load('odpVisits.odp:id,latitude,longitude', 'odpVisits.houses');
-        // Clock-out menunggu evidence minimal 1 ODP atau alasan tidak berkunjung, juga bila titik ODP baru tersedia setelah clock-in.
+        // Clock-out menunggu minimal 1 rumah atau alasan tidak ada rumah, juga bila titik ODP baru tersedia setelah clock-in.
         $odpBlocked = $today && ! $today->jam_out && ! $this->visits->settled($today);
         // Belum clock-in hari ini tetapi absensi sebelumnya belum clock-out: clock-in menunggu clock-out susulan.
         $overdue = $today ? null : $this->attendance->overdue($user)?->load('odpVisits.houses');

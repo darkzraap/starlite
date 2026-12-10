@@ -161,7 +161,7 @@ class AttendanceService
 
     /**
      * Clock-out susulan untuk absensi yang terlewat (lihat overdue()). Jamnya jam saat dikirim, ditandai Susulan,
-     * dan alasannya wajib. Bila hari itu belum ada evidence ODP, alasan tidak berkunjung juga wajib diisi di sini.
+     * dan alasannya wajib. Bila hari itu belum ada rumah tercatat, alasan tidak ada rumah juga wajib diisi di sini.
      *
      * @param  array{alasan_susulan: string, alasan_odp?: ?string, lat: float, lng: float}  $data
      */
@@ -176,7 +176,7 @@ class AttendanceService
             $odpReason = trim((string) ($data['alasan_odp'] ?? ''));
             $needsOdpReason = ! $this->visits->settled($record);
             if ($needsOdpReason && $odpReason === '') {
-                throw new AttendanceRejected('Tanggal itu belum ada evidence ODP. Isi alasan tidak ada kunjungan ODP.');
+                throw new AttendanceRejected('Tanggal itu belum ada rumah tercatat. Isi alasan tidak ada rumah.');
             }
 
             $time = Timezone::nowFor($user->provinsi)->format('H:i:s');

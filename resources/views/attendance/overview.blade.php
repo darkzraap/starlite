@@ -277,11 +277,11 @@
                 @endif
             </section>
 
-            {{-- Tidak berkunjung ODP --}}
+            {{-- Tanpa rumah --}}
             <section class="ui-card" aria-labelledby="overviewSkipped">
-                <div class="ui-card-head"><div><h2 id="overviewSkipped" class="ui-card-title">Tidak berkunjung ODP <span class="tabular-nums">({{ $fmt($skipped->count()) }})</span></h2><p class="ui-card-sub">Alasan sales tidak mengunjungi ODP hari itu</p></div></div>
+                <div class="ui-card-head"><div><h2 id="overviewSkipped" class="ui-card-title">Tanpa rumah <span class="tabular-nums">({{ $fmt($skipped->count()) }})</span></h2><p class="ui-card-sub">Alasan sales tidak mengunjungi rumah hari itu</p></div></div>
                 @if ($skipped->isEmpty())
-                    <p class="ui-card-body text-[11.5px] text-slate-muted">Semua sales yang hadir mengunjungi ODP, atau belum ada alasan yang dicatat.</p>
+                    <p class="ui-card-body text-[11.5px] text-slate-muted">Belum ada alasan tidak ada rumah yang dicatat.</p>
                 @else
                     <div class="ui-table-wrap max-h-[360px]!">
                         <table class="ui-table ui-table-compact">

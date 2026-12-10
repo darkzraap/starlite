@@ -61,7 +61,7 @@ final class AttendanceExport
             ['Plan: stasiun bertugas', X::CELL, 24], ['Plan: rencana wilayah', X::CELL, 26], ['Plan: target visit', X::CELL, 10], ['Plan: target HC', X::CELL, 10],
             ['Plan: jumlah ODP', X::CELL, 10], ['Plan: kode ODP', X::CELL_TEXT, 30],
             ['Aktual: stasiun dikunjungi', X::CELL, 24], ['Aktual: realisasi wilayah', X::CELL, 26], ['Aktual: jumlah ODP evidence', X::CELL, 12],
-            ['Aktual: kode ODP evidence', X::CELL_TEXT, 30], ['ODP tanpa evidence', X::CELL_TEXT, 26], ['ODP plan dihapus', X::CELL_TEXT, 22], ['Alasan tidak mengunjungi ODP', X::CELL, 36],
+            ['Aktual: kode ODP evidence', X::CELL_TEXT, 30], ['ODP tanpa evidence', X::CELL_TEXT, 26], ['ODP plan dihapus', X::CELL_TEXT, 22], ['Alasan tidak ada rumah', X::CELL, 36],
             ['Rumah dikunjungi', X::CELL, 10], ['Realisasi WO', X::CELL, 10], ['Realisasi HC', X::CELL, 10], ['Ditolak', X::CELL, 9],
             ['Ditolak: tidak berminat', X::CELL, 11], ['Ditolak: prospek', X::CELL, 10], ['Customer ID', X::CELL_TEXT, 30],
             ['Jarak tempuh GPS (km)', X::CELL, 12], ['Koordinat clock-in', X::CELL_TEXT, 24], ['Maps clock-in', X::CELL, 34], ['Koordinat clock-out', X::CELL_TEXT, 24],

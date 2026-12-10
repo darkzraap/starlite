@@ -73,6 +73,11 @@ class OdpVisitTest extends TestCase
         ]);
     }
 
+    private function house(AttendanceOdp $visit)
+    {
+        return $this->actingAs($this->sales)->post("/absen/odp/{$visit->id}/rumah", ['hasil' => 'HC', 'cid' => 'CID-'.$visit->id, 'lat' => '-6.9', 'lng' => '107.6']);
+    }
+
     private function clockOut()
     {
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-07 18:30:00', 'Asia/Jakarta'));
@@ -116,7 +121,7 @@ class OdpVisitTest extends TestCase
         $this->clockIn(['stasiun_in' => ['Stasiun Kosong']])->assertSessionHas('status');
         $this->assertSame(0, AttendanceOdp::query()->count());
 
-        // Tanpa plan, clock-out tidak menunggu evidence.
+        // Tanpa titik ODP, clock-out tidak menunggu data rumah.
         $this->clockOut()->assertSessionHas('status');
     }
 
@@ -178,7 +183,7 @@ class OdpVisitTest extends TestCase
         $this->evidence($this->visit('ODP-A'), '-6.9', '107.6', $rina)->assertNotFound();
     }
 
-    public function test_clock_out_needs_evidence_of_at_least_one_odp(): void
+    public function test_clock_out_needs_at_least_one_recorded_house(): void
     {
         $this->clockIn(['odp_ids' => [$this->odps['ODP-A']->id, $this->odps['ODP-B']->id]]);
 
@@ -188,7 +193,13 @@ class OdpVisitTest extends TestCase
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-07 12:00:00', 'Asia/Jakarta'));
         $this->evidence($this->visit('ODP-A'), '-6.9', '107.6')->assertSessionHas('status');
 
-        // Satu ODP ber-evidence cukup; ODP-B tercatat tidak dikunjungi.
+        // Evidence saja belum cukup.
+        $this->clockOut()->assertSessionHas('error', 'Catat minimal 1 rumah, atau isi alasan tidak ada rumah, sebelum clock-out.');
+        $this->assertNull(Attendance::query()->sole()->jam_out);
+
+        // Satu rumah cukup; ODP-B tercatat tidak dikunjungi.
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-07 12:30:00', 'Asia/Jakarta'));
+        $this->house($this->visit('ODP-A'))->assertSessionHas('status');
         $this->clockOut()->assertSessionHas('status');
         $record = Attendance::query()->sole()->load('odpVisits');
         $this->assertSame(2, $record->odpPlan()->count());
@@ -207,14 +218,26 @@ class OdpVisitTest extends TestCase
         $added = $this->visit('ODP-B');
         $this->assertFalse($added->planned);
         $this->evidence($added, '-6.91', '107.61')->assertSessionHas('status');
+        $this->house($added)->assertSessionHas('status');
 
+        $this->clockOut()->assertSessionHas('status');
+    }
+
+    public function test_reason_still_unlocks_clock_out_when_evidence_exists_without_a_house(): void
+    {
+        $this->clockIn(['odp_ids' => [$this->odps['ODP-A']->id]]);
+        $this->evidence($this->visit('ODP-A'), '-6.9', '107.6')->assertSessionHas('status');
+        $this->actingAs($this->sales)->get('/absen')->assertSee('Clock-out terkunci')->assertSee('Tidak bisa mengunjungi rumah hari ini?');
+
+        $this->actingAs($this->sales)->post('/absen/odp/alasan', ['alasan' => 'Seluruh rumah di sekitar ODP kosong'])->assertSessionHas('status');
+        $this->house($this->visit('ODP-A'))->assertSessionHas('error');
         $this->clockOut()->assertSessionHas('status');
     }
 
     public function test_reason_for_not_visiting_any_odp_unlocks_clock_out(): void
     {
         $this->clockIn(['odp_ids' => [$this->odps['ODP-A']->id]]);
-        $this->actingAs($this->sales)->get('/absen')->assertSee('Tidak ada kunjungan ODP');
+        $this->actingAs($this->sales)->get('/absen')->assertSee('Tidak ada rumah dikunjungi');
 
         $this->actingAs($this->sales)->post('/absen/odp/alasan', ['alasan' => 'banjir'])->assertSessionHasErrors('alasan');
         $this->actingAs($this->sales)->post('/absen/odp/alasan', ['alasan' => 'Akses ke lokasi ODP tertutup banjir'])->assertSessionHas('status');
@@ -243,7 +266,7 @@ class OdpVisitTest extends TestCase
         $this->assertNotNull($record->fresh()->odp_skip_reason);
 
         $admin = User::factory()->role(Roles::ADMIN)->create();
-        $this->actingAs($admin)->get('/attendance?date=2026-12-07')->assertSee('Tidak berkunjung')->assertSee('Akses ke lokasi ODP tertutup banjir');
+        $this->actingAs($admin)->get('/attendance?date=2026-12-07')->assertSee('Tanpa rumah')->assertSee('Akses ke lokasi ODP tertutup banjir');
     }
 
     public function test_manual_attendance_records_odp_plan_and_actual_without_photos(): void
@@ -283,6 +306,7 @@ class OdpVisitTest extends TestCase
 
         // ODP-B belum ada evidence: masih bisa dikirim karena jarak dicek ke titik yang disalin saat clock-in.
         $this->evidence($this->visit('ODP-B'), '-6.91', '107.61')->assertSessionHas('status');
+        $this->house($this->visit('ODP-B'))->assertSessionHas('status');
         $this->clockOut()->assertSessionHas('status');
 
         $this->actingAs($admin)->get('/attendance?date=2026-12-07')->assertOk()
@@ -380,7 +404,7 @@ class OdpVisitTest extends TestCase
         $admin = User::factory()->role(Roles::ADMIN)->create();
         $this->actingAs($admin)->get('/attendance?date=2026-12-07')->assertSee(route('attendance.odp-map', ['date' => '2026-12-07']), false);
         Attendance::query()->where('username', 'siti')->update(['odp_skip_reason' => 'Hujan deras']);
-        $stats = $this->actingAs($admin)->get('/attendance?date=2026-12-07')->assertSee('Kirim evidence')->assertSee('Alasan saja')->viewData('stats');
+        $stats = $this->actingAs($admin)->get('/attendance?date=2026-12-07')->assertSee('Kirim evidence')->assertSee('Tanpa rumah')->viewData('stats');
         $this->assertSame([1, 1], [$stats['evidence'], $stats['alasan']]);
 
         $response = $this->actingAs($admin)->get('/attendance/peta-odp?date=2026-12-07&sales=BUDI')->assertOk();

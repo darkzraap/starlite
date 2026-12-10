@@ -23,7 +23,7 @@
             <div class="ui-stat"><dt class="ui-stat-label">Belum clock-out</dt><dd class="ui-stat-value {{ $stats['belumOut'] ? 'text-belum-red' : '' }}">{{ $fmt($stats['belumOut']) }}</dd><dd class="ui-stat-sub">masih di lapangan</dd></div>
             <div class="ui-stat"><dt class="ui-stat-label">Izin</dt><dd class="ui-stat-value {{ $stats['izin'] ? 'text-izin-violet' : '' }}">{{ $fmt($stats['izin']) }}</dd><dd class="ui-stat-sub">disetujui PIC</dd></div>
             <div class="ui-stat"><dt class="ui-stat-label">Kirim evidence</dt><dd class="ui-stat-value text-hadir-green">{{ $fmt($stats['evidence']) }}</dd><dd class="ui-stat-sub">sales, min. 1 ODP</dd></div>
-            <div class="ui-stat"><dt class="ui-stat-label">Alasan saja</dt><dd class="ui-stat-value {{ $stats['alasan'] ? 'text-telat-amber' : '' }}">{{ $fmt($stats['alasan']) }}</dd><dd class="ui-stat-sub">sales tidak berkunjung</dd></div>
+            <div class="ui-stat"><dt class="ui-stat-label">Tanpa rumah</dt><dd class="ui-stat-value {{ $stats['alasan'] ? 'text-telat-amber' : '' }}">{{ $fmt($stats['alasan']) }}</dd><dd class="ui-stat-sub">sales isi alasan</dd></div>
         </dl>
     </section>
 
@@ -110,7 +110,7 @@
                                 <td class="num">{{ $a->target_visit ?? '-' }}</td>
                                 <td class="num">{{ $a->target_closing_hc ?? '-' }}</td>
                                 <td class="min-w-[100px]">{{ $a->stasiun_out ?: '-' }}@if ($a->visit_kemana_out)<span class="block text-slate-muted">{{ $a->visit_kemana_out }}</span>@endif</td>
-                                <td class="min-w-[110px]">@include('attendance._odp-list', ['visits' => $a->odpDone(), 'photos' => true])@if ($a->odp_skip_reason)<span class="block font-semibold text-telat-amber" title="{{ $a->odp_skip_reason }}">Tidak berkunjung</span>@endif @include('attendance._odp-detail', ['a' => $a])</td>
+                                <td class="min-w-[110px]">@include('attendance._odp-list', ['visits' => $a->odpDone(), 'photos' => true])@if ($a->odp_skip_reason)<span class="block font-semibold text-telat-amber" title="{{ $a->odp_skip_reason }}">Tanpa rumah</span>@endif @include('attendance._odp-detail', ['a' => $a])</td>
                                 <td class="num">{{ $houses['rumah'] ?: '-' }}</td>
                                 <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
                                 <td class="num">{{ $a->aktual_hc ?? '-' }}</td>

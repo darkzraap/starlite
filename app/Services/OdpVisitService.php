@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Storage;
  * Rencana dan realisasi kunjungan ODP sales.
  * Saat clock-in sales memilih ODP di stasiun bertugasnya (plan). Selama bekerja tiap ODP di daftar kunjungan
  * butuh evidence: foto dan lokasi yang dekat dengan titik ODP. Sales boleh menghapus atau menambah ODP;
- * clock-out baru bisa setelah minimal 1 ODP punya evidence, atau setelah alasan tidak berkunjung diisi.
+ * clock-out baru bisa setelah minimal 1 rumah tercatat, atau setelah alasan tidak ada rumah diisi.
  * Satu ODP hanya boleh ada di daftar kunjungan satu sales per tanggal, supaya sales tersebar.
  */
 class OdpVisitService
@@ -223,13 +223,13 @@ class OdpVisitService
     }
 
     /**
-     * Syarat ODP clock-out sudah terpenuhi: minimal 1 ODP ber-evidence, atau alasan tidak berkunjung sudah diisi.
+     * Syarat clock-out sudah terpenuhi: minimal 1 rumah tercatat, atau alasan tidak ada rumah sudah diisi.
      * Tanpa ODP di daftar, syarat ini hanya dilewati selama stasiun bertugas belum punya ODP berkoordinat
      * yang masih bebas. Begitu Admin melengkapi titik koordinatnya, syarat berlaku lagi.
      */
     public function settled(Attendance $record): bool
     {
-        if ($record->odpDone()->isNotEmpty() || filled($record->odp_skip_reason)) {
+        if (filled($record->odp_skip_reason) || $record->odpHouses()->isNotEmpty()) {
             return true;
         }
         if ($record->odpVisits->isNotEmpty()) {
@@ -241,19 +241,19 @@ class OdpVisitService
 
     public function assertComplete(Attendance $record): void
     {
-        if (! $this->settled($record->load('odpVisits'))) {
+        if (! $this->settled($record->load('odpVisits.houses'))) {
             throw new AttendanceRejected($record->odpVisits->isEmpty()
-                ? 'Titik ODP di stasiun bertugasmu sudah tersedia. Tambah ODP lalu kirim evidence minimal 1 ODP, atau isi alasan tidak mengunjungi ODP, sebelum clock-out.'
-                : 'Kirim evidence minimal 1 ODP, atau isi alasan tidak mengunjungi ODP, sebelum clock-out.');
+                ? 'Titik ODP di stasiun bertugasmu sudah tersedia. Tambah ODP, kirim evidence, lalu catat minimal 1 rumah, atau isi alasan tidak ada rumah, sebelum clock-out.'
+                : 'Catat minimal 1 rumah, atau isi alasan tidak ada rumah, sebelum clock-out.');
         }
     }
 
-    /** Sales menyatakan tidak ada kunjungan ODP hari ini, dengan alasannya. */
+    /** Sales menyatakan tidak ada rumah yang dikunjungi hari ini, dengan alasannya. */
     public function skip(User $user, Attendance $record, string $reason): void
     {
         $this->guardOpen($user, $record);
-        if ($record->load('odpVisits')->odpDone()->isNotEmpty()) {
-            throw new AttendanceRejected('Sudah ada ODP dengan evidence hari ini, jadi alasan tidak berkunjung tidak diperlukan.');
+        if ($record->load('odpVisits.houses')->odpHouses()->isNotEmpty()) {
+            throw new AttendanceRejected('Sudah ada rumah tercatat hari ini, jadi alasan tidak ada rumah tidak diperlukan.');
         }
         $record->update(['odp_skip_reason' => trim($reason), 'odp_skip_at' => now()]);
     }
@@ -404,11 +404,11 @@ class OdpVisitService
             ])->all();
     }
 
-    /** Alasan tidak berkunjung berarti hari itu benar-benar tanpa kunjungan ODP. */
+    /** Alasan tidak ada rumah menutup kunjungan hari itu: tidak ada ODP, evidence, atau rumah baru. */
     private function guardNotSkipped(Attendance $record): void
     {
         if (filled($record->odp_skip_reason)) {
-            throw new AttendanceRejected('Kamu sudah mengisi alasan tidak ada kunjungan ODP hari ini. Hapus alasan itu dulu kalau ingin menambah ODP atau mengirim evidence.');
+            throw new AttendanceRejected('Kamu sudah mengisi alasan tidak ada rumah hari ini. Hapus alasan itu dulu kalau ingin menambah ODP, mengirim evidence, atau mencatat rumah.');
         }
     }
 

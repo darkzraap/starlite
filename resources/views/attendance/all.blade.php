@@ -67,7 +67,7 @@
                                 <td class="whitespace-nowrap">@include('partials.attendance-status', ['a' => $a])</td>
                                 <td class="num font-mono">@include('partials.jam-out', ['a' => $a])</td>
                                 <td class="min-w-[130px]">@include('attendance._odp-list', ['visits' => $a->odpPlan(), 'photos' => false])</td>
-                                <td class="min-w-[130px]">@include('attendance._odp-list', ['visits' => $a->odpDone(), 'photos' => true])@if ($a->odp_skip_reason)<span class="block text-[10.5px] font-semibold text-telat-amber" title="{{ $a->odp_skip_reason }}">Tidak berkunjung</span>@endif @include('attendance._odp-detail', ['a' => $a])</td>
+                                <td class="min-w-[130px]">@include('attendance._odp-list', ['visits' => $a->odpDone(), 'photos' => true])@if ($a->odp_skip_reason)<span class="block text-[10.5px] font-semibold text-telat-amber" title="{{ $a->odp_skip_reason }}">Tanpa rumah</span>@endif @include('attendance._odp-detail', ['a' => $a])</td>
                                 <td class="num">{{ $a->target_closing_hc ?? '-' }}</td>
                                 <td class="num">{{ $houses['rumah'] ?: '-' }}</td>
                                 <td class="num">{{ $a->aktual_wo ?? '-' }}</td>

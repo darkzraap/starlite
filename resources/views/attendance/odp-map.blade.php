@@ -44,7 +44,7 @@
                             <button type="button" class="block w-full px-3 py-2 text-left hover:bg-page-ground aria-pressed:bg-sky-wash" data-plan-pick="{{ $s['id'] }}" aria-pressed="false">
                                 <span class="flex items-center justify-between gap-2">
                                     <span class="truncate text-[12px] font-semibold text-ink">{{ $s['nama'] }}</span>
-                                    @if ($s['skip'])<span class="ui-badge ui-badge-telat" title="{{ $s['skip'] }}">Tidak berkunjung</span>@endif
+                                    @if ($s['skip'])<span class="ui-badge ui-badge-telat" title="{{ $s['skip'] }}">Tanpa rumah</span>@endif
                                 </span>
                                 <span class="mt-0.5 block truncate text-[10.5px] text-slate-muted">{{ $s['stasiun'] ?: '-' }}</span>
                                 <span class="mt-0.5 block text-[10.5px] tabular-nums text-slate-muted">

@@ -94,7 +94,7 @@ class LateClockOutTest extends TestCase
         $this->actingAs($admin)->get('/attendance/semua?f[status]=susulan')->assertSee('Budi');
     }
 
-    public function test_late_clock_out_asks_for_an_odp_reason_when_that_day_has_no_evidence(): void
+    public function test_late_clock_out_asks_for_a_reason_when_that_day_has_no_house(): void
     {
         $station = Station::query()->create(['nama' => 'Stasiun Bandung', 'kota' => 'Bandung']);
         $odp = Odp::query()->create(['station_id' => $station->id, 'kode' => 'ODP-A', 'odc' => 'ODC-1', 'latitude' => -6.9, 'longitude' => 107.6]);
@@ -103,8 +103,8 @@ class LateClockOutTest extends TestCase
         $this->clockIn(['odp_ids' => [$odp->id]])->assertSessionHas('status');
 
         $this->at('2026-12-07 08:00:00');
-        $this->actingAs($this->sales)->get('/absen')->assertOk()->assertSee('Selesaikan clock-out Jumat, 4 Des')->assertSee('Alasan tidak ada kunjungan ODP');
-        $this->lateOut()->assertSessionHas('error', 'Tanggal itu belum ada evidence ODP. Isi alasan tidak ada kunjungan ODP.');
+        $this->actingAs($this->sales)->get('/absen')->assertOk()->assertSee('Selesaikan clock-out Jumat, 4 Des')->assertSee('Alasan tidak ada rumah');
+        $this->lateOut()->assertSessionHas('error', 'Tanggal itu belum ada rumah tercatat. Isi alasan tidak ada rumah.');
 
         $this->lateOut(['alasan_odp' => 'Akses ke ODP tertutup banjir'])->assertSessionHas('status');
         $record = Attendance::query()->sole();

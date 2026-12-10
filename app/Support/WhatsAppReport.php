@@ -61,7 +61,7 @@ final class WhatsAppReport
                     ."   HC : target *{$val($a->target_closing_hc)}* | realisasi *{$val($a->aktual_hc)}*\n"
                     .($houses['rumah'] ? "   Rumah : *{$houses['rumah']}* | ditolak *{$houses['ditolak']}* ({$houses['prospek']} prospek)\n" : '')
                     .'   ODP : plan *'.$a->odpPlan()->count().'* | evidence *'.$a->odpDone()->count().'*'
-                    .($a->odp_skip_reason ? ' | tidak berkunjung: '.$a->odp_skip_reason : '')."\n\n";
+                    .($a->odp_skip_reason ? ' | tanpa rumah: '.$a->odp_skip_reason : '')."\n\n";
             }
         }
 

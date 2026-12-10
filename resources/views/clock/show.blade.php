@@ -48,7 +48,7 @@
                 <button type="button" class="ui-action ui-action-out" data-dialog-open="clockOutDialog">
                     <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
                     <span class="ui-action-label">Clock-Out</span>
-                    <span class="ui-action-sub">{{ $odpBlocked ? 'Kirim evidence ODP atau alasan dulu' : ($outOpen ? 'Sudah bisa dikirim' : 'Dibuka '.$minClockOut.' '.$zone['label']) }}</span>
+                    <span class="ui-action-sub">{{ $odpBlocked ? 'Catat rumah atau isi alasan dulu' : ($outOpen ? 'Sudah bisa dikirim' : 'Dibuka '.$minClockOut.' '.$zone['label']) }}</span>
                 </button>
             @else
                 <div class="ui-action ui-action-done" role="status">
@@ -64,13 +64,13 @@
             </button>
         </div>
 
-        {{-- Syarat ODP clock-out: dua jalan keluar ditaruh tepat di bawah tombol aksi. --}}
+        {{-- Syarat rumah untuk clock-out: dua jalan keluar ditaruh tepat di bawah tombol aksi. --}}
         @if ($stage === 'out' && $odpBlocked)
             <div class="ui-note ui-note-belum flex-col items-stretch" role="status">
-                <p>Clock-out terkunci. Kirim evidence minimal 1 ODP, atau kirim alasan kalau hari ini tidak ada kunjungan ODP.</p>
+                <p>Clock-out terkunci. Catat minimal 1 rumah, atau kirim alasan kalau hari ini tidak ada rumah yang dikunjungi.</p>
                 <div class="grid grid-cols-2 gap-2">
-                    <a href="#odpVisits" class="ui-btn ui-btn-primary h-auto! min-h-11 px-2! py-1.5 text-center text-[12px]! leading-tight whitespace-normal">Kirim evidence ODP</a>
-                    <button type="button" class="ui-btn h-auto! min-h-11 px-2! py-1.5 text-center text-[12px]! leading-tight whitespace-normal" data-dialog-open="odpSkipDialog">Tidak ada kunjungan</button>
+                    <a href="#odpVisits" class="ui-btn ui-btn-primary h-auto! min-h-11 px-2! py-1.5 text-center text-[12px]! leading-tight whitespace-normal">Catat rumah</a>
+                    <button type="button" class="ui-btn h-auto! min-h-11 px-2! py-1.5 text-center text-[12px]! leading-tight whitespace-normal" data-dialog-open="odpSkipDialog">Tidak ada rumah</button>
                 </div>
             </div>
         @endif
@@ -201,7 +201,7 @@
                                     <td class="num">{{ $a->target_visit ?? '-' }}</td>
                                     <td class="num">{{ $a->target_closing_hc ?? '-' }}</td>
                                     <td class="min-w-[130px]">{{ $a->stasiun_out ?: '-' }}@if ($a->visit_kemana_out)<span class="block text-[10.5px] text-slate-muted">{{ $a->visit_kemana_out }}</span>@endif</td>
-                                    <td class="min-w-[120px]">@include('attendance._odp-list', ['visits' => $a->odpDone(), 'photos' => false])@if ($a->odp_skip_reason)<span class="block text-[10.5px] font-semibold text-telat-amber" title="{{ $a->odp_skip_reason }}">Tidak berkunjung</span>@endif @include('attendance._odp-detail', ['a' => $a])</td>
+                                    <td class="min-w-[120px]">@include('attendance._odp-list', ['visits' => $a->odpDone(), 'photos' => false])@if ($a->odp_skip_reason)<span class="block text-[10.5px] font-semibold text-telat-amber" title="{{ $a->odp_skip_reason }}">Tanpa rumah</span>@endif @include('attendance._odp-detail', ['a' => $a])</td>
                                     <td class="num">{{ $a->odpHouses()->count() ?: '-' }}</td>
                                     <td class="num">{{ $a->aktual_wo ?? '-' }}</td>
                                     <td class="num">{{ $a->aktual_hc ?? '-' }}</td>
@@ -277,10 +277,10 @@
                     @include('clock.partials.summary', ['record' => $overdue, 'summaryId' => 'lateOutSummary', 'title' => 'Hasil '.$overdue->tanggal->translatedFormat('l, j M')])
                     @if ($overdueNeedsOdpReason)
                         <div>
-                            <label for="alasan_odp" class="ui-label">Alasan tidak ada kunjungan ODP</label>
+                            <label for="alasan_odp" class="ui-label">Alasan tidak ada rumah</label>
                             <textarea id="alasan_odp" name="alasan_odp" rows="3" maxlength="500" class="ui-input h-auto py-1.5" placeholder="Contoh: hujan deras dan akses ke lokasi ODP tertutup banjir" required @error('alasan_odp') aria-invalid="true" @enderror>{{ old('alasan_odp') }}</textarea>
                             @include('partials.field-error', ['name' => 'alasan_odp'])
-                            <p class="ui-help">Tanggal itu belum ada evidence ODP. Minimal 10 karakter.</p>
+                            <p class="ui-help">Tanggal itu belum ada rumah tercatat. Minimal 10 karakter.</p>
                         </div>
                     @endif
                     <div>
@@ -314,8 +314,8 @@
                 <div class="ui-card-body space-y-3">
                     @if ($odpBlocked)
                         <div class="ui-note ui-note-belum flex-col items-stretch" role="alert">
-                            <p>Clock-out terkunci. Kirim evidence minimal 1 ODP lewat kartu Kunjungan ODP, atau kirim alasan kalau hari ini tidak ada kunjungan ODP.</p>
-                            <button type="button" class="ui-btn h-auto! min-h-11 w-full py-1.5 text-center text-[12px]! leading-tight whitespace-normal" data-dialog-open="odpSkipDialog">Kirim alasan tidak ada kunjungan</button>
+                            <p>Clock-out terkunci. Catat minimal 1 rumah lewat kartu Kunjungan ODP, atau kirim alasan kalau hari ini tidak ada rumah yang dikunjungi.</p>
+                            <button type="button" class="ui-btn h-auto! min-h-11 w-full py-1.5 text-center text-[12px]! leading-tight whitespace-normal" data-dialog-open="odpSkipDialog">Kirim alasan tidak ada rumah</button>
                         </div>
                     @endif
                     @unless ($outOpen)

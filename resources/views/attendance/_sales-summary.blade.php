@@ -99,7 +99,7 @@
     <section class="px-3 pt-3" aria-labelledby="summaryOdp">
         <h3 id="summaryOdp" class="{{ $label }}">Kunjungan ODP</h3>
         @if ($a->odp_skip_reason)
-            <p class="mt-1"><span class="font-semibold text-telat-amber">Tidak berkunjung:</span> {{ $a->odp_skip_reason }}</p>
+            <p class="mt-1"><span class="font-semibold text-telat-amber">Tanpa rumah:</span> {{ $a->odp_skip_reason }}</p>
         @endif
         @if ($a->odpVisits->isEmpty())
             <p class="mt-1 text-slate-muted">Tidak ada ODP yang direncanakan.</p>

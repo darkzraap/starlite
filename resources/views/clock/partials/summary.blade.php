@@ -14,7 +14,7 @@
     <p class="border-t border-slate-divider px-3 py-2 text-[11px] text-slate-muted">
         ODP dikunjungi: <span class="font-semibold tabular-nums text-ink">{{ $done->count() }}</span>@if ($done->isNotEmpty()) <span class="mono">({{ $done->pluck('kode')->implode(', ') }})</span>@endif
         @if ($record->odp_skip_reason)
-            <span class="block text-telat-amber">Tidak ada kunjungan ODP: {{ $record->odp_skip_reason }}</span>
+            <span class="block text-telat-amber">Tidak ada rumah dikunjungi: {{ $record->odp_skip_reason }}</span>
         @endif
     </p>
 </section>

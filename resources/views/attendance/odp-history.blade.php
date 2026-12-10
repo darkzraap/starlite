@@ -27,7 +27,7 @@
             <div class="ui-stat"><dt class="ui-stat-label">Rumah</dt><dd class="ui-stat-value">{{ $fmt($summary['rumah']) }}</dd><dd class="ui-stat-sub">dikunjungi di sekitar ODP</dd></div>
             <div class="ui-stat"><dt class="ui-stat-label">Hasil HC</dt><dd class="ui-stat-value">{{ $fmt($summary['hc']) }}</dd><dd class="ui-stat-sub">WO {{ $fmt($summary['wo']) }}</dd></div>
             <div class="ui-stat"><dt class="ui-stat-label">Ditolak</dt><dd class="ui-stat-value">{{ $fmt($summary['ditolak']) }}</dd><dd class="ui-stat-sub">{{ $fmt($summary['prospek']) }} prospek bisa dikunjungi lagi</dd></div>
-            <div class="ui-stat"><dt class="ui-stat-label">Tidak berkunjung</dt><dd class="ui-stat-value {{ $summary['skipped'] ? 'text-telat-amber' : '' }}">{{ $fmt($summary['skipped']) }}</dd><dd class="ui-stat-sub">hari dengan alasan</dd></div>
+            <div class="ui-stat"><dt class="ui-stat-label">Tanpa rumah</dt><dd class="ui-stat-value {{ $summary['skipped'] ? 'text-telat-amber' : '' }}">{{ $fmt($summary['skipped']) }}</dd><dd class="ui-stat-sub">hari dengan alasan</dd></div>
         </dl>
 
         @if ($rows->isEmpty() && ! \App\Support\ColumnFilter::active())
@@ -59,7 +59,7 @@
                                         <span class="mono font-semibold text-ink">{{ $done->pluck('kode')->implode(', ') }}</span>
                                     @endif
                                     @if ($a->odp_skip_reason)
-                                        <span class="block text-[10.5px] font-semibold text-telat-amber" title="{{ $a->odp_skip_reason }}">Tidak berkunjung</span>
+                                        <span class="block text-[10.5px] font-semibold text-telat-amber" title="{{ $a->odp_skip_reason }}">Tanpa rumah</span>
                                         <span class="block max-w-[320px] truncate text-[10.5px] text-slate-muted">{{ $a->odp_skip_reason }}</span>
                                     @endif
                                 </td>
