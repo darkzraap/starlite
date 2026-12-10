@@ -175,6 +175,20 @@ class OdpVisitTest extends TestCase
         Storage::disk('local')->assertExists($visit->foto);
     }
 
+    public function test_actual_station_is_filled_as_soon_as_evidence_is_sent(): void
+    {
+        $this->clockIn(['odp_ids' => [$this->odps['ODP-A']->id]]);
+        $this->assertNull(Attendance::query()->sole()->stasiun_out);
+
+        $this->evidence($this->visit('ODP-A'), '-6.9', '107.6')->assertSessionHas('status');
+        $record = Attendance::query()->sole();
+        $this->assertSame(['Stasiun Bandung', null], [$record->stasiun_out, $record->jam_out]);
+
+        // ODP-nya dihapus: stasiun aktual ikut kosong lagi.
+        $this->actingAs($this->sales)->delete('/absen/odp/'.$this->visit('ODP-A')->id)->assertSessionHas('status');
+        $this->assertNull(Attendance::query()->sole()->stasiun_out);
+    }
+
     public function test_only_the_owner_can_send_evidence(): void
     {
         $this->clockIn(['odp_ids' => [$this->odps['ODP-A']->id]]);

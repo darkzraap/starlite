@@ -169,13 +169,12 @@ class OdpVisitService
         }
         $this->deletePhoto($visit);
 
-        if (! $visit->planned) {
+        if ($visit->planned) {
+            $visit->update(['removed_at' => now(), 'foto' => null, 'lat' => null, 'lng' => null, 'jarak_m' => null, 'evidence_at' => null]);
+        } else {
             $visit->delete();
-
-            return;
         }
-
-        $visit->update(['removed_at' => now(), 'foto' => null, 'lat' => null, 'lng' => null, 'jarak_m' => null, 'evidence_at' => null]);
+        $this->syncActualStation($visit->attendance);
     }
 
     /** Simpan foto dan lokasi sebagai bukti kunjungan. Ditolak bila sales terlalu jauh dari titik ODP. */
@@ -218,8 +217,19 @@ class OdpVisitService
         if ($old && $old !== $path) {
             Storage::disk(AttendanceService::PHOTO_DISK)->delete($old);
         }
+        $this->syncActualStation($record);
 
         return $visit;
+    }
+
+    /**
+     * Stasiun aktual di Attendance Harian langsung terisi dari ODP yang sudah punya evidence, tanpa menunggu clock-out.
+     * Clock-out menghitungnya lagi, dan memakai stasiun bertugas bila tidak ada evidence sama sekali.
+     */
+    private function syncActualStation(Attendance $record): void
+    {
+        $stations = $record->load('odpVisits')->odpDone()->pluck('stasiun')->filter()->unique()->implode(', ');
+        $record->update(['stasiun_out' => $stations ?: null]);
     }
 
     /**
