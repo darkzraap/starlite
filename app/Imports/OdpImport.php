@@ -47,9 +47,6 @@ class OdpImport extends ImportTarget
     private array $seen = [];
 
     /** Kolom port yang disimpan di peta $ports, urut sesuai isi tiap entri. */
-    /** SN ONT bisa berisi beberapa nomor seri sekaligus, jadi batasnya jauh lebih longgar dari ID Pelanggan. */
-    public const MAX_SN_ONT = 10000;
-
     private const PORT_FIELDS = ['id', 'odp_id', 'port', 'status', 'id_pelanggan', 'sn_ont', 'remark'];
 
     /** @var array<string, list<mixed>> "KODE|port" => isi port tersimpan (PORT_FIELDS), supaya pencarian tidak satu query per baris */
@@ -182,14 +179,14 @@ class OdpImport extends ImportTarget
 
         $values = [
             'odc' => $odc,
-            'status' => $row->text('Status ODP', max: 60),
-            'kota' => $row->text('Kota/Kabupaten', max: 100),
-            'kecamatan' => $row->text('Kecamatan', max: 100),
-            'kelurahan' => $row->text('Kelurahan', max: 100),
+            'status' => $row->longText('Status ODP'),
+            'kota' => $row->longText('Kota/Kabupaten'),
+            'kecamatan' => $row->longText('Kecamatan'),
+            'kelurahan' => $row->longText('Kelurahan'),
             'latitude' => $this->coordinate($row, 'Latitude', 90),
             'longitude' => $this->coordinate($row, 'Longitude', 180),
-            'keterangan' => $row->text('Keterangan ODP', max: 500),
-            'link_maps' => $row->text('Link Maps', max: 500),
+            'keterangan' => $row->longText('Keterangan ODP'),
+            'link_maps' => $row->longText('Link Maps'),
         ];
 
         if (($row->text('Latitude') === null) !== ($row->text('Longitude') === null)) {
@@ -201,8 +198,8 @@ class OdpImport extends ImportTarget
 
         $status = $this->status($row);
         $customer = $this->identifier($row, 'ID Pelanggan');
-        $serial = $this->identifier($row, 'SN ONT', self::MAX_SN_ONT);
-        $remark = $row->text('Remark', max: 500);
+        $serial = $this->identifier($row, 'SN ONT');
+        $remark = $row->longText('Remark');
 
         if ($kode !== null && $odc !== null && $station !== null) {
             $this->checkOdp($row, $kode, $values, $station);
@@ -302,9 +299,9 @@ class OdpImport extends ImportTarget
         return $value === null ? null : round($value, 7);
     }
 
-    private function identifier(RowContext $row, string $column, int $max = 60): ?string
+    private function identifier(RowContext $row, string $column): ?string
     {
-        $value = $row->text($column, max: $max);
+        $value = $row->longText($column);
         if ($value !== null && preg_match('/^\d+([.,]\d+)?E\+\d+$/i', $value)) {
             $row->errors[] = "{$column}: angka sudah diubah Excel ({$value}). Format sel sebagai Teks lalu isi ulang";
         }

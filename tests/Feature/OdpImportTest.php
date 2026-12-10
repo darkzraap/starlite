@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Imports\OdpImport;
 use App\Models\Odp;
 use App\Models\OdpPort;
 use App\Models\Station;
@@ -60,18 +59,18 @@ class OdpImportTest extends TestCase
         $this->assertSame(2, OdpPort::query()->count());
     }
 
-    public function test_sn_ont_can_hold_many_serial_numbers_but_id_pelanggan_stays_short(): void
+    public function test_text_cells_are_not_limited_in_length(): void
     {
-        $serials = collect(range(1, 25))->map(fn (int $n) => sprintf('ZTEGC%07d', $n))->implode(' / ');
-        $this->assertGreaterThan(60, strlen($serials));
+        $customers = collect(range(1, 25))->map(fn (int $n) => sprintf('1220%08d', $n))->implode(' / ');
+        $serials = str_repeat('Z', 20000);
+        $link = 'https://maps.example.com/'.str_repeat('a', 600);
 
-        $this->import(["1;ODP-1;ODC-1;1;Terisi;ID001;{$serials};;;"])->assertSessionHas('status');
-        $this->assertSame($serials, OdpPort::query()->sole()->sn_ont);
-        $this->get("/odp/{$this->station->id}")->assertOk()->assertSee('ZTEGC0000025');
+        $this->import(["1;ODP-1;ODC-1;1;Terisi;{$customers};{$serials};-6.9;107.6;{$link}"])->assertSessionHas('status');
 
-        $this->import(['1;ODP-1;ODC-1;1;Terisi;'.str_repeat('9', 61).';SN001;;;'])->assertSessionHas('error');
-        $this->import(['1;ODP-1;ODC-1;1;Terisi;ID001;'.str_repeat('Z', OdpImport::MAX_SN_ONT + 1).';;;'])->assertSessionHas('error');
-        $this->assertSame($serials, OdpPort::query()->sole()->sn_ont);
+        $port = OdpPort::query()->sole();
+        $this->assertSame([$customers, $serials], [$port->id_pelanggan, $port->sn_ont]);
+        $this->assertSame($link, Odp::query()->sole()->link_maps);
+        $this->get("/odp/{$this->station->id}")->assertOk()->assertSee($customers);
     }
 
     public function test_station_list_totals_coordinates_and_ports_per_column(): void
