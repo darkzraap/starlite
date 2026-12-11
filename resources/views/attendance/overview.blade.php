@@ -62,7 +62,7 @@
             </dl>
         </section>
 
-        <div class="grid gap-3 lg:grid-cols-2">
+        <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <section class="ui-card" aria-labelledby="chartAttendance">
                 <div class="ui-card-head"><div><h2 id="chartAttendance" class="ui-card-title">Kehadiran per hari</h2><p class="ui-card-sub">Jumlah sales per status clock-in</p></div></div>
                 @include('attendance._chart-columns', ['title' => 'Kehadiran', 'days' => $daily, 'series' => [
@@ -197,7 +197,7 @@
             @endif
         </section>
 
-        <div class="grid gap-3 xl:grid-cols-2">
+        <div class="grid grid-cols-1 gap-3 xl:grid-cols-2">
             {{-- WO dan HC beserta CID --}}
             <section class="ui-card" aria-labelledby="overviewClosings">
                 <div class="ui-card-head"><div><h2 id="overviewClosings" class="ui-card-title">WO &amp; HC <span class="tabular-nums">({{ $fmt($closings->count()) }})</span></h2><p class="ui-card-sub">Rumah WO dan HC dengan CID pelanggannya</p></div></div>
