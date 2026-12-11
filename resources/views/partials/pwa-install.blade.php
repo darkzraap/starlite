@@ -1,7 +1,6 @@
 {{--
-    Kartu "Install aplikasi" (PWA), dipakai di halaman login (layar HP) dan halaman sales.
-    Tampil selama STARLITE masih dibuka lewat browser. Kalau browser menawarkan pasang otomatis, tombolnya langsung memasang
-    dan ikonnya muncul di layar utama; kalau tidak, tombolnya membuka langkah manual sesuai HP-nya (diatur pwa.js).
+    Kartu "Install aplikasi" (PWA), dipakai di halaman login (layar HP) dan halaman sales. Hanya tampil kalau belum terpasang.
+    Android: tombolnya langsung memasang. iPhone: diarahkan ke Add to Home Screen. Diatur pwa.js.
 --}}
 <section class="ui-card" aria-labelledby="pwaTitle" data-pwa-card hidden>
     <div class="flex items-center gap-3 px-3 py-2.5">
@@ -11,6 +10,9 @@
             <p class="ui-card-sub">Buka langsung dari layar utama HP, tanpa mengetik alamat.</p>
         </div>
     </div>
+    <p class="border-t border-slate-divider px-3 py-2 text-[12px]" data-pwa-ios hidden>
+        Di iPhone: tekan <strong>Bagikan</strong> di Safari, lalu <strong>Tambahkan ke Layar Utama</strong> (Add to Home Screen).
+    </p>
     <div class="flex gap-2 border-t border-slate-divider px-3 py-2.5">
         <button type="button" class="ui-btn ui-btn-primary h-11! flex-1 text-[13px]!" data-pwa-install>
             <i class="fa-solid fa-download" aria-hidden="true"></i> Install aplikasi
@@ -19,7 +21,7 @@
     </div>
 </section>
 
-{{-- Langkah manual, dipakai saat browser tidak bisa memasang otomatis. --}}
+{{-- Langkah Add to Home Screen untuk iPhone. --}}
 <dialog id="pwaHelpDialog" class="ui-dialog m-auto! text-left" aria-labelledby="pwaHelpTitle">
     <div class="ui-sheet-head">
         <div class="min-w-0">
@@ -28,16 +30,7 @@
         <button type="button" class="ui-btn ui-btn-touch" data-dialog-close>Tutup</button>
     </div>
     <div class="ui-card-body text-[12.5px]">
-        <div class="ui-note ui-note-telat mb-2.5" data-pwa-help="insecure" hidden>
-            <p>Alamat ini belum <strong>https</strong>, jadi HP hanya bisa membuat pintasan yang tetap terbuka di dalam browser. Minta Admin memasang https dulu.</p>
-        </div>
-        <ol class="list-decimal space-y-2 pl-5" data-pwa-help="android" hidden>
-            <li>Buka alamat STARLITE di <strong>Chrome</strong> (bukan dari dalam WhatsApp).</li>
-            <li>Tekan menu <strong>titik tiga</strong> di kanan atas.</li>
-            <li>Pilih <strong>Install aplikasi</strong> atau <strong>Tambahkan ke Layar utama</strong>.</li>
-            <li>Buka STARLITE dari ikon di layar utama, lalu izinkan akses lokasi.</li>
-        </ol>
-        <ol class="list-decimal space-y-2 pl-5" data-pwa-help="ios" hidden>
+        <ol class="list-decimal space-y-2 pl-5">
             <li>Buka alamat STARLITE di <strong>Safari</strong>.</li>
             <li>Tekan tombol <strong>Bagikan</strong> (kotak dengan panah ke atas).</li>
             <li>Pilih <strong>Tambahkan ke Layar Utama</strong>, lalu tekan <strong>Tambah</strong>.</li>

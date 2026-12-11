@@ -11,58 +11,49 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 // ---------- Tombol pasang aplikasi ----------
 const LATER_KEY = 'starlite-pwa-later';
 const LATER_DAYS = 3;
-const INSTALLED_KEY = 'starlite-pwa-installed';
 let installPrompt = window.__installPrompt || null;
 
-// Selama dibuka lewat browser, kartunya tampil. Disembunyikan kalau sudah dipasang atau sales memilih "Nanti".
+// Kartu hanya tampil kalau STARLITE memang bisa dipasang: Android saat browser menawarkan (belum terpasang),
+// iPhone selama masih dibuka di browser. Setelah terpasang, Chrome tidak mengirim tawaran lagi sehingga kartunya hilang.
 const updateCard = () => {
     const el = document.querySelector('[data-pwa-card]');
     if (!el) return;
-    el.hidden = isStandalone()
-        || localStorage.getItem(INSTALLED_KEY) === '1'
-        || Number(localStorage.getItem(LATER_KEY) || 0) > Date.now();
+    const canInstall = !isStandalone() && (!!installPrompt || isIos);
+    el.hidden = !canInstall || Number(localStorage.getItem(LATER_KEY) || 0) > Date.now();
+};
+
+const forgetPrompt = () => {
+    installPrompt = null;
+    window.__installPrompt = null;
+    updateCard();
 };
 
 window.addEventListener('beforeinstallprompt', (event) => {
     // Tahan pop up bawaan browser; dipakai saat sales menekan tombol Install aplikasi.
     event.preventDefault();
     installPrompt = event;
-    // Browser menawarkan pasang lagi berarti aplikasinya belum (atau tidak lagi) terpasang.
-    localStorage.removeItem(INSTALLED_KEY);
     updateCard();
 });
-window.addEventListener('appinstalled', () => {
-    installPrompt = null;
-    localStorage.setItem(INSTALLED_KEY, '1');
-    updateCard();
-});
-
-function showInstallHelp() {
-    const dialog = document.getElementById('pwaHelpDialog');
-    if (!dialog) return;
-    const shown = { insecure: !window.isSecureContext, ios: isIos, android: !isIos };
-    dialog.querySelectorAll('[data-pwa-help]').forEach((part) => {
-        part.hidden = !shown[part.dataset.pwaHelp];
-    });
-    dialog.showModal();
-}
+window.addEventListener('appinstalled', forgetPrompt);
 
 function setupInstallCard() {
     const el = document.querySelector('[data-pwa-card]');
     if (!el) return;
+    const button = el.querySelector('[data-pwa-install]');
+    if (isIos) {
+        el.querySelector('[data-pwa-ios]').hidden = false;
+        button.textContent = 'Lihat cara pasang';
+    }
     updateCard();
 
-    el.querySelector('[data-pwa-install]').addEventListener('click', async () => {
+    button.addEventListener('click', async () => {
+        // Apple tidak mengizinkan pasang otomatis, jadi di iPhone tombolnya membuka langkah Add to Home Screen.
+        if (isIos) return document.getElementById('pwaHelpDialog')?.showModal();
         const prompt = installPrompt;
-        installPrompt = null;
-        window.__installPrompt = null;
-        if (!prompt) return showInstallHelp();
-        try {
-            prompt.prompt();
-            await prompt.userChoice;
-        } catch {
-            showInstallHelp();
-        }
+        if (!prompt) return;
+        prompt.prompt();
+        await prompt.userChoice;
+        forgetPrompt();
     });
     el.querySelector('[data-pwa-later]').addEventListener('click', () => {
         localStorage.setItem(LATER_KEY, String(Date.now() + LATER_DAYS * 86400000));
