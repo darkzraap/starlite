@@ -123,12 +123,12 @@
             </div>
             {{ $actions ?? '' }}
             @if ($isSales)
-                {{-- Sales tidak punya sidebar: ODP Maps dibuka dari sini, dan dari peta kembali ke halaman absen. --}}
-                @if (request()->routeIs('odp-maps.*'))
-                    <a href="{{ route('clock.show') }}" class="ui-btn ui-btn-touch">Absen</a>
-                @else
-                    <a href="{{ route('odp-maps.index') }}" class="ui-btn ui-btn-touch">ODP Maps</a>
-                @endif
+                {{-- Sales tidak punya sidebar: halaman lain dibuka dari sini, kecuali halaman yang sedang dibuka. --}}
+                @foreach ([['clock.show', 'Absen', 'clock.*'], ['odp-maps.index', 'Maps', 'odp-maps.*'], ['sales.prospects', 'Prospek', 'sales.prospects']] as [$salesRoute, $salesLabel, $salesMatch])
+                    @unless (request()->routeIs($salesMatch))
+                        <a href="{{ route($salesRoute) }}" class="ui-btn ui-btn-touch">{{ $salesLabel }}</a>
+                    @endunless
+                @endforeach
                 <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit" class="ui-btn ui-btn-touch">Keluar</button></form>
             @endif
         </header>

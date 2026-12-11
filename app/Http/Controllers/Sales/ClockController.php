@@ -13,6 +13,7 @@ use App\Models\Station;
 use App\Services\AttendanceRejected;
 use App\Services\AttendanceService;
 use App\Services\LeaveService;
+use App\Services\OdpHouseService;
 use App\Services\OdpVisitService;
 use App\Support\Timezone;
 use Illuminate\Http\RedirectResponse;
@@ -21,7 +22,7 @@ use Illuminate\View\View;
 
 class ClockController extends Controller
 {
-    public function __construct(private AttendanceService $attendance, private LeaveService $leaves, private OdpVisitService $visits) {}
+    public function __construct(private AttendanceService $attendance, private LeaveService $leaves, private OdpVisitService $visits, private OdpHouseService $houses) {}
 
     public function show(Request $request): View
     {
@@ -55,6 +56,7 @@ class ClockController extends Controller
             'today' => $today,
             'odpBlocked' => $odpBlocked,
             'overdue' => $overdue,
+            'reminders' => $this->houses->reminders($user, $now->startOfDay()),
             'overdueLabel' => $overdue ? AttendanceService::dayLabel($overdue, $now->toDateString()) : null,
             'overdueNeedsOdpReason' => $overdue && ! $this->visits->settled($overdue),
             'radius' => OdpVisitService::radius(),

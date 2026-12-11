@@ -89,6 +89,113 @@ class OdpHouseTest extends TestCase
         return ['hasil' => 'Ditolak', 'tolak' => 'Prospek', 'nama' => 'Ibu Sari', 'no_hp' => '0812 3456 7890', 'alamat' => 'Jl. Melati 12', 'catatan' => 'Minta dihubungi awal bulan', 'tanggal_kembali' => '2026-12-14', ...$extra];
     }
 
+    public function test_sales_sees_a_reminder_box_only_for_their_own_prospects_near_the_return_date(): void
+    {
+        $visit = $this->clockIn();
+        $this->sendEvidence($visit);
+        // Hari ini 7 Des 2026: batas pengingat 3 hari ke depan (10 Des) dan 7 hari ke belakang (30 Nov).
+        $this->addHouse($visit, $this->prospect(['nama' => 'Bu Rina', 'tanggal_kembali' => '2026-12-07']));
+        $this->addHouse($visit, $this->prospect(['nama' => 'Pak Darto', 'tanggal_kembali' => '2026-12-10']));
+        $this->addHouse($visit, $this->prospect(['nama' => 'Bu Jauh', 'tanggal_kembali' => '2026-12-11']));
+        $this->addHouse($visit, $this->prospect(['nama' => 'Pak Lama']));
+        $this->addHouse($visit, ['hasil' => 'Ditolak', 'tolak' => 'Tidak berminat', 'alasan' => 'Sudah berlangganan']);
+        $this->addHouse($visit, ['hasil' => 'HC']);
+        OdpHouse::query()->create(['attendance_odp_id' => $visit->id, 'hasil' => 'Ditolak', 'tolak' => 'Prospek', 'nama' => 'Bu Lewat', 'no_hp' => '0822222222', 'tanggal_kembali' => '2026-12-03']);
+        OdpHouse::query()->create(['attendance_odp_id' => $visit->id, 'hasil' => 'Ditolak', 'tolak' => 'Prospek', 'nama' => 'Pak Basi', 'no_hp' => '0833333333', 'tanggal_kembali' => '2026-11-29']);
+
+        $page = $this->actingAs($this->sales)->get('/absen')->assertOk()
+            ->assertSee('Pengingat prospek')
+            ->assertSee('Terlewat 4 hari')->assertSee('Hari ini')->assertSee('3 hari lagi')
+            ->assertSee('https://wa.me/6281234567890', false)->assertSee('tel:081234567890', false);
+        $this->assertSame(['Bu Lewat', 'Bu Rina', 'Pak Darto'], $page->viewData('reminders')->pluck('nama')->all());
+
+        // Sales lain dan akun tanpa prospek tidak melihat kotaknya.
+        $other = User::factory()->role(Roles::SALES)->create(['username' => 'sari', 'provinsi' => 'Jawa Barat', 'stasiun' => 'Stasiun Bandung', 'pic' => 'Arya']);
+        $this->actingAs($other)->get('/absen')->assertOk()->assertDontSee('Pengingat prospek')->assertDontSee('Bu Rina');
+    }
+
+    public function test_followed_up_prospects_leave_the_reminder_box_and_show_on_the_admin_page_with_their_note(): void
+    {
+        $visit = $this->clockIn();
+        $this->sendEvidence($visit);
+        $this->addHouse($visit, $this->prospect(['nama' => 'Bu Rina', 'tanggal_kembali' => '2026-12-07']));
+        $this->addHouse($visit, $this->prospect(['nama' => 'Pak Darto', 'tanggal_kembali' => '2026-12-08']));
+        $this->addHouse($visit, $this->prospect(['nama' => 'Ibu Ani', 'tanggal_kembali' => '2026-12-09']));
+        [$rina, $darto, $ani] = OdpHouse::query()->orderBy('id')->get()->all();
+
+        // Dengan catatan, dan tanpa catatan (boleh kosong).
+        $this->actingAs($this->sales)->post("/absen/rumah/{$rina->id}/follow-up", ['catatan' => 'Sudah ditelepon, minta dikunjungi Jumat'])
+            ->assertSessionHas('status', 'Follow up Bu Rina tercatat. Prospek ini tidak muncul lagi di pengingat.');
+        $this->actingAs($this->sales)->post("/absen/rumah/{$darto->id}/follow-up")->assertSessionHas('status');
+        $this->assertSame('Sudah ditelepon, minta dikunjungi Jumat', $rina->fresh()->followup_note);
+        $this->assertNotNull($darto->fresh()->followed_up_at);
+        $this->assertNull($darto->fresh()->followup_note);
+
+        $page = $this->actingAs($this->sales)->get('/absen')->assertOk()->assertSee('Pengingat prospek')->assertSee('fuDialog'.$ani->id, false);
+        $this->assertSame(['Ibu Ani'], $page->viewData('reminders')->pluck('nama')->all());
+
+        // Dikirim lagi (dari Riwayat Prospek): follow up terbaru menggantikan yang lama.
+        $this->actingAs($this->sales)->post("/absen/rumah/{$rina->id}/follow-up", ['catatan' => 'Follow up kedua, sepakat Senin'])->assertSessionHas('status');
+        $this->assertSame('Follow up kedua, sepakat Senin', $rina->fresh()->followup_note);
+        $this->actingAs($this->sales)->post("/absen/rumah/{$rina->id}/follow-up", ['catatan' => 'Sudah ditelepon, minta dikunjungi Jumat'])->assertSessionHas('status');
+
+        // Admin: status, waktu, dan catatan; filter belum dan sudah.
+        $admin = User::factory()->role(Roles::ADMIN)->create();
+        $this->actingAs($admin)->get('/attendance/prospek-rumah')->assertOk()
+            ->assertSee('Sudah di-follow up')->assertSee('Sudah ditelepon, minta dikunjungi Jumat')->assertSee('Tanpa catatan');
+        $all = $this->actingAs($admin)->get('/attendance/prospek-rumah');
+        $this->assertSame(['semua' => 3, 'belum' => 1, 'sudah' => 2], $all->viewData('followUpCounts'));
+        $this->assertSame(['Ibu Ani'], $this->actingAs($admin)->get('/attendance/prospek-rumah?fu=belum')->viewData('rows')->pluck('nama')->all());
+        $this->assertEqualsCanonicalizing(['Bu Rina', 'Pak Darto'], $this->actingAs($admin)->get('/attendance/prospek-rumah?fu=sudah')->viewData('rows')->pluck('nama')->all());
+
+        // Tanggal visit kembali diganti: follow up yang baru, tanda lama dilepas dan pengingat muncul lagi.
+        $this->actingAs($this->sales)->patch("/absen/rumah/{$rina->id}", $this->prospect(['nama' => 'Bu Rina', 'tanggal_kembali' => '2026-12-09']))->assertSessionHas('status');
+        $this->assertNull($rina->fresh()->followed_up_at);
+        $this->assertNull($rina->fresh()->followup_note);
+    }
+
+    public function test_sales_riwayat_prospek_lists_only_their_prospects_and_lets_them_follow_up_again(): void
+    {
+        $visit = $this->clockIn();
+        $this->sendEvidence($visit);
+        $this->addHouse($visit, $this->prospect(['nama' => 'Bu Rina', 'tanggal_kembali' => '2026-12-20']));
+        $this->addHouse($visit, $this->prospect(['nama' => 'Pak Darto', 'tanggal_kembali' => '2026-12-08']));
+        $this->addHouse($visit, ['hasil' => 'Ditolak', 'tolak' => 'Tidak berminat', 'alasan' => 'Sudah berlangganan']);
+        $this->addHouse($visit, ['hasil' => 'HC']);
+        $darto = OdpHouse::query()->where('nama', 'Pak Darto')->sole();
+        $this->actingAs($this->sales)->post("/absen/rumah/{$darto->id}/follow-up", ['catatan' => 'Sudah ditelepon'])->assertSessionHas('status');
+
+        // Prospek di luar jendela pengingat (20 Des) dan yang sudah di-follow up tetap ada di riwayat; rumah selain prospek tidak.
+        $page = $this->actingAs($this->sales)->get('/prospek')->assertOk()->assertSee('Riwayat prospek')->assertSee('Follow up lagi')->assertSee('Sudah ditelepon')->assertSee('Sudah follow up');
+        $this->assertSame(['Bu Rina', 'Pak Darto'], $page->viewData('rows')->pluck('nama')->all());
+        $this->assertSame(['semua' => 2, 'belum' => 1, 'sudah' => 1], $page->viewData('counts'));
+        $this->assertSame(['Pak Darto'], $this->actingAs($this->sales)->get('/prospek?fu=sudah')->viewData('rows')->pluck('nama')->all());
+        $this->assertSame(['Bu Rina'], $this->actingAs($this->sales)->get('/prospek?q=rina')->viewData('rows')->pluck('nama')->all());
+
+        $other = User::factory()->role(Roles::SALES)->create(['username' => 'sari', 'provinsi' => 'Jawa Barat', 'stasiun' => 'Stasiun Bandung', 'pic' => 'Arya']);
+        $this->actingAs($other)->get('/prospek')->assertOk()->assertDontSee('Bu Rina')->assertSee('Belum ada prospek');
+        $this->actingAs(User::factory()->role(Roles::ADMIN)->create())->get('/prospek')->assertForbidden();
+    }
+
+    public function test_only_the_owner_can_mark_a_prospect_and_only_prospects_can_be_marked(): void
+    {
+        $visit = $this->clockIn();
+        $this->sendEvidence($visit);
+        $this->addHouse($visit, $this->prospect());
+        $this->addHouse($visit, ['hasil' => 'HC']);
+        [$prospect, $hc] = OdpHouse::query()->orderBy('id')->get()->all();
+
+        $other = User::factory()->role(Roles::SALES)->create(['username' => 'sari', 'provinsi' => 'Jawa Barat', 'stasiun' => 'Stasiun Bandung', 'pic' => 'Arya']);
+        $this->actingAs($other)->post("/absen/rumah/{$prospect->id}/follow-up")->assertSessionHas('error', 'Prospek ini dicatat oleh sales lain.');
+        $this->actingAs($this->sales)->post("/absen/rumah/{$hc->id}/follow-up")->assertSessionHas('error');
+        $this->actingAs($this->sales)->post("/absen/rumah/{$prospect->id}/follow-up", ['catatan' => str_repeat('a', 501)])->assertSessionHasErrors('catatan');
+        $this->assertNull($prospect->fresh()->followed_up_at);
+        $this->assertNull($hc->fresh()->followed_up_at);
+
+        $admin = User::factory()->role(Roles::ADMIN)->create();
+        $this->actingAs($admin)->post("/absen/rumah/{$prospect->id}/follow-up")->assertForbidden();
+    }
+
     /** @return array{0: ?int, 1: ?int, 2: ?int} WO, HC, ditolak di absensi */
     private function totals(): array
     {

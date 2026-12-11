@@ -23,6 +23,7 @@ use App\Http\Controllers\Sales\GpsController;
 use App\Http\Controllers\Sales\LeaveController;
 use App\Http\Controllers\Sales\OdpHouseController;
 use App\Http\Controllers\Sales\OdpVisitController;
+use App\Http\Controllers\Sales\ProspectHistoryController;
 use App\Http\Controllers\SalesOverviewController;
 use App\Http\Controllers\SalesSummaryController;
 use App\Http\Controllers\SettingController;
@@ -54,8 +55,12 @@ Route::middleware('auth')->group(function () {
         Route::delete('/odp/{visit}', [OdpVisitController::class, 'destroy'])->whereNumber('visit')->name('odp.destroy');
         Route::post('/odp/{visit}/rumah', [OdpHouseController::class, 'store'])->whereNumber('visit')->name('house.store');
         Route::patch('/rumah/{house}', [OdpHouseController::class, 'update'])->whereNumber('house')->name('house.update');
+        Route::post('/rumah/{house}/follow-up', [OdpHouseController::class, 'followUp'])->whereNumber('house')->name('house.followup');
         Route::delete('/rumah/{house}', [OdpHouseController::class, 'destroy'])->whereNumber('house')->name('house.destroy');
     });
+
+    // Sales: riwayat prospek rumah
+    Route::get('/prospek', ProspectHistoryController::class)->middleware('role:Sales')->name('sales.prospects');
 
     // Sales: pengajuan izin
     Route::middleware('role:Sales')->prefix('izin')->name('izin.')->group(function () {

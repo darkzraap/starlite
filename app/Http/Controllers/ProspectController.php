@@ -23,6 +23,9 @@ class ProspectController extends Controller
     /** Pilihan jadwal visit kembali di atas tabel. */
     public const SCHEDULES = ['semua' => 'Semua', 'hari-ini' => 'Hari ini', 'minggu' => '7 hari ke depan', 'terlewat' => 'Terlewat', 'tanpa' => 'Belum dijadwalkan'];
 
+    /** Pilihan status follow up di atas tabel. */
+    public const FOLLOW_UPS = ['semua' => 'Semua', 'belum' => 'Belum di-follow up', 'sudah' => 'Sudah di-follow up'];
+
     public function __invoke(Request $request): View
     {
         $usernames = SalesScope::for($request->user())->map(fn (User $s) => strtolower($s->username))->all();
@@ -56,6 +59,15 @@ class ProspectController extends Controller
                 'odp' => ['v.kode', 'v.stasiun'],
                 'sales' => ['a.nama_sales', 'a.username'],
             ]));
+
+        $followUp = array_key_exists((string) $request->query('fu'), self::FOLLOW_UPS) ? (string) $request->query('fu') : 'semua';
+        $followUps = [
+            'semua' => fn ($q) => $q,
+            'belum' => fn ($q) => $q->whereNull('odp_houses.followed_up_at'),
+            'sudah' => fn ($q) => $q->whereNotNull('odp_houses.followed_up_at'),
+        ];
+        $followUpCounts = collect($followUps)->map(fn ($apply) => $apply(clone $query)->count())->all();
+        $followUps[$followUp]($query);
 
         $schedules = [
             'semua' => fn ($q) => $q,
@@ -102,7 +114,7 @@ class ProspectController extends Controller
             'rows' => $rows,
             'summary' => $summary,
             'from' => $from, 'to' => $to, 'search' => $search,
-            'schedule' => $schedule, 'scheduleCounts' => $scheduleCounts, 'next' => $next, 'today' => $today,
+            'followUp' => $followUp, 'followUpCounts' => $followUpCounts, 'schedule' => $schedule, 'scheduleCounts' => $scheduleCounts, 'next' => $next, 'today' => $today,
             'scoped' => SalesScope::isLimited($request->user()),
         ]);
     }

@@ -49,6 +49,21 @@ class OdpHouseController extends Controller
         return back()->with('status', 'Rumah '.OdpHouseService::number($house)." di {$house->visit->kode} diubah: {$house->label()}.");
     }
 
+    public function followUp(Request $request, OdpHouse $house): RedirectResponse
+    {
+        $data = $request->validate(['catatan' => ['nullable', 'string', 'max:500']], [
+            'catatan.max' => 'Catatan follow up maksimal 500 karakter.',
+        ]);
+
+        try {
+            $this->houses->followUp($request->user(), $house, $data['catatan'] ?? null);
+        } catch (AttendanceRejected $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('status', 'Follow up '.($house->nama ?: 'prospek').' tercatat. Prospek ini tidak muncul lagi di pengingat.');
+    }
+
     public function destroy(Request $request, OdpHouse $house): RedirectResponse
     {
         $label = 'Rumah '.OdpHouseService::number($house)." di {$house->visit->kode}";

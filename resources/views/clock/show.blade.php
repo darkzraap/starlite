@@ -75,6 +75,8 @@
             </div>
         @endif
 
+        @include('clock.partials.reminders')
+
         {{-- Pekerjaan hari ini ditaruh paling atas: kirim evidence ODP lalu catat rumah. --}}
         @if ($today)
             @include('clock.partials.odp-visits', ['record' => $today, 'blocked' => $odpBlocked])

@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Ditolak dibagi dua: Tidak berminat (cukup alasan) dan Prospek (bisa dikunjungi lagi, kontak dan tanggal visit kembali dicatat).
  * Posisi GPS sales disimpan saat rumah dicatat (tidak berubah saat hasilnya diubah), beserta jaraknya ke ODP.
  */
-#[Fillable(['attendance_odp_id', 'hasil', 'tolak', 'cid', 'alasan', 'nama', 'no_hp', 'alamat', 'catatan', 'tanggal_kembali', 'lat', 'lng', 'akurasi_m', 'jarak_m'])]
+#[Fillable(['attendance_odp_id', 'hasil', 'tolak', 'cid', 'alasan', 'nama', 'no_hp', 'alamat', 'catatan', 'tanggal_kembali', 'followed_up_at', 'followup_note', 'lat', 'lng', 'akurasi_m', 'jarak_m'])]
 class OdpHouse extends Model
 {
     public const WO = 'WO';
@@ -36,7 +36,7 @@ class OdpHouse extends Model
 
     protected function casts(): array
     {
-        return ['tanggal_kembali' => 'date', 'lat' => 'float', 'lng' => 'float', 'akurasi_m' => 'integer', 'jarak_m' => 'integer'];
+        return ['tanggal_kembali' => 'date', 'followed_up_at' => 'datetime', 'lat' => 'float', 'lng' => 'float', 'akurasi_m' => 'integer', 'jarak_m' => 'integer'];
     }
 
     public function visit(): BelongsTo
@@ -59,6 +59,30 @@ class OdpHouse extends Model
         }
 
         return 'https://wa.me/'.(str_starts_with($digits, '0') ? '62'.substr($digits, 1) : $digits);
+    }
+
+    /** Prospek yang sudah ditandai sales sebagai sudah di-follow up. */
+    public function isFollowedUp(): bool
+    {
+        return $this->followed_up_at !== null;
+    }
+
+    /** Tautan telepon ke no HP prospek, atau null bila kosong. */
+    public function telUrl(): ?string
+    {
+        $number = preg_replace('/[^\d+]/', '', (string) $this->no_hp);
+
+        return $number !== '' ? 'tel:'.$number : null;
+    }
+
+    /** Selisih hari dari hari ini ke tanggal visit kembali: negatif bila terlewat, null bila belum dijadwalkan. */
+    public function daysUntilReturn(string $today): ?int
+    {
+        if (! $this->tanggal_kembali) {
+            return null;
+        }
+
+        return intdiv(strtotime($this->tanggal_kembali->toDateString().' UTC') - strtotime($today.' UTC'), 86400);
     }
 
     /** Keterangan satu baris: CID untuk WO dan HC, alasan tidak berminat, atau kontak prospek. */

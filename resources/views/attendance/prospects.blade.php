@@ -57,6 +57,14 @@
                     </a>
                 @endforeach
             </nav>
+            <nav class="-mx-1 mt-1.5 flex max-w-full gap-1.5 overflow-x-auto px-1" aria-label="Status follow up">
+                @foreach (\App\Http\Controllers\ProspectController::FOLLOW_UPS as $key => $pill)
+                    <a href="{{ route('attendance.prospects', array_filter([...request()->except(['page', 'fu']), 'fu' => $key === 'semua' ? null : $key])) }}"
+                       class="ui-pill {{ $followUp === $key ? 'ui-pill-active' : '' }}" @if ($followUp === $key) aria-current="true" @endif>
+                        {{ $pill }} <span class="ui-pill-count">{{ $fmt($followUpCounts[$key]) }}</span>
+                    </a>
+                @endforeach
+            </nav>
         </div>
         <dl class="grid grid-cols-2 divide-x divide-y divide-slate-divider border-b border-slate-divider lg:grid-cols-4 lg:divide-y-0">
             <div class="ui-stat"><dt class="ui-stat-label">Prospek</dt><dd class="ui-stat-value">{{ $fmt($summary['prospek']) }}</dd><dd class="ui-stat-sub">rumah bisa dihubungi lagi</dd></div>
@@ -76,6 +84,7 @@
                             <th data-filter="prospek" data-filter-label="Nama atau alamat prospek">Prospek</th>
                             <th data-filter="no_hp" data-filter-label="No HP">No HP</th>
                             <th data-filter="catatan">Catatan</th>
+                            <th>Follow up</th>
                             <th data-filter="odp" data-filter-label="Kode ODP atau stasiun">ODP</th>
                             <th data-filter="sales">Sales</th>
                             <th data-filter="tanggal" data-filter-label="Tanggal dicatat (contoh 07/12/2026)">Dicatat</th>
@@ -83,7 +92,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @include('partials.filter-empty', ['rows' => $rows, 'colspan' => 8])
+                        @include('partials.filter-empty', ['rows' => $rows, 'colspan' => 9])
                         @foreach ($rows as $house)
                             @php
                                 $tanggal = \Carbon\CarbonImmutable::parse($house->tanggal);
@@ -112,7 +121,15 @@
                                     @endif
                                 </td>
                                 <td class="min-w-[160px] max-w-[280px] text-slate-body">{{ $house->catatan ?: '-' }}</td>
-                                <td class="whitespace-nowrap">
+                                <td class="min-w-[160px] max-w-[280px]">
+                                    @if ($house->followed_up_at)
+                                        <span class="ui-badge ui-badge-hadir">Sudah di-follow up</span>
+                                        <span class="mt-0.5 block text-[10.5px] tabular-nums text-slate-muted">{{ $house->followed_up_at->timezone($tz['tz'])->translatedFormat('d M Y, H:i') }} {{ $tz['label'] }}</span>
+                                        <span class="block text-slate-body">{{ $house->followup_note ?: 'Tanpa catatan' }}</span>
+                                    @else
+                                        <span class="ui-badge">Belum</span>
+                                    @endif
+                                </td>                                <td class="whitespace-nowrap">
                                     <span class="mono block font-semibold text-ink">{{ $house->kode }}</span>
                                     <span class="text-[10.5px] text-slate-muted">Rumah <span class="tabular-nums">{{ $house->nomor }}</span>{{ $house->odp_stasiun ? ' · '.$house->odp_stasiun : '' }}</span>
                                 </td>

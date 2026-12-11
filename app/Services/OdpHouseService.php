@@ -6,6 +6,9 @@ use App\Models\Attendance;
 use App\Models\AttendanceOdp;
 use App\Models\OdpHouse;
 use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 /**
  * Rumah yang dikunjungi sales di sekitar ODP (Rumah 1, 2, 3, ...), masing-masing dengan hasilnya.
@@ -17,7 +20,43 @@ class OdpHouseService
     /** Batas wajar rumah per ODP, supaya salah tekan berulang tidak membanjiri data. */
     public const MAX_PER_ODP = 100;
 
+    /** Pengingat prospek muncul mulai sekian hari sebelum tanggal visit kembali. */
+    public const REMINDER_DAYS_AHEAD = 3;
+
+    /** Prospek yang terlewat tetap diingatkan sekian hari, lalu hilang sendiri. */
+    public const REMINDER_DAYS_BEHIND = 7;
+
     public function __construct(private OdpVisitService $visits) {}
+
+    /**
+     * Semua prospek (Ditolak · Prospek) yang dicatat sales ini, dari absensi mana pun.
+     *
+     * @return Builder<OdpHouse>
+     */
+    public function prospectsOf(User $user): Builder
+    {
+        return OdpHouse::query()
+            ->where('hasil', OdpHouse::DITOLAK)
+            ->where('tolak', OdpHouse::PROSPEK)
+            ->whereHas('visit.attendance', fn ($q) => $q->whereRaw('LOWER(username) = ?', [strtolower($user->username)]));
+    }
+
+    /**
+     * Prospek milik sales ini yang tanggal visit kembalinya sudah dekat (atau baru terlewat) dan belum di-follow up, yang paling dekat di atas.
+     *
+     * @return Collection<int, OdpHouse>
+     */
+    public function reminders(User $user, CarbonImmutable $today): Collection
+    {
+        return $this->prospectsOf($user)
+            ->whereNull('followed_up_at')
+            ->whereDate('tanggal_kembali', '>=', $today->subDays(self::REMINDER_DAYS_BEHIND)->toDateString())
+            ->whereDate('tanggal_kembali', '<=', $today->addDays(self::REMINDER_DAYS_AHEAD)->toDateString())
+            ->with('visit:id,kode')
+            ->orderBy('tanggal_kembali')
+            ->orderBy('id')
+            ->get();
+    }
 
     /**
      * @param  array{hasil: string, tolak?: ?string, cid?: ?string, alasan?: ?string, nama?: ?string, no_hp?: ?string, alamat?: ?string, catatan?: ?string, lat: float|string, lng: float|string, akurasi?: int|string|null}  $data
@@ -50,8 +89,27 @@ class OdpHouseService
         $record = $house->visit->attendance;
         $this->visits->assertEditable($user, $record);
 
-        $house->update($this->values($data));
+        $values = $this->values($data);
+        // Tanggal visit kembali yang baru berarti follow up yang baru, jadi tanda sudah di-follow up dilepas.
+        if (($values['tanggal_kembali'] ?? null) !== $house->tanggal_kembali?->toDateString()) {
+            $values += ['followed_up_at' => null, 'followup_note' => null];
+        }
+        $house->update($values);
         $this->syncTotals($record);
+
+        return $house;
+    }
+
+    /** Sales menandai prospeknya sudah di-follow up, dengan catatan yang boleh dikosongkan. Dikirim lagi berarti follow up terbaru: waktu dan catatannya menggantikan yang lama. */
+    public function followUp(User $user, OdpHouse $house, ?string $note): OdpHouse
+    {
+        if ($house->hasil !== OdpHouse::DITOLAK || $house->tolak !== OdpHouse::PROSPEK) {
+            throw new AttendanceRejected('Hanya rumah Ditolak · Prospek yang bisa ditandai sudah di-follow up.');
+        }
+        if (strcasecmp((string) $house->visit->attendance->username, $user->username) !== 0) {
+            throw new AttendanceRejected('Prospek ini dicatat oleh sales lain.');
+        }
+        $house->forceFill(['followed_up_at' => now(), 'followup_note' => filled($note) ? trim($note) : null])->save();
 
         return $house;
     }
