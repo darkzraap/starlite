@@ -6,7 +6,7 @@
     <div class="flex items-center gap-3 px-3 py-2.5">
         <img src="{{ asset('icons/icon-192.png') }}" alt="" width="40" height="40" class="size-10 shrink-0 rounded-lg border border-slate-edge">
         <div class="min-w-0 flex-1">
-            <h2 id="pwaTitle" class="ui-card-title">Pasang aplikasi STARLITE</h2>
+            <h2 id="pwaTitle" class="ui-card-title">Pasang Starlite DADS Attendance</h2>
             <p class="ui-card-sub">Buka langsung dari layar utama HP, tanpa mengetik alamat.</p>
         </div>
     </div>

@@ -1,7 +1,7 @@
 {
     "id": "/?app=starlite",
-    "name": "STARLITE Field Ops & Presensi",
-    "short_name": "STARLITE",
+    "name": "Starlite DADS Attendance",
+    "short_name": "Starlite DADS Attendance",
     "description": "Clock-in, clock-out, kunjungan ODP, dan pencatatan rumah untuk sales lapangan.",
     "lang": "id",
     "start_url": "/?source=pwa",
