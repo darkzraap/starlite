@@ -11,50 +11,62 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 // ---------- Tombol pasang aplikasi ----------
 const LATER_KEY = 'starlite-pwa-later';
 const LATER_DAYS = 3;
-let installPrompt = null;
+const INSTALLED_KEY = 'starlite-pwa-installed';
+let installPrompt = window.__installPrompt || null;
 
-const card = () => document.querySelector('[data-pwa-card]');
-const postponed = () => Number(localStorage.getItem(LATER_KEY) || 0) > Date.now();
-const showCard = (show) => {
-    const el = card();
-    if (el) el.hidden = !show || isStandalone() || postponed();
+// Selama dibuka lewat browser, kartunya tampil. Disembunyikan kalau sudah dipasang atau sales memilih "Nanti".
+const updateCard = () => {
+    const el = document.querySelector('[data-pwa-card]');
+    if (!el) return;
+    el.hidden = isStandalone()
+        || localStorage.getItem(INSTALLED_KEY) === '1'
+        || Number(localStorage.getItem(LATER_KEY) || 0) > Date.now();
 };
 
 window.addEventListener('beforeinstallprompt', (event) => {
     // Tahan pop up bawaan browser; dipakai saat sales menekan tombol Install aplikasi.
     event.preventDefault();
     installPrompt = event;
-    showCard(true);
+    // Browser menawarkan pasang lagi berarti aplikasinya belum (atau tidak lagi) terpasang.
+    localStorage.removeItem(INSTALLED_KEY);
+    updateCard();
 });
 window.addEventListener('appinstalled', () => {
     installPrompt = null;
-    showCard(false);
+    localStorage.setItem(INSTALLED_KEY, '1');
+    updateCard();
 });
 
+function showInstallHelp() {
+    const dialog = document.getElementById('pwaHelpDialog');
+    if (!dialog) return;
+    const shown = { insecure: !window.isSecureContext, ios: isIos, android: !isIos };
+    dialog.querySelectorAll('[data-pwa-help]').forEach((part) => {
+        part.hidden = !shown[part.dataset.pwaHelp];
+    });
+    dialog.showModal();
+}
+
 function setupInstallCard() {
-    const el = card();
+    const el = document.querySelector('[data-pwa-card]');
     if (!el) return;
-    // iPhone tidak mengirim beforeinstallprompt: tampilkan kartu dengan langkah manual.
-    if (isIos) showCard(true);
-    if (installPrompt) showCard(true);
+    updateCard();
 
     el.querySelector('[data-pwa-install]').addEventListener('click', async () => {
-        if (installPrompt) {
-            try {
-                installPrompt.prompt();
-                const { outcome } = await installPrompt.userChoice;
-                if (outcome === 'accepted') showCard(false);
-            } catch {
-                // Browser menolak (mis. pop up pasang sudah pernah dipakai): sales bisa memasang lewat menu browser.
-            }
-            installPrompt = null;
-            return;
+        const prompt = installPrompt;
+        installPrompt = null;
+        window.__installPrompt = null;
+        if (!prompt) return showInstallHelp();
+        try {
+            prompt.prompt();
+            await prompt.userChoice;
+        } catch {
+            showInstallHelp();
         }
-        document.getElementById('pwaIosDialog')?.showModal();
     });
     el.querySelector('[data-pwa-later]').addEventListener('click', () => {
         localStorage.setItem(LATER_KEY, String(Date.now() + LATER_DAYS * 86400000));
-        showCard(false);
+        updateCard();
     });
 }
 

@@ -6,3 +6,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="STARLITE">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+{{-- Tawaran pasang dari browser bisa datang sebelum app.js selesai dimuat, jadi ditangkap sejak di <head>. --}}
+<script>
+    window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        window.__installPrompt = event;
+    });
+</script>

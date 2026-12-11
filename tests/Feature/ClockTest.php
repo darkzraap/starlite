@@ -67,9 +67,9 @@ class ClockTest extends TestCase
         $this->assertFileExists(public_path('sw.js'));
         $this->assertFileExists(public_path('offline.html'));
 
-        $this->get('/login')->assertOk()->assertSee(asset('manifest.json'), false);
+        $this->get('/login')->assertOk()->assertSee(asset('manifest.json'), false)->assertSee('Install aplikasi')->assertSee('beforeinstallprompt', false);
         $this->actingAs($this->sales)->get('/absen')->assertOk()
-            ->assertSee(asset('manifest.json'), false)->assertSee('Install aplikasi')->assertSee('Pasang STARLITE di iPhone')
+            ->assertSee(asset('manifest.json'), false)->assertSee('Install aplikasi')->assertSee('Pasang STARLITE di HP')
             ->assertSee('Izinkan akses lokasi');
     }
 

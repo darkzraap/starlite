@@ -21,6 +21,9 @@
             </div>
         </div>
 
+        {{-- Hanya di layar HP: sales memasang aplikasinya sejak pertama membuka. --}}
+        <div class="mb-3 md:hidden">@include('partials.pwa-install')</div>
+
         <form method="POST" action="{{ route('login') }}" class="ui-card" novalidate>
             @csrf
             <div class="ui-card-head">
