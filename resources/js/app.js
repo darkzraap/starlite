@@ -352,3 +352,8 @@ document.querySelectorAll('dialog [data-dialog-close]').forEach((btn) =>
     btn.addEventListener('click', () => btn.closest('dialog').close()),
 );
 document.querySelectorAll('dialog[data-auto-open]').forEach((d) => d.showModal());
+
+// Tombol "Refresh page" di halaman Absen sales: memuat ulang data jam, status, dan riwayat.
+document.querySelectorAll('[data-refresh-page]').forEach((btn) =>
+    btn.addEventListener('click', () => window.location.reload()),
+);

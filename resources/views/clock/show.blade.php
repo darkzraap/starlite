@@ -28,6 +28,10 @@
             </dl>
         </section>
 
+        <button type="button" class="ui-btn ui-btn-touch w-full" data-refresh-page>
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh page
+        </button>
+
         @include('clock.partials.app-setup')
 
         {{-- Tombol aksi: form terbuka sebagai pop up --}}
