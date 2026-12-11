@@ -11,7 +11,7 @@
         <div id="odpMap" class="isolate z-0 size-full bg-page-ground" role="application" aria-label="Peta titik ODP"></div>
 
         {{-- Filter melayang di atas peta. --}}
-        <section class="ui-map-float top-2 right-2 left-2 p-2 md:right-auto md:w-[400px]" aria-label="Filter peta ODP">
+        <section class="ui-map-float top-2 right-2 left-2 p-2 md:right-auto md:w-[400px]" aria-label="Filter peta ODP" data-map-filter>
             <form method="GET" class="space-y-2">
                 {{-- Penanda form sudah dikirim, supaya "tidak ada yang dicentang" tidak dibaca sebagai "semua". --}}
                 <input type="hidden" name="f" value="1">
@@ -46,6 +46,18 @@
                            autocomplete="off" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="odpSearchList" aria-autocomplete="list">
                     <ul id="odpSearchList" class="mt-1 max-h-48 overflow-y-auto rounded-md border border-slate-edge bg-surface" role="listbox" aria-label="Hasil pencarian ODP" hidden></ul>
                     <p class="mt-1 px-1 text-[10.5px] text-slate-muted" data-odp-search-message role="status" hidden></p>
+                </div>
+                {{-- Cari posisi bebas, tidak harus ODP. Tanpa name, jadi tidak ikut terkirim bersama filter. --}}
+                <div data-coordinate-search>
+                    <div class="flex items-center gap-1.5">
+                        <label for="coordLat" class="sr-only">Latitude</label>
+                        <input id="coordLat" type="text" class="ui-input mono min-w-0 flex-1 max-md:h-11 max-md:text-[14px]" placeholder="Latitude" autocomplete="off" enterkeyhint="search">
+                        <label for="coordLng" class="sr-only">Longitude</label>
+                        <input id="coordLng" type="text" class="ui-input mono min-w-0 flex-1 max-md:h-11 max-md:text-[14px]" placeholder="Longitude" autocomplete="off" enterkeyhint="search">
+                        <button type="button" class="ui-btn ui-btn-touch shrink-0" data-coordinate-go>Cari posisi</button>
+                        <button type="button" class="ui-btn ui-btn-touch shrink-0" data-coordinate-clear hidden>Hapus</button>
+                    </div>
+                    <p class="mt-1 px-1 text-[10.5px] text-belum-red" data-coordinate-message role="status" hidden></p>
                 </div>
                 <fieldset>
                     <legend class="mb-1 px-1 text-[10.5px] text-slate-muted">Tampilkan port berstatus yang dicentang. Angka: jumlah port.</legend>

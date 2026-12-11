@@ -23,6 +23,13 @@ if (box && data) {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
     }).addTo(map);
 
+    // Di HP panel filter menutupi hampir separuh layar, jadi disembunyikan selama popup terbuka supaya isinya terbaca utuh.
+    const filter = document.querySelector('[data-map-filter]');
+    if (!wide) {
+        map.on('popupopen', () => filter?.classList.add('hidden'));
+        map.on('popupclose', () => filter?.classList.remove('hidden'));
+    }
+
     // Semua titik digambar di satu kanvas. Klik tetap bekerja: Leaflet mencocokkan posisi klik dengan lingkaran titik.
     const renderer = L.canvas({ padding: 0.3, tolerance: 6 });
 
@@ -39,24 +46,38 @@ if (box && data) {
         return a;
     }
 
+    function coordinates(lat, lng) {
+        const dl = el('dl', undefined, 'mt-1.5 grid grid-cols-[auto_1fr] gap-x-2');
+        [['Latitude', lat], ['Longitude', lng]].forEach(([name, value]) => {
+            dl.append(el('dt', name, 'text-slate-muted'), el('dd', String(value), 'mono select-all font-semibold text-ink'));
+        });
+        return dl;
+    }
+
     function popup(p) {
-        const wrap = el('div', undefined, 'min-w-[180px] text-[11.5px] text-slate-body');
+        const wrap = el('div', undefined, 'min-w-[210px] text-[11.5px] text-slate-body');
         wrap.append(el('div', p.kode, 'font-mono text-[12px] font-bold text-ink'));
         wrap.append(el('div', `ODC ${p.odc} · ${p.stasiun}`, 'text-slate-muted'));
         if (p.lokasi) wrap.append(el('div', p.lokasi, 'text-slate-muted'));
 
-        const list = el('dl', undefined, 'mt-1.5 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5');
-        let total = 0;
-        STATUS.forEach(([name, fill]) => {
-            const n = p.ports[name] ?? 0;
-            total += n;
-            const dt = el('dt');
-            const dot = el('i', undefined, 'mr-1 inline-block size-2 rounded-full align-[1px]');
-            dot.style.background = fill;
-            dt.append(dot, document.createTextNode(name));
-            list.append(dt, el('dd', String(n), `text-right tabular-nums ${n ? 'font-semibold text-ink' : 'text-slate-faint'}`));
-        });
-        list.append(el('dt', 'Total port', 'font-semibold text-ink'), el('dd', String(total), 'text-right font-bold tabular-nums text-ink'));
+        wrap.append(coordinates(p.lat, p.lng));
+
+        // Satu baris per port, selalu 8 baris. Titik-titik penghubung memudahkan mata mengikuti nomor ke statusnya.
+        const list = el('ol', undefined, 'mt-1.5 border-t border-slate-divider pt-1');
+        const count = Math.max(8, ...Object.keys(p.daftar).map(Number));
+        for (let port = 1; port <= count; port++) {
+            const [name, fill] = STATUS[p.daftar[port]] ?? [];
+            const row = el('li', undefined, 'flex items-center gap-2 leading-5');
+            const dot = el('i', undefined, `size-2 shrink-0 rounded-full ${name ? '' : 'border border-slate-edge-strong'}`);
+            if (name) dot.style.background = fill;
+            row.append(
+                el('span', `Port ${port}`, 'shrink-0 tabular-nums'),
+                el('span', undefined, 'flex-1 border-t border-dashed border-slate-edge-strong'),
+                dot,
+                el('span', name ?? 'Belum ada data', `w-[84px] shrink-0 ${name ? 'font-semibold text-ink' : 'text-slate-faint'}`),
+            );
+            list.append(row);
+        }
         wrap.append(list);
 
         if (p.maps) {
@@ -71,20 +92,21 @@ if (box && data) {
 
     // Sisakan ruang untuk panel filter di atas dan ringkasan di bawah.
     if (points.length) {
-        map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng])), { paddingTopLeft: [24, 190], paddingBottomRight: [24, 70], maxZoom: 16 });
+        map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng])), { paddingTopLeft: [24, 230], paddingBottomRight: [24, 70], maxZoom: 16 });
     }
 
     const clusters = clusterLayer(map, points, {
         renderer,
         checked,
         popup,
-        popupOptions: { autoPanPaddingTopLeft: [20, 190], autoPanPaddingBottomRight: [20, 70] },
+        popupOptions: { autoPanPaddingTopLeft: [20, 230], autoPanPaddingBottomRight: [20, 70] },
     });
 
     setupSearch(points.map((p, index) => ({ p, index, key: p.kode.toUpperCase() })), clusters.reveal, el);
 
     // Lokasi pengguna saat ini. Warna tinta, bukan biru, karena biru di peta ini berarti Dismantle.
     const ink = color('ink');
+    setupCoordinateSearch(map, ink, el, link, coordinates);
     const locateBtn = document.querySelector('[data-locate]');
     const locateMsg = document.querySelector('[data-locate-message]');
     let me = null;
@@ -246,4 +268,86 @@ function setupSearch(markers, reveal, el) {
             render();
         }
     });
+}
+
+/**
+ * Cari posisi bebas lewat latitude dan longitude, tidak harus titik ODP.
+ * Menaruh satu penanda di posisi itu; pencarian berikutnya memindahkan penanda yang sama.
+ * Koordinat dari Google Maps ("-6.9, 107.6") boleh ditempel sekaligus di kotak latitude.
+ */
+function setupCoordinateSearch(map, ink, el, link, coordinates) {
+    const root = document.querySelector('[data-coordinate-search]');
+    if (!root) return;
+    const [latInput, lngInput] = root.querySelectorAll('input');
+    const message = root.querySelector('[data-coordinate-message]');
+    const clear = root.querySelector('[data-coordinate-clear]');
+    let marker = null;
+
+    const say = (text) => {
+        message.textContent = text ?? '';
+        message.hidden = !text;
+    };
+
+    // Menerima desimal dengan titik atau koma.
+    const number = (text) => (/^-?\d+([.,]\d+)?$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : null);
+
+    function splitPair() {
+        const pair = latInput.value.trim().match(/^\(?\s*(-?\d+\.\d+)\s*[,;\s]\s*(-?\d+\.\d+)\s*\)?$/);
+        if (pair) [, latInput.value, lngInput.value] = pair;
+    }
+
+    function popup(lat, lng) {
+        const wrap = el('div', undefined, 'min-w-[200px] text-[11.5px] text-slate-body');
+        wrap.append(el('div', 'Posisi yang dicari', 'text-[12px] font-bold text-ink'), coordinates(lat, lng));
+        const a = link(`https://www.google.com/maps?q=${lat},${lng}`, 'Buka di Google Maps');
+        a.classList.add('mt-1.5', 'inline-block');
+        a.target = '_blank';
+        a.rel = 'noopener';
+        wrap.append(a);
+        return wrap;
+    }
+
+    function search() {
+        splitPair();
+        const lat = number(latInput.value);
+        const lng = number(lngInput.value);
+        if (lat === null || lng === null) return say('Isi latitude dan longitude dengan angka, contoh -6.914744 dan 107.609810.');
+        if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return say('Latitude harus -90 sampai 90, longitude -180 sampai 180. Cek apakah keduanya tertukar.');
+        say(null);
+        document.activeElement?.blur();
+        marker ??= L.marker([lat, lng], {
+            icon: L.divIcon({
+                className: '',
+                iconSize: [26, 34],
+                iconAnchor: [13, 33],
+                popupAnchor: [0, -30],
+                html: `<svg width="26" height="34" viewBox="0 0 26 34" aria-hidden="true"><path d="M13 33C13 33 25 20.6 25 13A12 12 0 0 0 1 13c0 7.6 12 20 12 20Z" fill="${ink}" stroke="#fff" stroke-width="2"/><circle cx="13" cy="13" r="4.5" fill="#fff"/></svg>`,
+            }),
+            title: 'Posisi yang dicari',
+            zIndexOffset: 900,
+        });
+        marker.setLatLng([lat, lng]).addTo(map);
+        marker.unbindPopup().bindPopup(popup(lat, lng), { autoPanPaddingTopLeft: [20, 230] });
+        map.setView([lat, lng], Math.max(map.getZoom(), 17), { animate: false });
+        marker.openPopup();
+        clear.hidden = false;
+    }
+
+    root.querySelector('[data-coordinate-go]').addEventListener('click', search);
+    clear.addEventListener('click', () => {
+        marker?.remove();
+        latInput.value = '';
+        lngInput.value = '';
+        clear.hidden = true;
+        say(null);
+    });
+    latInput.addEventListener('paste', () => setTimeout(splitPair));
+    [latInput, lngInput].forEach((input) =>
+        input.addEventListener('keydown', (e) => {
+            // Enter mencari posisi, bukan mengirim form filter.
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            search();
+        }),
+    );
 }

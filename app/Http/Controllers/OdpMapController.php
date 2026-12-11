@@ -53,6 +53,8 @@ class OdpMapController extends Controller
             return $sum;
         }, []));
 
+        $portList = $this->portList($inScope(OdpPort::query()->join('odps', 'odps.id', '=', 'odp_ports.odp_id'), 'odps.station_id'));
+
         $points = $odps
             ->filter(fn (Odp $odp) => $odp->latitude !== null && $odp->longitude !== null)
             ->map(fn (Odp $odp) => [
@@ -63,6 +65,7 @@ class OdpMapController extends Controller
                 'lat' => $odp->latitude,
                 'lng' => $odp->longitude,
                 'ports' => $this->statusCounts($portCounts[$odp->id] ?? []),
+                'daftar' => $portList[$odp->id] ?? [],
                 'maps' => $odp->mapsUrl(),
             ])
             ->values();
@@ -145,6 +148,25 @@ class OdpMapController extends Controller
             });
 
         return $counts;
+    }
+
+    /**
+     * Status tiap port per ODP untuk popup peta: [nomor port => urutan status di OdpPort::STATUSES].
+     * Angka dipakai supaya data peta tetap kecil walau berisi puluhan ribu ODP.
+     *
+     * @return array<int, array<int, int>>
+     */
+    private function portList(Builder $query): array
+    {
+        $index = array_flip(OdpPort::STATUSES);
+        $list = [];
+        foreach ($query->toBase()->get(['odp_ports.odp_id', 'odp_ports.port', 'odp_ports.status']) as $row) {
+            if (isset($index[$row->status])) {
+                $list[$row->odp_id][(int) $row->port] = $index[$row->status];
+            }
+        }
+
+        return $list;
     }
 
     /**

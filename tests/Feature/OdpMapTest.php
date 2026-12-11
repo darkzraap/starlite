@@ -41,6 +41,9 @@ class OdpMapTest extends TestCase
         $points = $response->viewData('points');
         $this->assertSame(['ODP-A', 'ODP-C'], $points->pluck('kode')->all());
         $this->assertSame(['Terisi' => 3, 'Kosong' => 1, 'Isolir' => 0, 'Dismantle' => 0], $points[0]['ports']);
+        // Status per nomor port untuk popup: 0 Terisi, 1 Kosong, 2 Isolir, 3 Dismantle.
+        $this->assertSame([1 => 0, 2 => 0, 3 => 0, 4 => 1], $points[0]['daftar']);
+        $response->assertSee('data-coordinate-search', false);
 
         $totals = $response->viewData('totals');
         $this->assertSame([3, 2, 1, 7], [$totals['odp'], $totals['located'], $totals['unlocated'], $totals['port']]);
