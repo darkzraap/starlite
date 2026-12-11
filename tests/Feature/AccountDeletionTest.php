@@ -21,6 +21,23 @@ class AccountDeletionTest extends TestCase
         parent::setUp();
         Storage::fake('local');
         $this->seed(RolesSeeder::class);
+        config(['starlite.delete_password' => 'sandi-uji-hapus']);
+    }
+
+    public function test_deleting_an_account_needs_the_delete_password(): void
+    {
+        $budi = $this->salesWithData('budi', 'absensi/budi');
+        $admin = User::factory()->role(Roles::ADMIN)->create();
+
+        $this->actingAs($admin)->delete("/users/{$budi->id}")->assertSessionHas('error', 'Password salah. Akun '.$budi->name.' tidak dihapus.');
+        $this->actingAs($admin)->delete("/users/{$budi->id}", ['delete_password' => 'salah'])->assertSessionHas('error');
+        $this->assertModelExists($budi);
+        $this->assertSame(1, Attendance::query()->count());
+
+        // Password belum diatur di .env: hapus akun ditolak, bukan dibuka untuk semua.
+        config(['starlite.delete_password' => null]);
+        $this->actingAs($admin)->delete("/users/{$budi->id}", ['delete_password' => ''])->assertSessionHas('error', 'Password hapus akun belum diatur. Isi ACCOUNT_DELETE_PASSWORD di .env.');
+        $this->assertModelExists($budi);
     }
 
     public function test_deleting_account_removes_its_data_and_photos_only(): void
@@ -31,7 +48,7 @@ class AccountDeletionTest extends TestCase
         Storage::disk('local')->put('absensi/budi/2026-11-30/sisa.jpg', 'jpg');
         $admin = User::factory()->role(Roles::ADMIN)->create();
 
-        $this->actingAs($admin)->delete("/users/{$budi->id}")->assertRedirect('/users');
+        $this->actingAs($admin)->delete("/users/{$budi->id}", ['delete_password' => 'sandi-uji-hapus'])->assertRedirect('/users');
 
         $this->assertModelMissing($budi);
         $this->assertSame(['rina'], Attendance::query()->pluck('username')->all());
@@ -46,7 +63,7 @@ class AccountDeletionTest extends TestCase
         $this->salesWithData('a_b', 'absensi/a_b', 'second');
         $admin = User::factory()->role(Roles::ADMIN)->create();
 
-        $this->actingAs($admin)->delete("/users/{$first->id}");
+        $this->actingAs($admin)->delete("/users/{$first->id}", ['delete_password' => 'sandi-uji-hapus']);
 
         Storage::disk('local')->assertMissing('absensi/a_b/2026-12-01/first.jpg');
         Storage::disk('local')->assertExists('absensi/a_b/2026-12-01/second.jpg');

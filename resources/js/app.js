@@ -41,6 +41,13 @@ document.querySelectorAll('[data-confirm]').forEach((btn) =>
         dialog.querySelector('[data-confirm-body]').textContent = btn.dataset.confirm;
         dialog.querySelector('[data-confirm-ok]').textContent = btn.dataset.confirmOk || 'Hapus';
         dialog.querySelector('form').action = btn.dataset.confirmAction;
+        // data-confirm-password: aksinya meminta password dulu (mis. hapus akun).
+        const passwordField = dialog.querySelector('[data-confirm-password-field]');
+        const needsPassword = btn.hasAttribute('data-confirm-password');
+        passwordField.hidden = !needsPassword;
+        const passwordInput = passwordField.querySelector('input');
+        passwordInput.disabled = !needsPassword;
+        passwordInput.value = '';
         // Bawaan DELETE dan tombol merah. data-confirm-method="POST" untuk aksi biasa dengan tombol biru.
         const isPost = btn.dataset.confirmMethod === 'POST';
         const methodInput = dialog.querySelector('input[name="_method"]');

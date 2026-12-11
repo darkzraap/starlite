@@ -82,6 +82,7 @@
                                                 data-confirm-action="{{ route('users.destroy', $user) }}"
                                                 data-confirm-title="Hapus akun {{ $user->name }}?"
                                                 data-confirm="Akun dihapus bersama {{ number_format($user->attendances_count, 0, ',', '.') }} baris absensi, foto, jejak GPS, dan pengajuan izinnya.{{ $roleName === 'PIC' ? ' Izin sales yang pernah diproses tetap tersimpan.' : '' }} Tindakan ini tidak bisa dibatalkan."
+                                                data-confirm-password
                                                 data-confirm-ok="Hapus akun">Hapus</button>
                                     @endunless
                                     @endif

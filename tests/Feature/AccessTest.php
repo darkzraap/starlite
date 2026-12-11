@@ -16,6 +16,7 @@ class AccessTest extends TestCase
     {
         parent::setUp();
         $this->seed(RolesSeeder::class);
+        config(['starlite.delete_password' => 'sandi-uji-hapus']);
     }
 
     public function test_login_is_case_insensitive_on_username(): void
@@ -74,7 +75,7 @@ class AccessTest extends TestCase
         ])->assertRedirect('/users');
         $this->assertTrue($sari->fresh()->hasRole(Roles::PIC));
 
-        $this->actingAs($admin)->delete("/users/{$sari->id}")->assertRedirect('/users');
+        $this->actingAs($admin)->delete("/users/{$sari->id}", ['delete_password' => 'sandi-uji-hapus'])->assertRedirect('/users');
         $this->assertModelMissing($sari);
     }
 
@@ -110,7 +111,7 @@ class AccessTest extends TestCase
     public function test_admin_cannot_delete_self(): void
     {
         $admin = User::factory()->role(Roles::ADMIN)->create();
-        $this->actingAs($admin)->delete("/users/{$admin->id}");
+        $this->actingAs($admin)->delete("/users/{$admin->id}", ['delete_password' => 'sandi-uji-hapus']);
         $this->assertModelExists($admin);
     }
 }

@@ -11,4 +11,9 @@ return [
         'name' => env('SUPER_ADMIN_NAME', 'Super Admin'),
         'password' => env('SUPER_ADMIN_PASSWORD'),
     ],
+
+    /*
+     * Password yang diminta saat menghapus akun di halaman Akun. Isi di .env; kosong berarti hapus akun ditolak.
+     */
+    'delete_password' => env('ACCOUNT_DELETE_PASSWORD'),
 ];

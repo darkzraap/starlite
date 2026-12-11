@@ -130,6 +130,14 @@ class UserController extends Controller
             return back()->with('error', 'Akun yang sedang dipakai tidak bisa dihapus.');
         }
 
+        $expected = (string) config('starlite.delete_password');
+        if ($expected === '') {
+            return back()->with('error', 'Password hapus akun belum diatur. Isi ACCOUNT_DELETE_PASSWORD di .env.');
+        }
+        if (! hash_equals($expected, (string) $request->input('delete_password'))) {
+            return back()->with('error', 'Password salah. Akun '.$user->name.' tidak dihapus.');
+        }
+
         $deletedLogs = $service->delete($user);
 
         return redirect()->route('users.index')

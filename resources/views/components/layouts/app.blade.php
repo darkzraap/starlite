@@ -178,6 +178,10 @@
         @method('DELETE')
         <div class="ui-card-head"><h2 id="confirmTitle" class="ui-card-title" data-confirm-title>Yakin?</h2></div>
         <p class="ui-card-body text-[12px] text-slate-body" data-confirm-body></p>
+        <div class="px-3 pb-3" data-confirm-password-field hidden>
+            <label for="confirmPassword" class="mb-1 block text-[11px] font-semibold text-slate-body">Password untuk menghapus</label>
+            <input id="confirmPassword" type="password" name="delete_password" class="ui-input" autocomplete="off" required disabled>
+        </div>
         <div class="px-3 pb-3 flex justify-end gap-2">
             <button type="button" class="ui-btn ui-btn-touch" data-confirm-cancel>Batal</button>
             <button type="submit" class="ui-btn ui-btn-danger-solid ui-btn-touch" data-confirm-ok>Hapus</button>
